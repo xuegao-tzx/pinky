@@ -31,6 +31,8 @@ type browserHost struct {
 	next   int
 	// poke asks the window to lay the web view out again.
 	poke func()
+	// ui runs a WebKit call on the window's thread.
+	ui func(ctx context.Context, fn func()) error
 	// show opens the Browser page when the web view is still 0×0.
 	show func(ctx context.Context) error
 }
@@ -156,45 +158,82 @@ func (h *browserHost) Navigate(ctx context.Context, id, raw string) (deskweb.Pag
 	if !strings.Contains(raw, "://") {
 		raw = "https://" + raw
 	}
+	if _, err := h.ensureShown(ctx, id); err != nil {
+		return deskweb.Page{}, err
+	}
 	t := h.with(id)
 	if t == nil {
 		return deskweb.Page{}, fmt.Errorf("no tab")
 	}
-	if err := t.view.Page().LoadURL(raw); err != nil {
+	if err := h.onUI(ctx, func() error { return t.view.Page().LoadURL(raw) }); err != nil {
 		return deskweb.Page{}, err
 	}
-	waitNav(ctx, t.view.Page(), raw)
+	if err := waitNav(ctx, t.view.Page(), raw); err != nil {
+		return deskweb.Page{}, err
+	}
 	return h.Content(ctx, t.id)
 }
 
 func (h *browserHost) Back(ctx context.Context, id string) (deskweb.Page, error) {
+	if _, err := h.ensureShown(ctx, id); err != nil {
+		return deskweb.Page{}, err
+	}
 	t := h.with(id)
 	if t == nil {
 		return deskweb.Page{}, fmt.Errorf("no tab")
 	}
-	t.view.Page().GoBack()
-	waitNav(ctx, t.view.Page(), "")
+	if err := h.onUI(ctx, func() error { t.view.Page().GoBack(); return nil }); err != nil {
+		return deskweb.Page{}, err
+	}
+	if err := waitNav(ctx, t.view.Page(), ""); err != nil {
+		return deskweb.Page{}, err
+	}
 	return h.Content(ctx, t.id)
 }
 
 func (h *browserHost) Forward(ctx context.Context, id string) (deskweb.Page, error) {
+	if _, err := h.ensureShown(ctx, id); err != nil {
+		return deskweb.Page{}, err
+	}
 	t := h.with(id)
 	if t == nil {
 		return deskweb.Page{}, fmt.Errorf("no tab")
 	}
-	t.view.Page().GoForward()
-	waitNav(ctx, t.view.Page(), "")
+	if err := h.onUI(ctx, func() error { t.view.Page().GoForward(); return nil }); err != nil {
+		return deskweb.Page{}, err
+	}
+	if err := waitNav(ctx, t.view.Page(), ""); err != nil {
+		return deskweb.Page{}, err
+	}
 	return h.Content(ctx, t.id)
 }
 
 func (h *browserHost) Reload(ctx context.Context, id string) (deskweb.Page, error) {
+	if _, err := h.ensureShown(ctx, id); err != nil {
+		return deskweb.Page{}, err
+	}
 	t := h.with(id)
 	if t == nil {
 		return deskweb.Page{}, fmt.Errorf("no tab")
 	}
-	t.view.Page().Reload()
-	waitNav(ctx, t.view.Page(), "")
+	if err := h.onUI(ctx, func() error { t.view.Page().Reload(); return nil }); err != nil {
+		return deskweb.Page{}, err
+	}
+	if err := waitNav(ctx, t.view.Page(), ""); err != nil {
+		return deskweb.Page{}, err
+	}
 	return h.Content(ctx, t.id)
+}
+
+func (h *browserHost) onUI(ctx context.Context, fn func() error) error {
+	if h.ui == nil {
+		return fn()
+	}
+	var err error
+	if callErr := h.ui(ctx, func() { err = fn() }); callErr != nil {
+		return callErr
+	}
+	return err
 }
 
 func (h *browserHost) Content(ctx context.Context, id string) (deskweb.Page, error) {
@@ -210,6 +249,12 @@ func (h *browserHost) Content(ctx context.Context, id string) (deskweb.Page, err
 	page, err := pageFromEval(raw)
 	if err != nil {
 		return deskweb.Page{URL: t.pageURL(), Title: t.pageTitle()}, nil
+	}
+	if blankURL(page.URL) {
+		page.URL = ""
+	}
+	if blankURL(page.Title) {
+		page.Title = ""
 	}
 	h.mu.Lock()
 	t.url, t.title = page.URL, page.Title
@@ -405,12 +450,12 @@ func (h *browserHost) views() (active *mygo.WebView, tabs []deskweb.Tab) {
 
 func (t *browserTab) pageURL() string {
 	if t.view == nil || t.view.Page() == nil {
-		return t.url
+		return shownURL(t.url)
 	}
-	if u := t.view.Page().URL(); u != "" {
+	if u := t.view.Page().URL(); !blankURL(u) {
 		return u
 	}
-	return t.url
+	return shownURL(t.url)
 }
 
 func (t *browserTab) pageTitle() string {
@@ -420,18 +465,100 @@ func (t *browserTab) pageTitle() string {
 	return t.url
 }
 
-func waitNav(ctx context.Context, page *mygo.Page, want string) {
-	deadline := time.Now().Add(8 * time.Second)
-	for time.Now().Before(deadline) {
-		if ctx.Err() != nil {
-			return
+func waitNav(ctx context.Context, page *mygo.Page, want string) error {
+	start := page.URL()
+	deadline := time.Now().Add(20 * time.Second)
+	sawLoading := false
+	last := start
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
 		}
 		u := page.URL()
-		if u != "" && (want == "" || strings.Contains(u, trimScheme(want)) || u == want) {
-			return
+		last = u
+		ready := pageReady(ctx, page)
+		if strings.EqualFold(ready, "loading") {
+			sawLoading = true
+		}
+		if navSettled(start, u, want, ready, sawLoading) {
+			return nil
+		}
+		if time.Now().After(deadline) {
+			asked := strings.TrimSpace(want)
+			if asked == "" {
+				asked = "the address"
+			}
+			if blankURL(last) {
+				return fmt.Errorf("the page stayed on about:blank; it did not open %s", asked)
+			}
+			return fmt.Errorf("the page did not finish loading (%s)", last)
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
+}
+
+func pageReady(ctx context.Context, page *mygo.Page) string {
+	raw, err := page.EvalContext(ctx, "document.readyState")
+	if err != nil {
+		return ""
+	}
+	s, ok := raw.(string)
+	if !ok {
+		s = fmt.Sprint(raw)
+	}
+	return strings.Trim(s, `"`)
+}
+
+// navSettled reports whether a navigation has left about:blank and finished.
+// want is the address that was asked for; empty means back, forward or reload.
+func navSettled(start, current, want, ready string, sawLoading bool) bool {
+	if !readyDone(ready) || blankURL(current) {
+		return false
+	}
+	want = strings.TrimSpace(want)
+	if want != "" && !blankURL(want) {
+		if !urlMatches(current, want) && !isHTTP(current) {
+			return false
+		}
+		return blankURL(start) || current != start || sawLoading
+	}
+	if blankURL(start) {
+		return true
+	}
+	return current != start || sawLoading
+}
+
+func readyDone(state string) bool {
+	switch strings.ToLower(strings.TrimSpace(state)) {
+	case "interactive", "complete":
+		return true
+	default:
+		return false
+	}
+}
+
+func blankURL(raw string) bool {
+	u := strings.TrimSpace(raw)
+	return u == "" || strings.EqualFold(u, "about:blank")
+}
+
+func shownURL(raw string) string {
+	if blankURL(raw) {
+		return ""
+	}
+	return raw
+}
+
+func urlMatches(current, want string) bool {
+	if current == want {
+		return true
+	}
+	return strings.Contains(current, trimScheme(want)) && !blankURL(current)
+}
+
+func isHTTP(raw string) bool {
+	u := strings.ToLower(strings.TrimSpace(raw))
+	return strings.HasPrefix(u, "http://") || strings.HasPrefix(u, "https://")
 }
 
 func trimScheme(s string) string {

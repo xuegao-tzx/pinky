@@ -241,6 +241,27 @@ func TestThreePhonesAndAllPhones(t *testing.T) {
 	}
 }
 
+func TestSettingsOpensOnPhones(t *testing.T) {
+	ta := newTestApp(t, fakeapi.OnePhone)
+	if ta.set.sec != secPhones {
+		t.Fatalf("settings section %d, want phones", ta.set.sec)
+	}
+	ta.page = pageSettings
+	tt := mg.NewTester(ta.view, 1280, 820)
+	if !hasText(tt, "Phones this computer can reach.") {
+		t.Fatalf("settings did not open on Phones: %q", tt.Texts())
+	}
+	if err := tt.Click("Agents"); err != nil {
+		t.Fatal(err)
+	}
+	if !hasText(tt, "Agents connect to Pinky on this computer.") {
+		t.Fatalf("Agents did not open: %q", tt.Texts())
+	}
+	if !hasText(tt, "OhoPinky") {
+		t.Fatalf("sidebar name: %q", tt.Texts())
+	}
+}
+
 func TestPagesRender(t *testing.T) {
 	// The phone plugged in below waits at "USB debugging is off" until the
 	// test turns it on, so a slow frame cannot skip that state.

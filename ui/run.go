@@ -540,7 +540,7 @@ func Run(api gateway.API, opt Options) error {
 	}
 	if !mygo.App.IsPackaged() {
 		// A packaged app keeps the name its bundle was built with.
-		mygo.App.SetName("Pinky")
+		mygo.App.SetName("OhoPinky")
 	}
 	if opt.Version != "" {
 		mygo.App.SetVersion(opt.Version)
@@ -628,7 +628,7 @@ func (a *app) ready() {
 	a.startSchedules()
 
 	a.main = mygo.NewWindow(mygo.WindowOptions{
-		Title: "Pinky", Width: 1280, Height: 820, MinWidth: 960, MinHeight: 620,
+		Title: "OhoPinky", Width: 1280, Height: 820, MinWidth: 960, MinHeight: 620,
 		StateKey: "main", TitleBarStyle: mygo.TitleBarHidden, Hidden: a.opt.Hidden,
 		TrafficLightPosition: &mygo.Point{X: 18, Y: 19},
 		BackgroundColor:      "light-dark(#f7f7f8, #212125)",

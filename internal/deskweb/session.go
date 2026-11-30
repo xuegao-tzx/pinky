@@ -57,7 +57,10 @@ func Open(dir string) (*Session, error) {
 		if data, err := os.ReadFile(s.statePath()); err == nil {
 			var st stored
 			if json.Unmarshal(data, &st) == nil {
-				s.bookmarks = st.Bookmarks
+				s.bookmarks = withoutBlank(st.Bookmarks)
+				if len(s.bookmarks) != len(st.Bookmarks) {
+					_ = s.saveLocked()
+				}
 			}
 		}
 	}
@@ -512,7 +515,7 @@ func (s *Session) LastScreenshot() string {
 func (s *Session) Bookmarks() []Bookmark {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return append([]Bookmark(nil), s.bookmarks...)
+	return withoutBlank(s.bookmarks)
 }
 
 // SaveBookmark remembers the current page, or url when it is not empty.
@@ -525,7 +528,7 @@ func (s *Session) SaveBookmark(title, raw string) error {
 	if title == "" {
 		title = s.page.Title
 	}
-	if raw == "" {
+	if raw == "" || blankPage(raw) {
 		return errors.New("deskweb: no address to save")
 	}
 	if title == "" {
@@ -533,6 +536,22 @@ func (s *Session) SaveBookmark(title, raw string) error {
 	}
 	s.bookmarks = append(s.bookmarks, Bookmark{Title: title, URL: raw})
 	return s.saveLocked()
+}
+
+func blankPage(raw string) bool {
+	u := strings.ToLower(strings.TrimSpace(raw))
+	return u == "" || u == "about:blank"
+}
+
+func withoutBlank(in []Bookmark) []Bookmark {
+	out := make([]Bookmark, 0, len(in))
+	for _, b := range in {
+		if blankPage(b.URL) {
+			continue
+		}
+		out = append(out, b)
+	}
+	return out
 }
 
 func (s *Session) statePath() string {

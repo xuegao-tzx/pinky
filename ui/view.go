@@ -102,8 +102,8 @@ func (a *app) sidebar(c *mg.Context) {
 			left = bar.Left - 8 + 10
 		}
 		mg.Row(c).Height(headerHeight).Shrink(0).AlignItems(mg.Center).Gap(sp2).Padding(0, 6, 0, left).DragWindow().Children(func() {
-			mg.Image(c, logo).Size(20, 20).Label("Pinky")
-			mg.Text(c, "Pinky").FontSize(fsBody).FontWeight(fwSemibold).TextColor(p.ink)
+			mg.Image(c, brandMark).Size(20, 20).Label("OhoPinky")
+			mg.Text(c, "OhoPinky").FontSize(fsBody).FontWeight(fwSemibold).TextColor(p.ink)
 		})
 		mg.Text(c, locales.SidebarPhones()).FontSize(fsCaption).FontWeight(fwSemibold).TextColor(p.ink3).Padding(sp1, rowInset, 6, rowInset)
 		a.sidebarPhones(c)

@@ -192,10 +192,27 @@ func (a *app) ensureBrowser() {
 			a.main.Invalidate()
 		}
 	}
+	h.ui = a.onUI
 	h.show = a.presentBrowser
 	a.browser = h
 	if a.opt.Automation != nil && a.opt.Automation.Web != nil {
 		a.opt.Automation.Web.UseEngine(h)
+	}
+}
+
+// onUI runs fn on the window's thread and waits. WebKit is not safe to
+// call from the goroutine that loads a page.
+func (a *app) onUI(ctx context.Context, fn func()) error {
+	done := make(chan struct{})
+	a.post(func() {
+		fn()
+		close(done)
+	})
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
 	}
 }
 
@@ -214,9 +231,15 @@ func (a *app) presentBrowser(ctx context.Context) error {
 	}
 }
 
-// standbyBrowser keeps the active web view at a real size while another
-// page is showing. It is fully transparent, so the page on top is what
-// the person sees, and a snapshot still has a viewport.
+// standbyOrigin is where the off-screen web view sits. MyGo only gives a
+// web view a frame when its box meets the window, so one pixel stays
+// inside; the other 1280×800 is off-screen and cannot take a click.
+func standbyOrigin() (left, top float32) {
+	return 1 - browserViewportW, 1 - browserViewportH
+}
+
+// standbyBrowser keeps the active web view at 1280×800 while another page
+// is showing, without covering that page.
 func (a *app) standbyBrowser(c *mg.Context) {
 	if a.browser == nil || a.page == pageBrowser {
 		return
@@ -225,7 +248,8 @@ func (a *app) standbyBrowser(c *mg.Context) {
 	if view == nil {
 		return
 	}
-	mg.WebView(c, view).Absolute().Left(0).Top(0).Width(browserViewportW).Height(browserViewportH).Opacity(0).PassThrough()
+	left, top := standbyOrigin()
+	mg.WebView(c, view).Absolute().Left(left).Top(top).Width(browserViewportW).Height(browserViewportH).Opacity(0).PassThrough()
 }
 
 func (a *app) browserPage(c *mg.Context) {
@@ -248,12 +272,12 @@ func (a *app) browserPage(c *mg.Context) {
 		mg.Row(c).Gap(6).AlignItems(mg.Center).Children(func() {
 			for _, tb := range tabs {
 				tb := tb
-				label := tb.Title
+				label := shownURL(tb.Title)
 				if label == "" {
-					label = tb.URL
+					label = shownURL(tb.URL)
 				}
 				if label == "" {
-					label = tb.ID
+					label = locales.BrowserNewTab()
 				}
 				opt := btnOpt{small: true}
 				if tb.Active {
@@ -261,14 +285,14 @@ func (a *app) browserPage(c *mg.Context) {
 				}
 				if button(c.Key("tab-"+tb.ID), label, opt).Clicked() {
 					_ = host.SwitchTab(context.Background(), tb.ID)
-					st.webURL = tb.URL
+					st.webURL = shownURL(tb.URL)
 				}
 			}
 			if button(c, locales.BrowserNewTab(), btnOpt{small: true}).Clicked() {
 				if tab, err := host.NewTab(context.Background(), ""); err != nil {
 					st.note = err.Error()
 				} else {
-					st.webURL = tab.URL
+					st.webURL = shownURL(tab.URL)
 				}
 			}
 			if button(c, locales.BrowserCloseTab(), btnOpt{small: true}).Clicked() {
@@ -305,8 +329,11 @@ func (a *app) browserPage(c *mg.Context) {
 					mg.Text(c, locales.BrowserSaved()).FontSize(fsSmall).TextColor(p.ink2)
 					for i, b := range marks {
 						b := b
+						if blankURL(b.URL) {
+							continue
+						}
 						label := b.Title
-						if label == "" {
+						if label == "" || blankURL(label) {
 							label = b.URL
 						}
 						if button(c.Key(fmt.Sprintf("mark-%d", i)), label, btnOpt{small: true}).Clicked() {
@@ -344,10 +371,12 @@ func (a *app) browse(url string, fn func(context.Context, string) (deskweb.Page,
 				st.note = err.Error()
 				return
 			}
-			st.note = ""
-			if page.URL != "" {
-				st.webURL = page.URL
+			if blankURL(page.URL) {
+				st.note = "The page stayed on about:blank."
+				return
 			}
+			st.note = ""
+			st.webURL = page.URL
 		})
 	}()
 }

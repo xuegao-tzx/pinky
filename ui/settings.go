@@ -24,12 +24,14 @@ import (
 type settingsSection int
 
 const (
-	secSafety settingsSection = iota
-	secPhones
+	// secPhones is the zero value, so opening Settings shows Phones.
+	// secSafety stays only so tests can still build that hidden page.
+	secPhones settingsSection = iota
 	secAgents
 	secPrivacy
 	secAdvanced
 	secAutomation
+	secSafety
 )
 
 type settingsState struct {

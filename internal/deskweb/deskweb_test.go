@@ -85,6 +85,26 @@ func TestBrowserTools(t *testing.T) {
 	}
 }
 
+func TestBookmarkSkipsAboutBlank(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "webview.json"), []byte(`{"bookmarks":[{"title":"blank","url":"about:blank"},{"title":"Sim","url":"https://example.com/sim"}]}`+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Bookmarks(); len(got) != 1 || got[0].URL != "https://example.com/sim" {
+		t.Fatalf("%+v", got)
+	}
+	if err := s.SaveBookmark("empty", "about:blank"); err == nil {
+		t.Fatal("saved about:blank")
+	}
+	if got := s.Bookmarks(); len(got) != 1 {
+		t.Fatalf("%+v", got)
+	}
+}
+
 func TestScreenshotRejectsAnEmptyPNG(t *testing.T) {
 	dir := t.TempDir()
 	s, err := Open(dir)
