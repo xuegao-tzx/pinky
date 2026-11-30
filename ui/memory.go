@@ -28,8 +28,6 @@ const memAdd = "+"
 // memoryError is why a memory was not kept, in the person's words.
 func memoryError(err error) string {
 	switch {
-	case errors.Is(err, pilot.ErrSensitive):
-		return locales.MemoryErrSensitive()
 	case errors.Is(err, pilot.ErrMemoryLong):
 		return locales.MemoryErrLong(pilot.MaxMemoryChars)
 	case errors.Is(err, pilot.ErrMemoryFull):

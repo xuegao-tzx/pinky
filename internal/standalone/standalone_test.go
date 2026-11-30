@@ -322,9 +322,8 @@ func TestTaskThroughTheControlSocket(t *testing.T) {
 	if st.Agent.End != "done" || st.Agent.Summary != "Ordered." || st.Agent.Steps != 2 || len(st.Needs) != 0 {
 		t.Fatalf("agent: %+v", st.Agent)
 	}
-	// The defaults, and a model whose prices Pinky does not know.
-	if a := st.Agent; a.MaxSteps != pilot.DefaultMaxSteps || a.MaxMinutes != int(pilot.DefaultMaxTime/time.Minute) ||
-		a.MaxCost != pilot.DefaultMaxCost || a.Priced || a.TokenLimit != 2_000_000 {
+	// No step, time or cost cap is filled in, and a model whose prices Pinky does not know.
+	if a := st.Agent; a.MaxSteps != 0 || a.MaxMinutes != 0 || a.MaxCost != 0 || a.Priced || a.TokenLimit != 0 {
 		t.Fatalf("limits: %+v", a)
 	}
 	if st.Task == nil || st.Task.Title != "Order lunch" {

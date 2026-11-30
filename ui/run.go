@@ -371,7 +371,6 @@ func DefaultSettings() Settings {
 		StopADBOnQuit: true,
 		AskPinky:      true,
 		PilotProvider: pilot.Anthropic,
-		PilotMaxSteps: pilot.DefaultMaxSteps, PilotMaxMinutes: int(pilot.DefaultMaxTime / time.Minute), PilotMaxCost: pilot.DefaultMaxCost,
 	}
 }
 

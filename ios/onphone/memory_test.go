@@ -44,10 +44,16 @@ func TestMemoryThroughCall(t *testing.T) {
 	if !o.OK || len(o.Memories) != 1 {
 		t.Fatalf("memory_add: %+v", o)
 	}
-	if o := h.do(t, map[string]any{"cmd": "memory_add", "text": "Email me at someone@example.com"}); o.OK || o.Code != standalone.CodeMemorySensitive {
+	id := o.Memories[0].ID
+	if o := h.do(t, map[string]any{"cmd": "memory_add", "text": "Email me at someone@example.com"}); !o.OK || len(o.Memories) != 2 {
 		t.Fatalf("memory_add of an email: %+v", o)
 	}
-	if o := h.do(t, map[string]any{"cmd": "memory_edit", "id": o.Memories[0].ID, "text": "Prefers aisle seats"}); !o.OK || o.Memories[0].Text != "Prefers aisle seats" {
+	o = h.do(t, map[string]any{"cmd": "memory_edit", "id": id, "text": "Prefers aisle seats"})
+	edited := false
+	for _, m := range o.Memories {
+		edited = edited || m.ID == id && m.Text == "Prefers aisle seats"
+	}
+	if !o.OK || !edited {
 		t.Fatalf("memory_edit: %+v", o)
 	}
 	if o := h.do(t, map[string]any{"cmd": "memory_delete_all"}); !o.OK || len(o.Memories) != 0 {

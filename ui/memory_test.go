@@ -67,17 +67,21 @@ func TestMemorySettings(t *testing.T) {
 		t.Errorf("no source in %q", tt.Texts())
 	}
 
-	// Add one, and see a sensitive one refused.
+	// A test PIN is kept. Settings no longer refuses passwords, codes or numbers.
 	clickSeen(t, tt, "Add…")
-	tt.Type("My PIN is 4321")
+	tt.Type("测试环境密码是1234，可以点击悬浮球来看app环境信息和切换环境")
 	tt.Frame()
 	clickSeen(t, tt, "Save")
-	frameUntil(t, ta, tt, "Memory never keeps passwords")
-	ta.mem.value = "Prefers window seats"
+	frameUntil(t, ta, tt, "测试环境密码是1234，可以点击悬浮球来看app环境信息和切换环境")
+	if hasText(tt, "Memory never keeps passwords") {
+		t.Fatal("a password was refused")
+	}
+	clickSeen(t, tt, "Add…")
+	tt.Type("Prefers window seats")
 	tt.Frame()
 	clickSeen(t, tt, "Save")
 	frameUntil(t, ta, tt, "Prefers window seats")
-	if l := fp.mem.List(); len(l) != 2 || l[0].Text != "Prefers window seats" || l[0].Kind != pilot.Said {
+	if l := fp.mem.List(); len(l) != 3 || l[0].Text != "Prefers window seats" || l[0].Kind != pilot.Said {
 		t.Fatalf("after Add: %+v", l)
 	}
 
@@ -90,7 +94,7 @@ func TestMemorySettings(t *testing.T) {
 
 	// Delete one, then all.
 	clickSeen(t, tt, "Delete: Prefers aisle seats")
-	if l := fp.mem.List(); len(l) != 1 {
+	if l := fp.mem.List(); len(l) != 2 {
 		t.Fatalf("after Delete: %+v", l)
 	}
 	clickSeen(t, tt, "Delete All")
@@ -99,7 +103,7 @@ func TestMemorySettings(t *testing.T) {
 	}
 	tt.Key(0, mg.KeyEscape)
 	tt.Frame()
-	if len(fp.mem.List()) != 1 {
+	if len(fp.mem.List()) != 2 {
 		t.Fatal("Escape deleted the notes")
 	}
 	clickSeen(t, tt, "Delete All")

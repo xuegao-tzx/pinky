@@ -9872,7 +9872,7 @@
   "@settingsMemoryEmpty": {
     "description": "Settings › Agents › Memory: in place of the list while there are no notes."
   },
-  "settingsMemoryIntro": "What Ask Pinky remembers for its tasks on this computer: what you told it, and ways of doing things you said yes to after a task. Nothing is kept without your yes, and never passwords, codes, card or ID numbers, or addresses. The Pinky app on each phone keeps its own.",
+  "settingsMemoryIntro": "What Ask Pinky remembers for its tasks on this computer: what you told it, and ways of doing things you said yes to after a task. Nothing is kept without your yes. A note may include a password, a code, a phone number, an account or an address. The Pinky app on each phone keeps its own.",
   "@settingsMemoryIntro": {
     "description": "Settings › Agents: what Ask Pinky's memory is, under its heading."
   },

@@ -3,7 +3,7 @@
   "slug": "pinky",
   "identifier": "ink.xcl.ohopinky",
   "version": "0.0.0-dev",
-  "copyright": "Copyright © 2026 DIYgod",
+  "copyright": "",
   "icon": "../../assets/icon/ohopinky-macos-1024.png",
   "out": "../../build/pinky",
   "i18n": { "dir": "locales", "source": "en" },

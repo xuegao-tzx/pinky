@@ -34,18 +34,15 @@ type SuggestionState struct {
 
 // The codes of the notes' errors.
 const (
-	CodeMemorySensitive = "memory_sensitive" // pilot.ErrSensitive
-	CodeMemoryLong      = "memory_long"      // pilot.ErrMemoryLong: more than pilot.MaxMemoryChars
-	CodeMemoryFull      = "memory_full"      // pilot.ErrMemoryFull: pilot.MaxMemories already
-	CodeMemoryEmpty     = "memory_empty"     // pilot.ErrMemoryEmpty
-	CodeMemoryGone      = "memory_gone"      // pilot.ErrMemoryGone: no such note, or decided already
+	CodeMemoryLong  = "memory_long"  // pilot.ErrMemoryLong: more than pilot.MaxMemoryChars
+	CodeMemoryFull  = "memory_full"  // pilot.ErrMemoryFull: pilot.MaxMemories already
+	CodeMemoryEmpty = "memory_empty" // pilot.ErrMemoryEmpty
+	CodeMemoryGone  = "memory_gone"  // pilot.ErrMemoryGone: no such note, or decided already
 )
 
 // MemoryCode is the code of a notes command's error, or "".
 func MemoryCode(err error) string {
 	switch {
-	case errors.Is(err, pilot.ErrSensitive):
-		return CodeMemorySensitive
 	case errors.Is(err, pilot.ErrMemoryLong):
 		return CodeMemoryLong
 	case errors.Is(err, pilot.ErrMemoryFull):

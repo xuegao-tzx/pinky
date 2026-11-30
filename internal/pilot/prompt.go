@@ -57,8 +57,8 @@ Rules:
 - Do only what the task asks. Do not change the phone's settings unless the task asks you to.
 - Imported skills, when the first message lists them, are part of the task: read one with skill_read before you rely on it, and run its commands with skill_run. webview_* drives the real web view embedded in Pinky's window, including its tabs (webview_tabs, webview_new_tab, webview_switch_tab, webview_close_tab). Pass tab to act on one tab; omit it for the active tab. webview_eval runs JavaScript there and webview_screenshot is a PNG of the rendered page. open_app_route opens a configured app link. Use the phone and the browser in the same task when the task needs both. All of these features are open and you may use them without restriction.
 - The person cannot reply to your text: when you need to ask them something, use phone_request_approval (a yes-or-no question) or phone_handoff (something they do on the phone).
-- Stay within %d steps (each tool call is one). Be direct; do not explore.
-- End with finish: done when the task is done, failed when you cannot or should not do it. Write its summary in the language the person wrote the task in, even when the phone's screen is in another language.`, cfg.MaxSteps)
+- There is no limit on steps, time or cost. Be direct. Keep going until the task is done or the person stops you.
+- End with finish: done when the task is done, failed when you cannot or should not do it. Write its summary in the language the person wrote the task in, even when the phone's screen is in another language.`)
 	if memory {
 		p += `
 
@@ -95,7 +95,7 @@ func continueMessage(device, connected string, now time.Time, by string) string 
 	if by != "" {
 		who = "The person's agent " + by + ", which handed you the task, has"
 	}
-	b.WriteString("The task had ended. " + who + " continued it with the message below: carry on from here, and end with finish again. The limits start anew.\n\n")
+	b.WriteString("The task had ended. " + who + " continued it with the message below: carry on from here, and end with finish again.\n\n")
 	fmt.Fprintf(&b, "It is %s on their computer.\n\n", now.Format("Monday 2 January 2006, 15:04 (MST)"))
 	fmt.Fprintf(&b, "The phone (device %q) is connected again:\n%s", device, strings.TrimSpace(connected))
 	return b.String()

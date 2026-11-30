@@ -105,15 +105,9 @@ func (c Config) Normalize() Config {
 	if c.Model == "" && c.Provider == Anthropic {
 		c.Model = DefaultModel
 	}
-	if c.MaxSteps <= 0 {
-		c.MaxSteps = DefaultMaxSteps
-	}
-	if c.MaxTime <= 0 {
-		c.MaxTime = DefaultMaxTime
-	}
-	if c.MaxCost <= 0 {
-		c.MaxCost = DefaultMaxCost
-	}
+	// A missing cap stays missing. The old defaults (100 steps, 20 minutes,
+	// US$2) stopped tasks the person had not limited. limit never applies
+	// a cap either way.
 	return c
 }
 
@@ -1219,29 +1213,14 @@ func (ru *run) end(cs *sdk.ClientSession, end End, summary string) (End, string)
 	return end, summary
 }
 
-// limit reports the limit the task has reached, if any.
-func (ru *run) limit() End {
-	ru.mu.Lock()
-	defer ru.mu.Unlock()
-	s, b := ru.st, ru.base
-	switch {
-	case s.Steps-b.Steps >= s.Config.MaxSteps:
-		return StepLimit
-	case time.Since(s.Resumed)-ru.waited >= s.Config.MaxTime:
-		return TimeLimit
-	case s.Priced && s.Cost-b.Cost >= s.Config.MaxCost,
-		!s.Priced && s.Tokens-b.Tokens >= s.Config.TokenLimit():
-		return CostLimit
-	}
-	return Running
-}
+// limit never stops a task. A task ends when it finishes, the person
+// stops it, or a call fails.
+func (ru *run) limit() End { return Running }
 
-// budget is ctx cut off when the task's time limit is reached.
+// budget is the task's context, with no time limit of its own. Cancelling
+// it cancels the model request; the person's stop cancels the parent.
 func (ru *run) budget(ctx context.Context) (context.Context, context.CancelFunc) {
-	ru.mu.Lock()
-	left := ru.st.Config.MaxTime - (time.Since(ru.st.Resumed) - ru.waited)
-	ru.mu.Unlock()
-	return context.WithTimeout(ctx, left)
+	return context.WithCancel(ctx)
 }
 
 // tokensPerDollar is the budget of a model whose prices Pinky does not

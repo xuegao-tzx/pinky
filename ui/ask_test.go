@@ -269,10 +269,11 @@ func TestAskPinkySetupAndKey(t *testing.T) {
 	// Back on the phone, the box offers to start.
 	ta.page = pagePhones
 	frameUntil(t, ta, tt, "Start")
-	for _, want := range []string{"Claude Opus 5.5", "Up to US$2.00 a task"} {
-		if !hasText(tt, want) {
-			t.Errorf("no %q: %q", want, tt.Texts())
-		}
+	if !hasText(tt, "Claude Opus 5.5") {
+		t.Errorf("no model line: %q", tt.Texts())
+	}
+	if hasText(tt, "Up to US$2.00 a task") {
+		t.Errorf("a task cap is still shown: %q", tt.Texts())
 	}
 
 	// An OpenAI-compatible service needs a model too.
@@ -283,7 +284,6 @@ func TestAskPinkySetupAndKey(t *testing.T) {
 
 func TestAskPinkyStartAndStop(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
-	ta.settings.PilotMaxSteps = 50
 	id := ta.devices[0].Info.ID
 	frameUntil(t, ta, tt, "Start")
 	if err := tt.Click("Task for Pinky"); err != nil {
@@ -300,7 +300,7 @@ func TestAskPinkyStartAndStop(t *testing.T) {
 	}
 	st := fp.started[0]
 	if st.device != id || st.task != "Check the battery level" || st.cfg.Provider != pilot.Anthropic ||
-		st.cfg.Model != pilot.DefaultModel || st.cfg.MaxSteps != 50 || st.cfg.MaxTime != pilot.DefaultMaxTime {
+		st.cfg.Model != pilot.DefaultModel || st.cfg.MaxTime != 0 || st.cfg.MaxCost != 0 {
 		t.Errorf("started %+v", st)
 	}
 	if ta.ask.draft != "" {
@@ -654,12 +654,10 @@ func TestPilotConfigOfBefore(t *testing.T) {
 	}
 }
 
-// TestAskPinkyLimitFits: the model, the limit and today's use beside the
-// box's buttons keep their lines whatever the room. In a narrow Tasks
-// panel the buttons took all of it, and "Up to 10,000,000 tokens a task"
-// was drawn a letter a line, down the side of the box; the buttons now go
-// below the lines when they do not fit beside them.
-func TestAskPinkyLimitFits(t *testing.T) {
+// TestAskPinkyModelLineFits: the model beside the box's buttons keeps
+// its line whatever the room. The buttons go below it when they do not
+// fit beside it. Settings no longer offers a step, time or cost cap.
+func TestAskPinkyModelLineFits(t *testing.T) {
 	for _, lang := range testLanguages() {
 		t.Run(langShort(lang), func(t *testing.T) {
 			ta, _, tt, _ := newSchedApp(t) // with Schedule…, as most have it
@@ -667,12 +665,16 @@ func TestAskPinkyLimitFits(t *testing.T) {
 			ta.settings.PilotAnthropicModel = "a-model-pinky-has-no-prices-for"
 			ta.settings.PilotMaxCost = 10
 			limit := locales.AskTaskLimit(locales.AskTokens(10_000_000))
+			model := "a-model-pinky-has-no-prices-for"
 			for _, w := range []int{960, 1280, 1920} {
 				tt.SetSize(w, 900)
 				frameUntil(t, ta, tt, locales.SchedButton())
-				r, ok := tt.Find(limit)
+				if _, ok := tt.Find(limit); ok {
+					t.Fatalf("width %d: a task cap is still shown", w)
+				}
+				r, ok := tt.Find(model)
 				if !ok {
-					t.Fatalf("width %d: no %q in %q", w, limit, tt.Texts())
+					t.Fatalf("width %d: no %q in %q", w, model, tt.Texts())
 				}
 				b, ok := tt.Find(locales.AskScreen())
 				if !ok {

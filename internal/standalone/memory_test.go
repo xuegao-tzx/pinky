@@ -76,19 +76,28 @@ func TestMemoryThroughTheControlSocket(t *testing.T) {
 		t.Fatalf("memory_add: %+v", r)
 	}
 	id := (*r.Memories)[0].ID
-	if r := ctl.do(map[string]any{"cmd": "memory_add", "text": "My card is 4111 1111 1111 1111"}); r.OK || r.Code != CodeMemorySensitive {
+	if r := ctl.do(map[string]any{"cmd": "memory_add", "text": "My card is 4111 1111 1111 1111"}); !r.OK || r.Memories == nil || (*r.Memories)[0].Text != "My card is 4111 1111 1111 1111" {
 		t.Fatalf("memory_add of a card number: %+v", r)
 	}
 	if r := ctl.do(map[string]any{"cmd": "memory_add", "text": strings.Repeat("x", pilot.MaxMemoryChars+1)}); r.OK || r.Code != CodeMemoryLong {
 		t.Fatalf("memory_add of a long note: %+v", r)
 	}
-	if r := ctl.do(map[string]any{"cmd": "memory_edit", "id": id, "text": "Prefers aisle seats"}); !r.OK || (*r.Memories)[0].Text != "Prefers aisle seats" || (*r.Memories)[0].UpdatedMS == 0 {
+	r = ctl.do(map[string]any{"cmd": "memory_edit", "id": id, "text": "Prefers aisle seats"})
+	edited := false
+	if r.Memories != nil {
+		for _, m := range *r.Memories {
+			if m.ID == id && m.Text == "Prefers aisle seats" && m.UpdatedMS != 0 {
+				edited = true
+			}
+		}
+	}
+	if !r.OK || !edited {
 		t.Fatalf("memory_edit: %+v", r)
 	}
 	if r := ctl.do(map[string]any{"cmd": "memory_edit", "id": "nope", "text": "x"}); r.OK || r.Code != CodeMemoryGone {
 		t.Fatalf("memory_edit of no note: %+v", r)
 	}
-	if r := ctl.do(map[string]any{"cmd": "memory_delete", "id": id}); !r.OK || len(*r.Memories) != 1 {
+	if r := ctl.do(map[string]any{"cmd": "memory_delete", "id": id}); !r.OK || len(*r.Memories) != 2 {
 		t.Fatalf("memory_delete: %+v", r)
 	}
 	if data, err := os.ReadFile(filepath.Join(dir, "memory.json")); err != nil || !strings.Contains(string(data), "Likes oat milk in coffee") {
@@ -112,7 +121,7 @@ func TestMemoryThroughTheControlSocket(t *testing.T) {
 	if r := ctl.do(start); !r.OK {
 		t.Fatalf("start: %+v", r)
 	}
-	if second := firstOf(0); !strings.Contains(second, "<notes>\n- Likes oat milk in coffee\n</notes>") {
+	if second := firstOf(0); !strings.Contains(second, "<notes>\n- My card is 4111 1111 1111 1111\n- Likes oat milk in coffee\n</notes>") {
 		t.Fatalf("the second task's first message:\n%s", second)
 	}
 	eventually(t, "the second task's end", func() bool {
