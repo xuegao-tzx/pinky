@@ -144,7 +144,11 @@ type fakeTasks struct {
 
 func (f *fakeTasks) Run(req mcp.TaskRequest) (mcp.Task, error) {
 	f.ran = req.Task
-	return mcp.Task{ID: "t1", Task: req.Task, Ended: time.Now(), End: "done", Summary: "verdict: pass\nflow: unlock: pass"}, nil
+	sum := "verdict: pass\nflow: unlock: pass\ncase: gen: pass"
+	if req.DeskReview {
+		sum = "verdict: pass\nreview complete"
+	}
+	return mcp.Task{ID: "t1", Task: req.Task, Ended: time.Now(), End: "done", Summary: sum}, nil
 }
 func (f *fakeTasks) Task(string, string) (mcp.Task, bool) { return mcp.Task{}, false }
 func (f *fakeTasks) List(string) []mcp.Task               { return nil }
@@ -189,14 +193,14 @@ func TestRunnerPostsNote(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	proj := Project{ID: "p1", BaseURL: gl.URL, Project: "group/app", Token: "glpat-test", Secret: "sek", CodeReview: true, AutoTest: true, AppID: "Hello", RequiredFlows: "unlock", Devices: []string{"pixel"}}
+	proj := Project{ID: "p1", BaseURL: gl.URL, Project: "group/app", Token: "glpat-test", Secret: "sek", AutoTest: true, AppID: "Hello", RequiredFlows: "unlock", Devices: []string{"pixel"}}
 	ev, err := Parse([]byte(runnerFixture), "Merge Request Hook", "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	tasks := &fakeTasks{}
 	(&Runner{
-		Tasks: tasks, Reports: rep, Projects: projects,
+		Tasks: tasks, Skills: testSkillLibrary(t), Reports: rep, Projects: projects,
 		Phone:  func() string { return "pixel" },
 		Phones: func() []Handset { return []Handset{{ID: "pixel", Name: "Pixel", Online: true}} },
 		Origin: func() string { return "http://10.0.0.8:7465" },
@@ -204,7 +208,7 @@ func TestRunnerPostsNote(t *testing.T) {
 			return os.MkdirAll(dir, 0o755)
 		},
 	}).Handle(context.Background(), proj, ev)
-	if !strings.Contains(tasks.ran, "Add unlock") || !strings.Contains(tasks.ran, "Required flows") {
+	if !strings.Contains(tasks.ran, "Add unlock") || !strings.Contains(tasks.ran, "Required flows") || !strings.Contains(tasks.ran, "Checked-out repository") {
 		t.Fatalf("task:\n%s", tasks.ran)
 	}
 	if len(notes) != 1 {
@@ -217,7 +221,7 @@ func TestRunnerPostsNote(t *testing.T) {
 	if strings.Contains(joined, "glpat-test") || strings.Contains(joined, "sek") {
 		t.Fatalf("secret leaked: %s", joined)
 	}
-	if !strings.Contains(joined, "http://10.0.0.8:7465/reports/") || !strings.Contains(joined, "verdict: pass") {
+	if !strings.Contains(joined, "http://10.0.0.8:7465/reports/") || !strings.Contains(joined, "verdict: pass") || !strings.Contains(joined, "自动化测试") {
 		t.Fatalf("note: %s", joined)
 	}
 	if len(projects.Recent()) != 1 {

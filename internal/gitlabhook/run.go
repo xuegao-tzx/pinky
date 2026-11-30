@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
+	"sync"
 
 	"github.com/DIYgod/pinky/internal/approutes"
 	"github.com/DIYgod/pinky/internal/gateway"
@@ -54,85 +54,76 @@ func (r *Runner) Handle(ctx context.Context, proj Project, ev Event) {
 	if err != nil {
 		log.Warn("gitlab merge request", "project", proj.Project, "mr", ev.IID, "err", err.Error())
 	}
-	var parts []string
-	var steps []reports.Step
-	var shots []string
-	if proj.CodeReview {
-		sum, st, sh, ask := r.oneReview(ctx, proj, ev, snap)
-		parts = append(parts, "代码 CR\n"+sum)
-		steps = append(steps, st...)
-		shots = append(shots, sh...)
-		if ask != "" && proj.Token != "" {
-			note := "OhoPinky 代码 CR 需要你的确认：\n\n" + ask
-			if err := client.PostNote(ctx, ev.IID, note); err != nil {
-				log.Warn("gitlab ask note", "project", proj.Project, "mr", ev.IID, "err", err.Error())
-			}
+	if !proj.CodeReview && !proj.AutoTest {
+		res := pathResult{section: "Automation CR", summary: "这个项目没有打开代码 CR，也没有打开自动化测试。", idTail: "idle"}
+		base, locale := r.reportSettings()
+		r.publishPath(ctx, client, proj, ev, snap, res, base, locale, log)
+		return
+	}
+	base, locale := r.reportSettings()
+	gate := &checkoutGate{run: r, ctx: ctx, cli: client, ev: ev}
+	defer func() {
+		if gate.dir != "" {
+			_ = os.RemoveAll(gate.dir)
 		}
+	}()
+	var wg sync.WaitGroup
+	if proj.CodeReview {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			sum, st, sh, ask := r.oneReview(ctx, proj, ev, snap, gate.dirOrErr)
+			r.publishPath(ctx, client, proj, ev, snap, pathResult{
+				section: "代码 CR", summary: sum, steps: st, shots: sh, askNote: ask, idTail: "cr",
+			}, base, locale, log)
+		}()
 	}
 	if proj.AutoTest {
-		if appsProblem := autoTestAppsProblem(proj); appsProblem != "" {
-			log.Warn("automation cr apps", "project", proj.Project, "mr", ev.IID, "err", appsProblem)
-			parts = append(parts, "自动化测试\n"+appsProblem)
-		} else if phones, problem := r.testPhones(proj); problem != "" {
-			log.Warn("automation cr phones", "project", proj.Project, "mr", ev.IID, "err", problem)
-			parts = append(parts, "自动化测试\n"+problem)
-		} else {
-			var sums []string
-			for _, id := range phones {
-				sum, st, sh := r.oneOn(ctx, proj, ev, snap, id)
-				sums = append(sums, formatAutoTestSummary(id, sum))
-				steps = append(steps, st...)
-				shots = append(shots, sh...)
-			}
-			parts = append(parts, "自动化测试\n"+strings.Join(sums, "\n\n"))
-		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			r.publishPath(ctx, client, proj, ev, snap, r.runAutoTestPath(ctx, proj, ev, snap, gate), base, locale, log)
+		}()
 	}
-	if len(parts) == 0 {
-		parts = append(parts, "这个项目没有打开代码 CR，也没有打开自动化测试。")
+	wg.Wait()
+}
+
+func (r *Runner) runAutoTestPath(ctx context.Context, proj Project, ev Event, snap Snapshot, gate *checkoutGate) pathResult {
+	res := pathResult{section: "自动化测试", idTail: "autotest"}
+	if appsProblem := autoTestAppsProblem(proj); appsProblem != "" {
+		if r.Log != nil {
+			r.Log.Warn("automation cr apps", "project", proj.Project, "mr", ev.IID, "err", appsProblem)
+		}
+		res.summary = appsProblem
+		return res
 	}
-	summary := strings.Join(parts, "\n\n")
-	summary = redactPublication(summary, proj.Token, proj.Secret)
-	reportURL := ""
-	if r.Reports != nil {
-		id := fmt.Sprintf("mr-%d-%s", ev.IID, short(ev.SHA))
-		if ev.SHA == "" {
-			id = fmt.Sprintf("mr-%s-%d", proj.ID, ev.IID)
+	phones, problem := r.testPhones(proj)
+	if problem != "" {
+		if r.Log != nil {
+			r.Log.Warn("automation cr phones", "project", proj.Project, "mr", ev.IID, "err", problem)
 		}
-		base := "http://127.0.0.1:7465"
-		if r.Origin != nil {
-			if o := strings.TrimRight(strings.TrimSpace(r.Origin()), "/"); o != "" {
-				base = o
-			}
-		}
-		locale := "zh-Hans"
-		if r.Locale != nil {
-			if l := strings.TrimSpace(r.Locale()); l != "" {
-				locale = l
-			}
-		}
-		link, err := r.Reports.Write(base, reports.Input{
-			ID: id, Prompt: snap.Title + "\n" + snap.Description, Status: "done",
-			Summary: summary, Steps: steps, Shots: shots, Locale: locale,
-		})
-		if err != nil {
-			log.Warn("report", "mr", ev.IID, "err", err.Error())
-		} else {
-			reportURL = link.URL
-		}
+		res.summary = problem
+		return res
 	}
-	note := comment(summary, reportURL)
-	if proj.Token != "" {
-		if err := client.PostNote(ctx, ev.IID, note); err != nil {
-			log.Warn("gitlab note", "project", proj.Project, "mr", ev.IID, "err", err.Error())
-			summary += "\n\n评论没有发出：" + redactPublication(err.Error(), proj.Token, proj.Secret)
-		}
+	workDir, err := gate.dirOrErr()
+	if err != nil {
+		res.summary = "检出合并请求源码失败：" + redactPublication(err.Error(), proj.Token, proj.Secret)
+		return res
 	}
-	if r.Projects != nil {
-		r.Projects.AddRun(Run{
-			ID: newID(), ProjectID: proj.ID, MRIID: ev.IID, At: time.Now().UTC(),
-			Status: "done", Summary: trim(summary, 2000), ReportURL: reportURL,
-		})
+	ragWarn := autoTestRagPlanProblem(r.Skills)
+	var sums []string
+	var steps []reports.Step
+	var shots []string
+	for _, id := range phones {
+		sum, st, sh := r.oneOn(ctx, proj, ev, snap, id, workDir, ragWarn)
+		sums = append(sums, formatAutoTestSummary(id, sum))
+		steps = append(steps, st...)
+		shots = append(shots, sh...)
 	}
+	res.summary = strings.Join(sums, "\n\n")
+	res.steps = steps
+	res.shots = shots
+	return res
 }
 
 // Handset is a phone the Automation CR page can assign to a project.
@@ -173,11 +164,10 @@ func (r *Runner) testPhones(proj Project) (online []string, problem string) {
 	return online, ""
 }
 
-func (r *Runner) oneReview(ctx context.Context, proj Project, ev Event, snap Snapshot) (summary string, steps []reports.Step, shots []string, askNote string) {
+func (r *Runner) oneReview(ctx context.Context, proj Project, ev Event, snap Snapshot, checkout func() (string, error)) (summary string, steps []reports.Step, shots []string, askNote string) {
 	if r.Tasks == nil {
 		return "没有接到应用内的模型。", nil, nil, ""
 	}
-	client := &Client{Base: proj.BaseURL, Project: proj.Project, Token: proj.Token}
 	var skillIDs []string
 	if r.Skills != nil {
 		skillIDs = r.Skills.AutomationSkillIDs(true)
@@ -185,11 +175,10 @@ func (r *Runner) oneReview(ctx context.Context, proj Project, ev Event, snap Sna
 	if len(skillIDs) == 0 {
 		return "没有可用的 CR 技能，请先在设置里导入并启用代码审查相关 Skill。", nil, nil, ""
 	}
-	workDir, err := r.prepareCheckout(ctx, client, ev)
+	workDir, err := checkout()
 	if err != nil {
 		return "检出合并请求源码失败：" + redactPublication(err.Error(), proj.Token, proj.Secret), nil, nil, ""
 	}
-	defer os.RemoveAll(workDir)
 	brief := ""
 	if r.Skills != nil {
 		brief = r.Skills.AutomationBrief(true)
@@ -243,7 +232,7 @@ func (r *Runner) prepareCheckout(ctx context.Context, client *Client, ev Event) 
 	return dir, nil
 }
 
-func (r *Runner) oneOn(ctx context.Context, proj Project, ev Event, snap Snapshot, phone string) (string, []reports.Step, []string) {
+func (r *Runner) oneOn(ctx context.Context, proj Project, ev Event, snap Snapshot, phone, workDir, ragWarn string) (string, []reports.Step, []string) {
 	if r.Tasks == nil {
 		return "没有接到应用内的模型。", nil, nil
 	}
@@ -256,7 +245,7 @@ func (r *Runner) oneOn(ctx context.Context, proj Project, ev Event, snap Snapsho
 		skillIDs = r.Skills.AutomationSkillIDs(false)
 		brief = r.Skills.AutomationBrief(false)
 	}
-	task := promptForAutoTest(proj, ev, snap, skillIDs, r.Routes)
+	task := promptForAutoTest(proj, ev, snap, skillIDs, r.Routes, workDir, ragWarn)
 	agent := gateway.AgentInfo{Name: "OhoPinky", Client: "ohopinky-cr"}
 	started, err := r.Tasks.Run(mcp.TaskRequest{Agent: agent, Device: phone, Task: task, Apps: launchIDs(proj, r.Routes), SkillText: brief})
 	if err != nil {
@@ -265,6 +254,9 @@ func (r *Runner) oneOn(ctx context.Context, proj Project, ev Event, snap Snapsho
 	done := waitDone(ctx, r.Tasks, agent.Name, started)
 	steps, shots := stepsFromTask(done)
 	sum := summarizeTaskResult(done)
+	if ragWarn != "" && !strings.Contains(sum, ragWarn) {
+		sum = ragWarn + "\n\n" + sum
+	}
 	if v := reports.Verdict(sum); v != "" && !strings.Contains(strings.ToLower(sum), "verdict:") && done.End != "stopped" && done.End != "cancelled" {
 		sum = "verdict: " + v + "\n" + sum
 	}
@@ -428,15 +420,25 @@ func promptForReview(proj Project, ev Event, snap Snapshot, workDir string, skil
 	return b.String()
 }
 
-func promptForAutoTest(proj Project, ev Event, snap Snapshot, skillIDs []string, routes *approutes.Catalog) string {
+func promptForAutoTest(proj Project, ev Event, snap Snapshot, skillIDs []string, routes *approutes.Catalog, workDir, ragWarn string) string {
 	var b strings.Builder
 	if pre := skills.AutomationPreamble(false, skillIDs); pre != "" {
 		b.WriteString(pre)
 		b.WriteString("\n\n")
 	}
-	b.WriteString("Automated test only. Every required flow must pass.\n")
+	b.WriteString("Automated test only. You must do both:\n")
+	b.WriteString("1. Run every required flow listed below on the phone. Each flow needs a summary line `flow: <name>: pass` or `flow: <name>: fail`.\n")
+	b.WriteString("2. From the checked-out merge request source (not a pasted diff alone), skill_read and skill_run test-case-rag-plan to generate test cases, then run every generated case on the phone. Each generated case needs a line `case: <name>: pass` or `case: <name>: fail`.\n")
+	if strings.TrimSpace(workDir) != "" {
+		fmt.Fprintf(&b, "Checked-out repository: %s\n", workDir)
+	}
+	if ragWarn != "" {
+		b.WriteString("\n")
+		b.WriteString(ragWarn)
+		b.WriteString("\nStill run every required flow above and report them; do not skip required flows because test-case-rag-plan is unavailable.\n")
+	}
 	b.WriteString("Use phone_launch only with the Android package name or iOS bundle id listed below — never the app's display name.\n")
-	b.WriteString("End the summary with `verdict: pass` or `verdict: fail`, and one line per required flow: `flow: <words>: pass` or `flow: <words>: fail`.\n\n")
+	b.WriteString("End the summary with `verdict: pass` or `verdict: fail`.\n\n")
 	for _, id := range launchIDs(proj, routes) {
 		fmt.Fprintf(&b, "Launch id (package or bundle): %s\n", id)
 	}
@@ -464,13 +466,5 @@ func appendMRContext(b *strings.Builder, proj Project, ev Event, snap Snapshot) 
 }
 
 func comment(summary, reportURL string) string {
-	var b strings.Builder
-	b.WriteString("OhoPinky\n\n")
-	b.WriteString(strings.TrimSpace(summary))
-	if reportURL != "" {
-		b.WriteString("\n\n报告: ")
-		b.WriteString(reportURL)
-		b.WriteString("\n\n如果这个链接在局域网里，上面的文字就是结果，不打开链接也能看。")
-	}
-	return b.String()
+	return pathComment("", summary, reportURL)
 }

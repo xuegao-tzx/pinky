@@ -202,7 +202,7 @@ func TestSeveralGitLabs(t *testing.T) {
 }
 
 func TestPromptListsChosenApps(t *testing.T) {
-	s := promptForAutoTest(Project{AppIDs: []string{"Hello", "Other"}, AutoTest: true}, Event{IID: 9, Title: "t"}, Snapshot{Title: "t"}, []string{"test-case-rag-plan"}, nil)
+	s := promptForAutoTest(Project{AppIDs: []string{"Hello", "Other"}, AutoTest: true}, Event{IID: 9, Title: "t"}, Snapshot{Title: "t"}, []string{"test-case-rag-plan"}, nil, "/tmp/mr-tree", "")
 	if !strings.Contains(s, "Launch id (package or bundle): Hello") || !strings.Contains(s, "Launch id (package or bundle): Other") {
 		t.Fatalf("prompt:\n%s", s)
 	}
