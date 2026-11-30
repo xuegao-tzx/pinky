@@ -4,6 +4,8 @@ What changed for people in each release of Pinky, newest first. A version is the
 
 ## Unreleased
 
+- Automation CR can keep more than one GitLab, each with its own address and access token. Projects sit under the GitLab they belong to. Saving a GitLab no longer clears the form without saying so, and it does not remove projects or past runs.
+- The apps an automated test runs are chosen from App routes. A project can use more than one. If none have been added there, Automation CR says to add one instead of offering a text field.
 - In Settings › Automation and Automation CR, On and Off are two buttons. The filled one is the current setting. Clicking it again does nothing.
 - Every enabled skill is available to Ask Pinky, Automation CR, and automated tests. Skills are no longer marked for code review.
 - The web mirror introduction no longer mentions Tailscale.

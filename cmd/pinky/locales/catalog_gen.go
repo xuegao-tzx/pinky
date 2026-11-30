@@ -37101,20 +37101,166 @@ func (msgs Messages) CrAutoTestDesc() string {
 	return Catalog.Format(msgs.locale, "crAutoTestDesc", nil)
 }
 
-// CrApp says "App"
+// CrApp says "Test apps"
 // in the language the app shows.
 //
-// Automation CR: which configured app to test. Use the name from App
-// routes.
+// Automation CR: the apps to test, chosen from App routes. More than one
+// may be on.
 func CrApp() string { return In(i18n.Locale()).CrApp() }
 
-// CrApp says "App"
+// CrApp says "Test apps"
 // in the language of msgs.
 //
-// Automation CR: which configured app to test. Use the name from App
-// routes.
+// Automation CR: the apps to test, chosen from App routes. More than one
+// may be on.
 func (msgs Messages) CrApp() string {
 	return Catalog.Format(msgs.locale, "crApp", nil)
+}
+
+// CrAppsEmpty says "No app yet. Add one under Settings › Automation › App routes."
+// in the language the app shows.
+//
+// Automation CR: shown instead of a text field when App routes has no app.
+func CrAppsEmpty() string { return In(i18n.Locale()).CrAppsEmpty() }
+
+// CrAppsEmpty says "No app yet. Add one under Settings › Automation › App routes."
+// in the language of msgs.
+//
+// Automation CR: shown instead of a text field when App routes has no app.
+func (msgs Messages) CrAppsEmpty() string {
+	return Catalog.Format(msgs.locale, "crAppsEmpty", nil)
+}
+
+// CrInstanceAdd says "Add GitLab"
+// in the language the app shows.
+//
+// Automation CR: opens the form for another GitLab address and token.
+func CrInstanceAdd() string { return In(i18n.Locale()).CrInstanceAdd() }
+
+// CrInstanceAdd says "Add GitLab"
+// in the language of msgs.
+//
+// Automation CR: opens the form for another GitLab address and token.
+func (msgs Messages) CrInstanceAdd() string {
+	return Catalog.Format(msgs.locale, "crInstanceAdd", nil)
+}
+
+// CrInstanceDelete says "Delete GitLab"
+// in the language the app shows.
+//
+// Automation CR: deletes a GitLab that has no projects.
+func CrInstanceDelete() string { return In(i18n.Locale()).CrInstanceDelete() }
+
+// CrInstanceDelete says "Delete GitLab"
+// in the language of msgs.
+//
+// Automation CR: deletes a GitLab that has no projects.
+func (msgs Messages) CrInstanceDelete() string {
+	return Catalog.Format(msgs.locale, "crInstanceDelete", nil)
+}
+
+// CrInstanceBlocked says "Remove this GitLab's projects first."
+// in the language the app shows.
+//
+// Automation CR: Delete GitLab was refused because projects still belong to
+// it.
+func CrInstanceBlocked() string { return In(i18n.Locale()).CrInstanceBlocked() }
+
+// CrInstanceBlocked says "Remove this GitLab's projects first."
+// in the language of msgs.
+//
+// Automation CR: Delete GitLab was refused because projects still belong to
+// it.
+func (msgs Messages) CrInstanceBlocked() string {
+	return Catalog.Format(msgs.locale, "crInstanceBlocked", nil)
+}
+
+// CrInstanceDeleted says "GitLab removed."
+// in the language the app shows.
+//
+// Automation CR: after a GitLab with no projects was deleted.
+func CrInstanceDeleted() string { return In(i18n.Locale()).CrInstanceDeleted() }
+
+// CrInstanceDeleted says "GitLab removed."
+// in the language of msgs.
+//
+// Automation CR: after a GitLab with no projects was deleted.
+func (msgs Messages) CrInstanceDeleted() string {
+	return Catalog.Format(msgs.locale, "crInstanceDeleted", nil)
+}
+
+// CrGitLabSaved says "GitLab saved."
+// in the language the app shows.
+//
+// Automation CR: after the address and token were saved. The token field is
+// cleared; the address stays.
+func CrGitLabSaved() string { return In(i18n.Locale()).CrGitLabSaved() }
+
+// CrGitLabSaved says "GitLab saved."
+// in the language of msgs.
+//
+// Automation CR: after the address and token were saved. The token field is
+// cleared; the address stays.
+func (msgs Messages) CrGitLabSaved() string {
+	return Catalog.Format(msgs.locale, "crGitLabSaved", nil)
+}
+
+// CrPublicSaved says "Address saved."
+// in the language the app shows.
+//
+// Automation CR: after the reachable origin was saved.
+func CrPublicSaved() string { return In(i18n.Locale()).CrPublicSaved() }
+
+// CrPublicSaved says "Address saved."
+// in the language of msgs.
+//
+// Automation CR: after the reachable origin was saved.
+func (msgs Messages) CrPublicSaved() string {
+	return Catalog.Format(msgs.locale, "crPublicSaved", nil)
+}
+
+// CrProjectSaved says "Project saved."
+// in the language the app shows.
+//
+// Automation CR: after a project was added or updated.
+func CrProjectSaved() string { return In(i18n.Locale()).CrProjectSaved() }
+
+// CrProjectSaved says "Project saved."
+// in the language of msgs.
+//
+// Automation CR: after a project was added or updated.
+func (msgs Messages) CrProjectSaved() string {
+	return Catalog.Format(msgs.locale, "crProjectSaved", nil)
+}
+
+// CrProjectDeleted says "Project removed."
+// in the language the app shows.
+//
+// Automation CR: after a project was deleted. Its GitLab and other projects
+// stay.
+func CrProjectDeleted() string { return In(i18n.Locale()).CrProjectDeleted() }
+
+// CrProjectDeleted says "Project removed."
+// in the language of msgs.
+//
+// Automation CR: after a project was deleted. Its GitLab and other projects
+// stay.
+func (msgs Messages) CrProjectDeleted() string {
+	return Catalog.Format(msgs.locale, "crProjectDeleted", nil)
+}
+
+// CrSecretNew says "New secret saved."
+// in the language the app shows.
+//
+// Automation CR: after the webhook secret was regenerated.
+func CrSecretNew() string { return In(i18n.Locale()).CrSecretNew() }
+
+// CrSecretNew says "New secret saved."
+// in the language of msgs.
+//
+// Automation CR: after the webhook secret was regenerated.
+func (msgs Messages) CrSecretNew() string {
+	return Catalog.Format(msgs.locale, "crSecretNew", nil)
 }
 
 // CrFlows says "Required flows"

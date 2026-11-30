@@ -13492,9 +13492,49 @@
   "@crAutoTestDesc": {
     "description": "Automation CR: under Automated test flow."
   },
-  "crApp": "App",
+  "crApp": "Test apps",
   "@crApp": {
-    "description": "Automation CR: which configured app to test. Use the name from App routes."
+    "description": "Automation CR: the apps to test, chosen from App routes. More than one may be on."
+  },
+  "crAppsEmpty": "No app yet. Add one under Settings › Automation › App routes.",
+  "@crAppsEmpty": {
+    "description": "Automation CR: shown instead of a text field when App routes has no app."
+  },
+  "crInstanceAdd": "Add GitLab",
+  "@crInstanceAdd": {
+    "description": "Automation CR: opens the form for another GitLab address and token."
+  },
+  "crInstanceDelete": "Delete GitLab",
+  "@crInstanceDelete": {
+    "description": "Automation CR: deletes a GitLab that has no projects."
+  },
+  "crInstanceBlocked": "Remove this GitLab's projects first.",
+  "@crInstanceBlocked": {
+    "description": "Automation CR: Delete GitLab was refused because projects still belong to it."
+  },
+  "crInstanceDeleted": "GitLab removed.",
+  "@crInstanceDeleted": {
+    "description": "Automation CR: after a GitLab with no projects was deleted."
+  },
+  "crGitLabSaved": "GitLab saved.",
+  "@crGitLabSaved": {
+    "description": "Automation CR: after the address and token were saved. The token field is cleared; the address stays."
+  },
+  "crPublicSaved": "Address saved.",
+  "@crPublicSaved": {
+    "description": "Automation CR: after the reachable origin was saved."
+  },
+  "crProjectSaved": "Project saved.",
+  "@crProjectSaved": {
+    "description": "Automation CR: after a project was added or updated."
+  },
+  "crProjectDeleted": "Project removed.",
+  "@crProjectDeleted": {
+    "description": "Automation CR: after a project was deleted. Its GitLab and other projects stay."
+  },
+  "crSecretNew": "New secret saved.",
+  "@crSecretNew": {
+    "description": "Automation CR: after the webhook secret was regenerated."
   },
   "crFlows": "Required flows",
   "@crFlows": {
