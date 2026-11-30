@@ -75,6 +75,7 @@ func (r *Runner) Handle(ctx context.Context, proj Project, ev Event) {
 			sum, st, sh, ask := r.oneReview(ctx, proj, ev, snap, gate.dirOrErr)
 			r.publishPath(ctx, client, proj, ev, snap, pathResult{
 				section: "代码 CR", summary: sum, steps: st, shots: sh, askNote: ask, idTail: "cr",
+				kind: reports.KindCodeCR,
 			}, base, locale, log)
 		}()
 	}
@@ -89,7 +90,7 @@ func (r *Runner) Handle(ctx context.Context, proj Project, ev Event) {
 }
 
 func (r *Runner) runAutoTestPath(ctx context.Context, proj Project, ev Event, snap Snapshot, gate *checkoutGate) pathResult {
-	res := pathResult{section: "自动化测试", idTail: "autotest"}
+	res := pathResult{section: "自动化测试", idTail: "autotest", kind: reports.KindAutoTest}
 	if appsProblem := autoTestAppsProblem(proj); appsProblem != "" {
 		if r.Log != nil {
 			r.Log.Warn("automation cr apps", "project", proj.Project, "mr", ev.IID, "err", appsProblem)

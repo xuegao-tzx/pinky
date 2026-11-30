@@ -3,12 +3,14 @@
 package reports
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/hex"
 	"fmt"
 	"html/template"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"path"
@@ -18,6 +20,18 @@ import (
 	"sync"
 	"time"
 )
+
+// Report kinds for model HTML generation.
+const (
+	KindSession  = "session"
+	KindCodeCR   = "code_cr"
+	KindAutoTest = "auto_test"
+)
+
+// HTMLRenderer builds a report page from a finished run.
+type HTMLRenderer interface {
+	RenderHTML(ctx context.Context, in Input, shotNames []string) (string, error)
+}
 
 // Step is one line of a run's timeline.
 type Step struct {
@@ -46,6 +60,10 @@ type Input struct {
 	Extra     string // more plain text, such as a second run's summary
 	// Locale selects report labels: en, zh-Hans, ja.
 	Locale string
+	// Kind selects the model HTML style: session, code_cr, auto_test.
+	Kind string
+	// Redact literals replaced with [redacted] in stored HTML.
+	Redact []string
 }
 
 // Link is where a browser opens the report.
@@ -60,9 +78,42 @@ type Link struct {
 type Store struct {
 	dir string
 
-	mu     sync.Mutex
-	tokens map[string]string
-	bearer string
+	mu       sync.Mutex
+	tokens   map[string]string
+	bearer   string
+	html     HTMLRenderer
+	locale   func() string
+	log      *slog.Logger
+}
+
+// SetHTMLRenderer configures optional Ask Pinky model HTML generation.
+func (s *Store) SetHTMLRenderer(r HTMLRenderer) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	s.html = r
+	s.mu.Unlock()
+}
+
+// SetLocale returns the UI locale for reports when Input.Locale is empty.
+func (s *Store) SetLocale(fn func() string) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	s.locale = fn
+	s.mu.Unlock()
+}
+
+// SetLog sets logging for report HTML generation.
+func (s *Store) SetLog(l *slog.Logger) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	s.log = l
+	s.mu.Unlock()
 }
 
 // Open reads tokens already written under dir. A missing directory is
@@ -125,12 +176,11 @@ func (s *Store) Write(base string, in Input) (Link, error) {
 			return Link{}, err
 		}
 		shots := copyShots(dir, in.Shots)
-		page := pageData{Input: in, Shots: shots, When: time.Now(), Labels: labelsFor(in.Locale)}
-		var buf strings.Builder
-		if err := pageTmpl.Execute(&buf, page); err != nil {
+		pageHTML, err := s.renderPageLocked(in, shots)
+		if err != nil {
 			return Link{}, err
 		}
-		if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte(buf.String()), 0o644); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte(pageHTML), 0o644); err != nil {
 			return Link{}, err
 		}
 		if err := os.WriteFile(filepath.Join(dir, "token"), []byte(tok+"\n"), 0o600); err != nil {
@@ -138,6 +188,42 @@ func (s *Store) Write(base string, in Input) (Link, error) {
 		}
 	}
 	return Link{URL: reportURL(base, id, tok), Token: tok, Dir: dir}, nil
+}
+
+func (s *Store) renderPageLocked(in Input, shots []string) (string, error) {
+	if strings.TrimSpace(in.Locale) == "" && s.locale != nil {
+		in.Locale = strings.TrimSpace(s.locale())
+	}
+	if in.Locale == "" {
+		in.Locale = "en"
+	}
+	in.Summary = RedactLiterals(in.Summary, in.Redact)
+	ctx := context.Background()
+	if s.html != nil {
+		raw, err := s.html.RenderHTML(ctx, in, shots)
+		if err != nil && s.log != nil {
+			s.log.Warn("report html model", "id", in.ID, "err", err)
+		} else if raw != "" {
+			raw = SanitizeHTML(raw)
+			raw = RedactLiterals(raw, in.Redact)
+			if HTMLUseful(raw) {
+				return raw, nil
+			}
+			if s.log != nil {
+				s.log.Warn("report html model", "id", in.ID, "detail", "non-html or too short after sanitize")
+			}
+		}
+	}
+	return renderTemplatePage(in, shots)
+}
+
+func renderTemplatePage(in Input, shots []string) (string, error) {
+	page := pageData{Input: in, Shots: shots, When: time.Now(), Labels: labelsFor(in.Locale)}
+	var buf strings.Builder
+	if err := pageTmpl.Execute(&buf, page); err != nil {
+		return "", err
+	}
+	return buf.String(), nil
 }
 
 // Handler serves /reports/<id>/ and the files beside the page.

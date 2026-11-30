@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"log/slog"
+	"net/http"
 	"path/filepath"
 
 	"github.com/DIYgod/pinky/internal/approutes"
@@ -11,6 +12,7 @@ import (
 	"github.com/DIYgod/pinky/internal/gitlabhook"
 	"github.com/DIYgod/pinky/internal/mcp"
 	"github.com/DIYgod/pinky/internal/pilot"
+	"github.com/DIYgod/pinky/internal/reportmodel"
 	"github.com/DIYgod/pinky/internal/reports"
 	"github.com/DIYgod/pinky/internal/secret"
 	"github.com/DIYgod/pinky/internal/skills"
@@ -88,6 +90,24 @@ func openAutomation(rg *runningGateway, log *slog.Logger) *automation {
 	return a
 }
 
+func wireReportHTML(rep *reports.Store, askCfg func() (pilot.Config, bool), key func(context.Context, string) (string, error), log *slog.Logger) {
+	if rep == nil {
+		return
+	}
+	if log == nil {
+		log = slog.Default()
+	}
+	rep.SetLog(log)
+	rep.SetLocale(func() string { return string(i18n.Locale()) })
+	rep.SetHTMLRenderer(&reportmodel.ModelHTML{
+		Config: askCfg,
+		Key:    key,
+		Locale: func() string { return string(i18n.Locale()) },
+		HTTP:   http.DefaultClient,
+		Log:    log,
+	})
+}
+
 // useAgent runs GitLab merge requests on the in-app model.
 func (a *automation) useAgent(tasks mcp.Tasks, phone func() string, phones func() []gitlabhook.Handset, origin func() string) {
 	if a == nil || a.Hook == nil {
@@ -132,6 +152,13 @@ func startDaemonPilot(rg *runningGateway, auto *automation, s ui.Settings) *pilo
 		return cfg.PilotConfig(), cfg.AskPinky
 	})
 	rg.MCP.SetTasks(tasks)
+	if auto != nil {
+		wireReportHTML(auto.Reports, func() (pilot.Config, bool) {
+			return cfg.PilotConfig(), cfg.AskPinky
+		}, func(ctx context.Context, name string) (string, error) {
+			return secret.Get(ctx, secret.System(), secret.ModelKeyAccount(name))
+		}, slog.Default())
+	}
 	auto.useAgent(tasks, func() string { return onePhone(rg.G) }, func() []gitlabhook.Handset { return handsets(rg.G) }, func() string {
 		base := ""
 		if auto != nil && auto.Projects != nil {

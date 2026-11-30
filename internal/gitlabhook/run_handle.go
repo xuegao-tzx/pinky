@@ -19,6 +19,7 @@ type pathResult struct {
 	shots   []string
 	askNote string
 	idTail  string
+	kind    string
 }
 
 func (r *Runner) reportSettings() (base, locale string) {
@@ -66,12 +67,17 @@ func (g *checkoutGate) dirOrErr() (string, error) {
 }
 
 func (r *Runner) publishPath(ctx context.Context, client *Client, proj Project, ev Event, snap Snapshot, res pathResult, base, locale string, log *slog.Logger) {
+	kind := res.kind
+	if kind == "" {
+		kind = reports.KindSession
+	}
 	summary := redactPublication(strings.TrimSpace(res.summary), proj.Token, proj.Secret)
 	reportURL := ""
 	if r.Reports != nil && summary != "" {
 		link, err := r.Reports.Write(base, reports.Input{
 			ID: reportIDFor(ev, proj, res.idTail), Prompt: snap.Title + "\n" + snap.Description,
 			Status: "done", Summary: summary, Steps: res.steps, Shots: res.shots, Locale: locale,
+			Kind: kind, Redact: []string{proj.Token, proj.Secret},
 		})
 		if err != nil {
 			log.Warn("report", "mr", ev.IID, "path", res.idTail, "err", err.Error())

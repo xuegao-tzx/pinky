@@ -4,6 +4,8 @@ What changed for people in each release of Pinky, newest first. A version is the
 
 ## Unreleased
 
+- Finished session, code review, and automated test runs can use Ask Pinky's model for a one-shot HTML report page, with sanitization and a fallback to Pinky's built-in template when the model is off or fails.
+- Automation CR posts separate plain-text merge request comments for code review and automated test, each with its own report link (not raw HTML in the comment).
 - Code review clones the merge request source, then runs imported CR skills on that tree instead of only a pasted diff. Desk review does not drive phone test flows.
 - Automation CR may post a second merge request comment when it needs your answer; start the model summary with `ask_user:`.
 - Automated tests launch apps by Android package or iOS bundle id from App routes, not display names. Auto-test needs at least one configured app.

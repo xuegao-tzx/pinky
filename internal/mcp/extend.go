@@ -569,7 +569,7 @@ func (s *Server) writeReport(t Task, shots []string) string {
 	link, err := rep.Write(base, reports.Input{
 		ID: t.ID, Prompt: t.Task, Status: taskStatus(t), Summary: t.Summary,
 		Started: t.Started, Ended: t.Ended, Elapsed: t.Elapsed,
-		Steps: steps, Shots: shots, Skills: skills,
+		Steps: steps, Shots: shots, Skills: skills, Kind: reports.KindSession,
 	})
 	if err != nil {
 		return ""
