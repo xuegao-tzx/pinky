@@ -36,6 +36,56 @@ func TestAutoUnlockOnConnect(t *testing.T) {
 	}
 }
 
+func TestSilentUnlockIgnoresTheWindowOptOut(t *testing.T) {
+	ctx := context.Background()
+	g, x := windowGateway(t, fakePIN, func(o *Options) {
+		o.UnlockPINSilent = func(context.Context, string) (string, error) { return fakePIN, nil }
+	})
+	waitUntil(t, "unlock without asking", func() bool {
+		d := g.Devices()
+		return len(d) == 1 && d[0].UnlockForever
+	})
+	if err := g.EndUnlockWindow("pixel"); err != nil {
+		t.Fatal(err)
+	}
+	s, _ := connect(t, g, "Lunch")
+	lockPhone(t, g, x)
+	res := s.Observe(ctx, ObserveRequest{})
+	mustStatus(t, res, StatusSettled)
+	if res.Screen == nil || res.Screen.Locked {
+		t.Fatalf("still locked: %+v", res)
+	}
+	if d := g.Devices(); d[0].UnlockForever {
+		t.Fatal("the opt-out turned the window back on")
+	}
+	if pins := x.enteredPINs(); len(pins) == 0 {
+		t.Fatal("no PIN was entered")
+	}
+}
+
+func TestSilentUnlockMissingPIN(t *testing.T) {
+	ctx := context.Background()
+	g, x := windowGateway(t, fakePIN, func(o *Options) {
+		o.UnlockPINSilent = func(context.Context, string) (string, error) {
+			return "", secret.ErrNotFound
+		}
+	})
+	waitUntil(t, "the note", func() bool {
+		d := g.Devices()
+		return len(d) == 1 && strings.Contains(d[0].UnlockAuto, "nothing saved")
+	})
+	s, _ := connect(t, g, "Lunch")
+	lockPhone(t, g, x)
+	res := s.Observe(ctx, ObserveRequest{})
+	mustStatus(t, res, StatusLocked)
+	if !strings.Contains(res.Message, "could not unlock") {
+		t.Fatalf("message: %s", res.Message)
+	}
+	if d := g.Devices(); d[0].Status == DeviceOffline {
+		t.Fatal("the phone was dropped")
+	}
+}
+
 func TestAutoUnlockFailureKeepsThePhone(t *testing.T) {
 	g, _ := windowGateway(t, fakePIN, func(o *Options) {
 		o.UnlockPINSilent = func(context.Context, string) (string, error) {

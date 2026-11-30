@@ -515,6 +515,7 @@ type agentsState struct {
 	done    map[string]bool     // the first-connection needs the person answered
 	left    map[string]leftCard // by agent, its card that went unanswered, for its next one
 	sorted  appsSorted          // the phones' apps in the order the list shows them
+	note    string              // the last disconnect or delete
 }
 
 func (s *agentsState) load(a *app) {
@@ -602,6 +603,9 @@ func (a *app) settingsAgents(c *mg.Context) {
 	p := pal(c)
 	st := &a.agents
 	settingsTitle(c, locales.SettingsSectionAgents(), locales.SettingsAgentsIntro())
+	if st.note != "" {
+		mg.Text(c, st.note).FontSize(fsSmall).TextColor(p.ink2)
+	}
 	_, canList := a.api.(agentLister)
 	_, canScope := a.api.(agentScoper)
 	if canList {
@@ -636,6 +640,7 @@ func (a *app) settingsAgents(c *mg.Context) {
 		state      string // "working", "allowed", "waiting"
 		scope      gateway.Scope
 		known      bool
+		connected  bool
 	}
 	var rows []row
 	working := map[string]bool{}
@@ -647,7 +652,7 @@ func (a *app) settingsAgents(c *mg.Context) {
 	switch {
 	case canList && st.loaded:
 		for _, ag := range st.list {
-			r := row{name: ag.Name, line: scopeLine(ag.Scope), scope: ag.Scope, known: true, state: "allowed"}
+			r := row{name: ag.Name, line: scopeLine(ag.Scope), scope: ag.Scope, known: true, connected: ag.Connected, state: "allowed"}
 			if !ag.Approved {
 				r.line, r.state = locales.SettingsAgentsNotAllowed(), "waiting"
 			}
@@ -714,6 +719,37 @@ func (a *app) settingsAgents(c *mg.Context) {
 							mg.Text(c, locales.SettingsAgentsAllowed()).FontSize(fsSmall).TextColor(p.ink2)
 						}
 					})
+					if ctl, ok := a.api.(agentController); ok && r.known {
+						disc := button(c, locales.SettingsAgentsDisconnect(), btnOpt{small: true}).Disabled(!r.connected)
+						if disc.Clicked() {
+							name := r.name
+							go func() {
+								err := ctl.DisconnectAgent(name)
+								a.post(func() {
+									if err != nil {
+										a.agents.note = err.Error()
+									} else {
+										a.agents.note = locales.SettingsAgentsDisconnected()
+									}
+									a.agents.load(a)
+								})
+							}()
+						}
+						if button(c, locales.SettingsAgentsDelete(), btnOpt{small: true}).Clicked() {
+							name := r.name
+							go func() {
+								err := ctl.DeleteAgent(context.Background(), name)
+								a.post(func() {
+									if err != nil {
+										a.agents.note = err.Error()
+									} else {
+										a.agents.note = locales.SettingsAgentsDeleted(name)
+									}
+									a.agents.load(a)
+								})
+							}()
+						}
+					}
 					if canScope && r.known && r.state != "waiting" {
 						label := locales.SettingsChange()
 						if st.editing == r.name {

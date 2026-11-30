@@ -37,6 +37,12 @@ type (
 	agentScoper interface {
 		SetAgentScope(name string, scope gateway.Scope)
 	}
+	// agentController disconnects a live agent or forgets it. Disconnect
+	// keeps the saved agent. Delete disconnects first, then removes it.
+	agentController interface {
+		DisconnectAgent(name string) error
+		DeleteAgent(ctx context.Context, name string) error
+	}
 	readOnlySetter interface {
 		SetReadOnly(deviceID string, on bool) error
 	}

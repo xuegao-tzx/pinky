@@ -1,0 +1,42 @@
+{
+  "object_kind": "merge_request",
+  "event_type": "merge_request",
+  "user": {
+    "id": 1,
+    "name": "Tester",
+    "username": "tester"
+  },
+  "project": {
+    "id": 9348,
+    "name": "AppHelloMiniBrand",
+    "path_with_namespace": "Warrior/AppHelloMiniBrand",
+    "default_branch": "master",
+    "web_url": "https://gitlab.example.com/Warrior/AppHelloMiniBrand"
+  },
+  "object_attributes": {
+    "id": 1007058,
+    "iid": 7058,
+    "title": "feat: 仅供测试，请勿合并",
+    "description": "",
+    "state": "opened",
+    "action": "update",
+    "target_branch": "master",
+    "source_branch": "test-do-not-merge",
+    "url": "https://gitlab.example.com/Warrior/AppHelloMiniBrand/-/merge_requests/7058",
+    "last_commit": {
+      "id": "0123456789abcdef0123456789abcdef01234567",
+      "message": "feat: 仅供测试，请勿合并",
+      "title": "feat: 仅供测试，请勿合并"
+    }
+  },
+  "changes": {
+    "title": {
+      "previous": "draft",
+      "current": "feat: 仅供测试，请勿合并"
+    },
+    "updated_at": {
+      "previous": "2026-11-30 09:00:00 UTC",
+      "current": "2026-11-30 09:05:00 UTC"
+    }
+  }
+}

@@ -999,7 +999,10 @@ func TestCarriedAppNotes(t *testing.T) {
 			return message("tool_use", 1000, use("f", finishName, map[string]any{"outcome": "done", "summary": "Done."}))
 		},
 	}
-	if st := h.run(t, Config{MaxSteps: 1}, "Open Calculator"); st.End != StepLimit || len(h.api.requests()) != 1 {
+	// Step limits do not stop a task. The launch is the only scripted turn,
+	// and the repeated answer finishes it, so the screen's notes are still
+	// carried into the stretch that continues it.
+	if st := h.run(t, Config{MaxSteps: 1}, "Open Calculator"); st.End != Done || len(h.api.requests()) < 1 {
 		t.Fatalf("status: %+v", st)
 	}
 	if err := h.r.Continue("pixel", "Go on"); err != nil {

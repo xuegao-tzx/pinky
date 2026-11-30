@@ -9,12 +9,14 @@ import (
 	"github.com/DIYgod/pinky/internal/gitlabhook"
 )
 
-// reviewState is the Automation CR form.
+// reviewState is the Automation CR form. GitLab is the instance; the
+// project fields are one project under it.
 type reviewState struct {
-	base, project, token, appID, flows, publicBase string
+	base, token, project, appID, flows, publicBase string
 	codeReview, autoTest                           bool
 	note                                           string
 	editing                                        string
+	loaded                                         bool
 }
 
 func (a *app) reviewPage(c *mg.Context) {
@@ -31,8 +33,14 @@ func (a *app) reviewPage(c *mg.Context) {
 				return
 			}
 			st := &a.cr
-			if st.base == "" && st.editing == "" {
-				st.base = gitlabhook.DefaultBase
+			if !st.loaded {
+				base, _ := au.Review.GitLab()
+				if base == "" {
+					base = gitlabhook.DefaultBase
+				}
+				st.base = base
+				st.publicBase = au.Review.PublicBase()
+				st.loaded = true
 			}
 			if st.note != "" {
 				mg.Text(c, st.note).FontSize(fsSmall).TextColor(p.ink2)
@@ -50,57 +58,74 @@ func (a *app) reviewPage(c *mg.Context) {
 				settingRow(c, locales.CrBase(), "", false, func() {
 					mg.TextInput(c.Key("cr-base"), &st.base).Width(280)
 				})
-				settingRow(c, locales.CrProject(), locales.CrProjectHint(), false, func() {
-					mg.TextInput(c.Key("cr-project"), &st.project).Width(280)
-				})
-				settingRow(c, locales.CrToken(), locales.CrTokenHint(), false, func() {
-					mg.TextInput(c.Key("cr-token"), &st.token).Width(220)
-				})
-				settingRow(c, locales.CrCodeReview(), "", false, func() {
-					word := locales.SettingsSkillsOff()
-					if st.codeReview {
-						word = locales.SettingsSkillsOn()
-					}
-					if button(c, word, btnOpt{small: true}).Clicked() {
-						st.codeReview = !st.codeReview
-					}
-				})
-				settingRow(c, locales.CrAutoTest(), locales.CrAutoTestDesc(), false, func() {
-					word := locales.SettingsSkillsOff()
-					if st.autoTest {
-						word = locales.SettingsSkillsOn()
-					}
-					if button(c, word, btnOpt{small: true}).Clicked() {
-						st.autoTest = !st.autoTest
-					}
-				})
-				if st.autoTest {
-					settingRow(c, locales.CrApp(), "", false, func() {
-						mg.TextInput(c.Key("cr-app"), &st.appID).Width(180)
-						if au.Routes != nil {
-							var names []string
-							for _, app := range au.Routes.List() {
-								names = append(names, app.Name)
-							}
-							if len(names) > 0 {
-								mg.Text(c, strings.Join(names, ", ")).FontSize(fsCaption).TextColor(p.ink3)
-							}
+				_, hasToken := au.Review.GitLab()
+				hint := locales.CrTokenHint()
+				if hasToken {
+					hint = locales.CrTokenKept()
+				}
+				settingRow(c, locales.CrToken(), hint, true, func() {
+					mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
+						mg.TextInput(c.Key("cr-token"), &st.token).Width(220)
+						if button(c, locales.CrGitLabSave(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
+							a.saveGitLab(st)
 						}
 					})
-					settingRow(c, locales.CrFlows(), locales.CrFlowsHint(), false, func() {
-						mg.TextInput(c.Key("cr-flows"), &st.flows).Width(280)
-					})
-				}
-				settingRow(c, "", "", true, func() {
-					label := locales.CrAdd()
-					if st.editing != "" {
-						label = locales.CrSave()
-					}
-					if button(c, label, btnOpt{small: true, kind: btnPrimary}).Clicked() {
-						a.saveReview(st)
-					}
 				})
 			})
+			if !au.Review.Ready() {
+				mg.Text(c, locales.CrGitLabNeeded()).FontSize(fsSmall).TextColor(p.ink2)
+			} else {
+				mg.Text(c, locales.CrGitLabReady()).FontSize(fsSmall).TextColor(p.ink3)
+				group(c).Children(func() {
+					settingRow(c, locales.CrProject(), locales.CrProjectHint(), false, func() {
+						mg.TextInput(c.Key("cr-project"), &st.project).Width(280)
+					})
+					settingRow(c, locales.CrCodeReview(), "", false, func() {
+						word := locales.SettingsSkillsOff()
+						if st.codeReview {
+							word = locales.SettingsSkillsOn()
+						}
+						if button(c, word, btnOpt{small: true}).Clicked() {
+							st.codeReview = !st.codeReview
+						}
+					})
+					settingRow(c, locales.CrAutoTest(), locales.CrAutoTestDesc(), false, func() {
+						word := locales.SettingsSkillsOff()
+						if st.autoTest {
+							word = locales.SettingsSkillsOn()
+						}
+						if button(c, word, btnOpt{small: true}).Clicked() {
+							st.autoTest = !st.autoTest
+						}
+					})
+					if st.autoTest {
+						settingRow(c, locales.CrApp(), "", false, func() {
+							mg.TextInput(c.Key("cr-app"), &st.appID).Width(180)
+							if au.Routes != nil {
+								var names []string
+								for _, app := range au.Routes.List() {
+									names = append(names, app.Name)
+								}
+								if len(names) > 0 {
+									mg.Text(c, strings.Join(names, ", ")).FontSize(fsCaption).TextColor(p.ink3)
+								}
+							}
+						})
+						settingRow(c, locales.CrFlows(), locales.CrFlowsHint(), false, func() {
+							mg.TextInput(c.Key("cr-flows"), &st.flows).Width(280)
+						})
+					}
+					settingRow(c, "", "", true, func() {
+						label := locales.CrAdd()
+						if st.editing != "" {
+							label = locales.CrSave()
+						}
+						if button(c, label, btnOpt{small: true, kind: btnPrimary}).Clicked() {
+							a.saveReview(st)
+						}
+					})
+				})
+			}
 			list := au.Review.List()
 			if len(list) == 0 {
 				mg.Text(c, locales.CrEmpty()).FontSize(fsSmall).TextColor(p.ink3)
@@ -108,11 +133,11 @@ func (a *app) reviewPage(c *mg.Context) {
 			for _, proj := range list {
 				proj := proj
 				group(c).Children(func() {
-					settingRow(c, proj.Project, proj.BaseURL, false, func() {
+					settingRow(c, proj.Project, "", false, func() {
 						mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
-							if button(c, locales.CrSave(), btnOpt{small: true}).Clicked() {
+							if button(c, locales.CrEdit(), btnOpt{small: true}).Clicked() {
 								st.editing = proj.ID
-								st.base, st.project, st.token = proj.BaseURL, proj.Project, ""
+								st.project = proj.Project
 								st.codeReview, st.autoTest = proj.CodeReview, proj.AutoTest
 								st.appID, st.flows = proj.AppID, proj.RequiredFlows
 							}
@@ -134,6 +159,7 @@ func (a *app) reviewPage(c *mg.Context) {
 						}
 					}
 					settingRow(c, flags, proj.RequiredFlows, false, nil)
+					a.reviewDevices(c, au, proj)
 					settingRow(c, locales.CrSecret(), locales.CrSecretDesc(), false, func() {
 						mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
 							mg.Text(c, proj.Secret).Font("monospace").FontSize(12).Selectable()
@@ -171,19 +197,76 @@ func (a *app) reviewPage(c *mg.Context) {
 	})
 }
 
+func (a *app) reviewDevices(c *mg.Context, au *Automation, proj gitlabhook.Project) {
+	chosen := map[string]bool{}
+	for _, id := range proj.Devices {
+		chosen[id] = true
+	}
+	settingRow(c, locales.CrDevices(), locales.CrDevicesHint(), false, func() {
+		mg.Column(c).Gap(6).Children(func() {
+			if len(a.devices) == 0 {
+				mg.Text(c, locales.CrDevicesNone()).FontSize(fsSmall).TextColor(pal(c).ink3)
+			}
+			for _, d := range a.devices {
+				d := d
+				on := chosen[d.Info.ID]
+				name := d.Info.Name
+				if name == "" {
+					name = d.Info.ID
+				}
+				word := locales.SettingsSkillsOff()
+				if on {
+					word = locales.SettingsSkillsOn()
+				}
+				if button(c.Key("dev-"+d.Info.ID), name+" · "+word, btnOpt{small: true}).Clicked() {
+					var next []string
+					if on {
+						for _, id := range proj.Devices {
+							if id != d.Info.ID {
+								next = append(next, id)
+							}
+						}
+					} else {
+						next = append(append([]string{}, proj.Devices...), d.Info.ID)
+					}
+					if err := au.Review.SetDevices(proj.ID, next); err != nil {
+						a.cr.note = err.Error()
+					}
+				}
+			}
+			if len(proj.Devices) > 0 && button(c, locales.CrDevicesClear(), btnOpt{small: true}).Clicked() {
+				if err := au.Review.SetDevices(proj.ID, nil); err != nil {
+					a.cr.note = err.Error()
+				}
+			}
+		})
+	})
+}
+
+func (a *app) saveGitLab(st *reviewState) {
+	au := a.opt.Automation
+	if au == nil || au.Review == nil {
+		return
+	}
+	if err := au.Review.SetPublicBase(st.publicBase); err != nil {
+		st.note = err.Error()
+		return
+	}
+	if err := au.Review.SetGitLab(st.base, st.token); err != nil {
+		st.note = err.Error()
+		return
+	}
+	st.note = ""
+	st.token = ""
+}
+
 func (a *app) saveReview(st *reviewState) {
 	au := a.opt.Automation
 	if au == nil || au.Review == nil {
 		return
 	}
-	if strings.TrimSpace(st.publicBase) != "" || au.Review.PublicBase() != strings.TrimSpace(st.publicBase) {
-		if err := au.Review.SetPublicBase(st.publicBase); err != nil {
-			st.note = err.Error()
-			return
-		}
-	}
 	d := gitlabhook.Draft{
-		BaseURL: st.base, Project: st.project, Token: st.token,
+		Project:    st.project,
 		CodeReview: st.codeReview, AutoTest: st.autoTest, AppID: st.appID, RequiredFlows: st.flows,
 	}
 	var err error
@@ -198,6 +281,6 @@ func (a *app) saveReview(st *reviewState) {
 	}
 	st.note = ""
 	st.editing = ""
-	st.project, st.token, st.appID, st.flows = "", "", "", ""
+	st.project, st.appID, st.flows = "", "", ""
 	st.codeReview, st.autoTest = false, false
 }

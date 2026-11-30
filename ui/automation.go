@@ -39,6 +39,7 @@ type automationState struct {
 
 type protoDraft struct {
 	name, path string
+	editing    string // the link being edited; empty adds a new one
 }
 
 func (st *automationState) draft(app string) *protoDraft {
@@ -135,12 +136,9 @@ func (a *app) settingsAutomation(c *mg.Context) {
 			settingRow(c, locales.SettingsRoutesAndroid(), "", false, func() {
 				mg.TextInput(c.Key("route-android"), &st.routeAndroid).Placeholder("com.example.app").Width(220)
 			})
-			settingRow(c, locales.SettingsRoutesIOS(), "", false, func() {
-				mg.TextInput(c.Key("route-ios"), &st.routeIOS).Placeholder("com.example.app").Width(220)
-			})
-			settingRow(c, locales.SettingsRoutesPath(), "", true, func() {
+			settingRow(c, locales.SettingsRoutesIOS(), "", true, func() {
 				mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
-					mg.TextInput(c.Key("route-path"), &st.routePath).Placeholder("{scheme}").Width(180)
+					mg.TextInput(c.Key("route-ios"), &st.routeIOS).Placeholder("com.example.app").Width(180)
 					if button(c, locales.SettingsRoutesAdd(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
 						a.addRoute(st)
 					}
@@ -154,40 +152,46 @@ func (a *app) settingsAutomation(c *mg.Context) {
 				app := app
 				line := app.Scheme
 				if app.AndroidPackage != "" {
-					line += "  " + app.AndroidPackage
+					if line != "" {
+						line += "  "
+					}
+					line += app.AndroidPackage
+				}
+				if app.IOSBundleID != "" {
+					if line != "" {
+						line += "  "
+					}
+					line += app.IOSBundleID
 				}
 				group(c).Children(func() {
-					settingRow(c, app.Name, line, len(app.Routes) == 0, func() {
+					settingRow(c, app.Name, line, false, func() {
 						if button(c, locales.SettingsRoutesRemove(), btnOpt{small: true}).Clicked() {
 							_ = au.Routes.Remove(app.Name)
 						}
 					})
+					d := st.draft(app.Name)
 					for _, rt := range app.Routes {
 						rt := rt
+						if d.editing == rt.Name {
+							a.protocolFields(c, app.Name, d, true)
+							continue
+						}
 						settingRow(c, rt.Name, rt.Path, false, func() {
-							if button(c, locales.SettingsRoutesProtocolDelete(), btnOpt{small: true}).Clicked() {
-								if err := au.Routes.DeleteProtocol(app.Name, rt.Name); err != nil {
-									st.note = err.Error()
+							mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
+								if button(c, locales.SettingsRoutesProtocolEdit(), btnOpt{small: true}).Clicked() {
+									d.editing, d.name, d.path = rt.Name, rt.Name, rt.Path
 								}
-							}
+								if button(c, locales.SettingsRoutesProtocolDelete(), btnOpt{small: true}).Clicked() {
+									if err := au.Routes.DeleteProtocol(app.Name, rt.Name); err != nil {
+										st.note = err.Error()
+									}
+								}
+							})
 						})
 					}
-					settingRow(c, locales.SettingsRoutesProtocols(), "", true, func() {
-						d := st.draft(app.Name)
-						mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
-							key := "proto-" + app.Name
-							mg.TextInput(c.Key(key+"-name"), &d.name).Placeholder(locales.SettingsRoutesProtocolName()).Width(100)
-							mg.TextInput(c.Key(key+"-path"), &d.path).Placeholder(locales.SettingsRoutesProtocolPath()).Width(180)
-							if button(c, locales.SettingsRoutesProtocolAdd(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
-								if err := au.Routes.AddProtocol(app.Name, approutes.Route{Name: d.name, Path: d.path}); err != nil {
-									st.note = err.Error()
-								} else {
-									st.note = ""
-									d.name, d.path = "", ""
-								}
-							}
-						})
-					})
+					if d.editing == "" {
+						a.protocolFields(c, app.Name, d, false)
+					}
 				})
 			}
 		}
@@ -243,21 +247,53 @@ func (a *app) addRoute(st *automationState) {
 	if au == nil || au.Routes == nil {
 		return
 	}
-	path := strings.TrimSpace(st.routePath)
-	var routes []approutes.Route
-	if path != "" {
-		routes = []approutes.Route{{Name: "open", Path: path}}
-	}
 	err := au.Routes.Add(approutes.App{
 		Name: st.routeName, Scheme: st.routeScheme,
-		AndroidPackage: st.routeAndroid, IOSBundleID: st.routeIOS, Routes: routes,
+		AndroidPackage: st.routeAndroid, IOSBundleID: st.routeIOS,
 	})
 	if err != nil {
 		st.note = err.Error()
 		return
 	}
 	st.note = ""
-	st.routeName, st.routeScheme, st.routeAndroid, st.routeIOS, st.routePath = "", "", "", "", ""
+	st.routeName, st.routeScheme, st.routeAndroid, st.routeIOS = "", "", "", ""
+}
+
+// protocolFields edits one link, or adds one, under an app that already exists.
+func (a *app) protocolFields(c *mg.Context, appName string, d *protoDraft, editing bool) {
+	au := a.opt.Automation
+	key := "proto-" + appName
+	if editing {
+		key += "-edit"
+	}
+	label := locales.SettingsRoutesProtocolAdd()
+	if editing {
+		label = locales.SettingsSave()
+	}
+	settingRow(c, locales.SettingsRoutesProtocols(), "", true, func() {
+		mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
+			mg.TextInput(c.Key(key+"-name"), &d.name).Placeholder(locales.SettingsRoutesProtocolName()).Width(100)
+			mg.TextInput(c.Key(key+"-path"), &d.path).Placeholder(locales.SettingsRoutesProtocolPath()).Width(180)
+			if button(c, label, btnOpt{small: true, kind: btnPrimary}).Clicked() {
+				route := approutes.Route{Name: d.name, Path: d.path}
+				var err error
+				if editing {
+					err = au.Routes.UpdateProtocol(appName, d.editing, route)
+				} else {
+					err = au.Routes.AddProtocol(appName, route)
+				}
+				if err != nil {
+					a.auto.note = err.Error()
+					return
+				}
+				a.auto.note = ""
+				d.name, d.path, d.editing = "", "", ""
+			}
+			if editing && button(c, locales.SettingsCancel(), btnOpt{small: true}).Clicked() {
+				d.name, d.path, d.editing = "", "", ""
+			}
+		})
+	})
 }
 
 func (a *app) ensureBrowser() {

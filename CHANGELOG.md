@@ -6,6 +6,12 @@ What changed for people in each release of Pinky, newest first. A version is the
 
 - Pinky no longer connects a phone, the web mirror, or remote agents through Tailscale. A phone on a cable or on the same Wi-Fi still connects, and remote agents still use the address on this computer.
 - The first time a phone connects, Pinky tries to turn on Unlock without asking, without asking you to confirm. If the phone or this computer refuses, the phone stays connected and Settings › Phones says why. Turning it off yourself keeps it off the next time the phone connects.
+- Settings › Automation › App routes: add an app once, then add, edit, or delete its links under that app.
+- Settings › Agents: a connected agent can be disconnected, which keeps it in the list, or deleted, which disconnects it first and removes it.
+- A conversation shows the input, output, and total tokens the model reported. Settings › Agents › Ask Pinky has a token price per million tokens and a currency label; when a price is set, the conversation also shows an estimate. If the model did not report usage, the conversation says so.
+- Automation CR: save the GitLab address and access token once, then add projects under it. Each project keeps its own webhook secret, code review, and automated test settings. The webhook address stays the one other computers can reach.
+- A locked phone can be unlocked for a task with the saved PIN and no confirmation, including after Unlock without asking was turned off. If unlocking from this computer is off or no PIN is saved, the phone stays connected and Settings says why.
+- Each Automation CR project can choose which phones run its automated tests. If none are chosen, or every chosen phone is offline, the merge request comment says so.
 
 ## 2026.1130.2 (2026-11-30)
 

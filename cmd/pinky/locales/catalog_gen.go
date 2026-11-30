@@ -4791,6 +4791,84 @@ func (msgs Messages) AskToday(amount string) string {
 	return Catalog.Format(msgs.locale, "askToday", map[string]any{"amount": amount})
 }
 
+// AskUsageMissing says "Token usage was not reported for this conversation."
+// in the language the app shows.
+//
+// Ask Pinky: the conversation's model responses did not include token
+// counts. Do not invent a number.
+func AskUsageMissing() string { return In(i18n.Locale()).AskUsageMissing() }
+
+// AskUsageMissing says "Token usage was not reported for this conversation."
+// in the language of msgs.
+//
+// Ask Pinky: the conversation's model responses did not include token
+// counts. Do not invent a number.
+func (msgs Messages) AskUsageMissing() string {
+	return Catalog.Format(msgs.locale, "askUsageMissing", nil)
+}
+
+// AskUsageInput says "Input {count, plural, one {# token} other {# tokens}}"
+// in the language the app shows.
+//
+// Ask Pinky: input tokens of this conversation, including cached input.
+func AskUsageInput(count int) string { return In(i18n.Locale()).AskUsageInput(count) }
+
+// AskUsageInput says "Input {count, plural, one {# token} other {# tokens}}"
+// in the language of msgs.
+//
+// Ask Pinky: input tokens of this conversation, including cached input.
+func (msgs Messages) AskUsageInput(count int) string {
+	return Catalog.Format(msgs.locale, "askUsageInput", map[string]any{"count": count})
+}
+
+// AskUsageOutput says "Output {count, plural, one {# token} other {# tokens}}"
+// in the language the app shows.
+//
+// Ask Pinky: output tokens of this conversation.
+func AskUsageOutput(count int) string { return In(i18n.Locale()).AskUsageOutput(count) }
+
+// AskUsageOutput says "Output {count, plural, one {# token} other {# tokens}}"
+// in the language of msgs.
+//
+// Ask Pinky: output tokens of this conversation.
+func (msgs Messages) AskUsageOutput(count int) string {
+	return Catalog.Format(msgs.locale, "askUsageOutput", map[string]any{"count": count})
+}
+
+// AskUsageTotal says "Total {count, plural, one {# token} other {# tokens}}"
+// in the language the app shows.
+//
+// Ask Pinky: input plus output tokens of this conversation.
+func AskUsageTotal(count int) string { return In(i18n.Locale()).AskUsageTotal(count) }
+
+// AskUsageTotal says "Total {count, plural, one {# token} other {# tokens}}"
+// in the language of msgs.
+//
+// Ask Pinky: input plus output tokens of this conversation.
+func (msgs Messages) AskUsageTotal(count int) string {
+	return Catalog.Format(msgs.locale, "askUsageTotal", map[string]any{"count": count})
+}
+
+// AskUsageEstimate says "{currency} {amount}"
+// in the language the app shows.
+//
+// Ask Pinky: estimated cost of this conversation from the prices in
+// Settings. currency is the label the person set, such as USD. amount is
+// the number.
+func AskUsageEstimate(currency string, amount string) string {
+	return In(i18n.Locale()).AskUsageEstimate(currency, amount)
+}
+
+// AskUsageEstimate says "{currency} {amount}"
+// in the language of msgs.
+//
+// Ask Pinky: estimated cost of this conversation from the prices in
+// Settings. currency is the label the person set, such as USD. amount is
+// the number.
+func (msgs Messages) AskUsageEstimate(currency string, amount string) string {
+	return Catalog.Format(msgs.locale, "askUsageEstimate", map[string]any{"currency": currency, "amount": amount})
+}
+
 // AskTokens says "{count, plural, one {# token} other {# tokens}}"
 // in the language the app shows.
 //
@@ -25139,6 +25217,66 @@ func (msgs Messages) SettingsAgentsList() string {
 	return Catalog.Format(msgs.locale, "settingsAgentsList", nil)
 }
 
+// SettingsAgentsDisconnect says "Disconnect"
+// in the language the app shows.
+//
+// Settings › Agents: ends a connected agent's live session and keeps the
+// saved agent.
+func SettingsAgentsDisconnect() string { return In(i18n.Locale()).SettingsAgentsDisconnect() }
+
+// SettingsAgentsDisconnect says "Disconnect"
+// in the language of msgs.
+//
+// Settings › Agents: ends a connected agent's live session and keeps the
+// saved agent.
+func (msgs Messages) SettingsAgentsDisconnect() string {
+	return Catalog.Format(msgs.locale, "settingsAgentsDisconnect", nil)
+}
+
+// SettingsAgentsDisconnected says "Disconnected. The agent stays in the list."
+// in the language the app shows.
+//
+// Settings › Agents: after Disconnect.
+func SettingsAgentsDisconnected() string { return In(i18n.Locale()).SettingsAgentsDisconnected() }
+
+// SettingsAgentsDisconnected says "Disconnected. The agent stays in the list."
+// in the language of msgs.
+//
+// Settings › Agents: after Disconnect.
+func (msgs Messages) SettingsAgentsDisconnected() string {
+	return Catalog.Format(msgs.locale, "settingsAgentsDisconnected", nil)
+}
+
+// SettingsAgentsDelete says "Delete"
+// in the language the app shows.
+//
+// Settings › Agents: disconnects an agent if it is connected, then
+// removes it.
+func SettingsAgentsDelete() string { return In(i18n.Locale()).SettingsAgentsDelete() }
+
+// SettingsAgentsDelete says "Delete"
+// in the language of msgs.
+//
+// Settings › Agents: disconnects an agent if it is connected, then
+// removes it.
+func (msgs Messages) SettingsAgentsDelete() string {
+	return Catalog.Format(msgs.locale, "settingsAgentsDelete", nil)
+}
+
+// SettingsAgentsDeleted says "Removed {name}"
+// in the language the app shows.
+//
+// Settings › Agents: after Delete. name is the agent's name.
+func SettingsAgentsDeleted(name string) string { return In(i18n.Locale()).SettingsAgentsDeleted(name) }
+
+// SettingsAgentsDeleted says "Removed {name}"
+// in the language of msgs.
+//
+// Settings › Agents: after Delete. name is the agent's name.
+func (msgs Messages) SettingsAgentsDeleted(name string) string {
+	return Catalog.Format(msgs.locale, "settingsAgentsDeleted", map[string]any{"name": name})
+}
+
 // SettingsAgentsNone says "No agent has connected yet. Connect one below."
 // in the language the app shows.
 //
@@ -26203,6 +26341,110 @@ func SettingsAskURLErr() string { return In(i18n.Locale()).SettingsAskURLErr() }
 // Settings › Agents › Ask Pinky, in red, under the API address field.
 func (msgs Messages) SettingsAskURLErr() string {
 	return Catalog.Format(msgs.locale, "settingsAskURLErr", nil)
+}
+
+// SettingsTokenPrice says "Token price"
+// in the language the app shows.
+//
+// Settings › Agents › Ask Pinky: heading for the prices used to
+// estimate a conversation's cost.
+func SettingsTokenPrice() string { return In(i18n.Locale()).SettingsTokenPrice() }
+
+// SettingsTokenPrice says "Token price"
+// in the language of msgs.
+//
+// Settings › Agents › Ask Pinky: heading for the prices used to
+// estimate a conversation's cost.
+func (msgs Messages) SettingsTokenPrice() string {
+	return Catalog.Format(msgs.locale, "settingsTokenPrice", nil)
+}
+
+// SettingsTokenPriceDesc says "Per 1 million tokens. Pinky multiplies this conversation's reported usage by these prices. Leave both empty to show t…"
+// in the language the app shows.
+//
+// Settings › Agents › Ask Pinky: under Token price.
+func SettingsTokenPriceDesc() string { return In(i18n.Locale()).SettingsTokenPriceDesc() }
+
+// SettingsTokenPriceDesc says "Per 1 million tokens. Pinky multiplies this conversation's reported usage by these prices. Leave both empty to show t…"
+// in the language of msgs.
+//
+// Settings › Agents › Ask Pinky: under Token price.
+func (msgs Messages) SettingsTokenPriceDesc() string {
+	return Catalog.Format(msgs.locale, "settingsTokenPriceDesc", nil)
+}
+
+// SettingsTokenPriceInput says "Input, per 1M"
+// in the language the app shows.
+//
+// Settings › Agents › Ask Pinky: price of one million input tokens.
+func SettingsTokenPriceInput() string { return In(i18n.Locale()).SettingsTokenPriceInput() }
+
+// SettingsTokenPriceInput says "Input, per 1M"
+// in the language of msgs.
+//
+// Settings › Agents › Ask Pinky: price of one million input tokens.
+func (msgs Messages) SettingsTokenPriceInput() string {
+	return Catalog.Format(msgs.locale, "settingsTokenPriceInput", nil)
+}
+
+// SettingsTokenPriceOutput says "Output, per 1M"
+// in the language the app shows.
+//
+// Settings › Agents › Ask Pinky: price of one million output tokens.
+func SettingsTokenPriceOutput() string { return In(i18n.Locale()).SettingsTokenPriceOutput() }
+
+// SettingsTokenPriceOutput says "Output, per 1M"
+// in the language of msgs.
+//
+// Settings › Agents › Ask Pinky: price of one million output tokens.
+func (msgs Messages) SettingsTokenPriceOutput() string {
+	return Catalog.Format(msgs.locale, "settingsTokenPriceOutput", nil)
+}
+
+// SettingsTokenPriceCurrency says "Currency"
+// in the language the app shows.
+//
+// Settings › Agents › Ask Pinky: the label shown next to an estimated
+// cost, such as USD or CNY.
+func SettingsTokenPriceCurrency() string { return In(i18n.Locale()).SettingsTokenPriceCurrency() }
+
+// SettingsTokenPriceCurrency says "Currency"
+// in the language of msgs.
+//
+// Settings › Agents › Ask Pinky: the label shown next to an estimated
+// cost, such as USD or CNY.
+func (msgs Messages) SettingsTokenPriceCurrency() string {
+	return Catalog.Format(msgs.locale, "settingsTokenPriceCurrency", nil)
+}
+
+// SettingsTokenPriceSave says "Save prices"
+// in the language the app shows.
+//
+// Settings › Agents › Ask Pinky: saves the token prices and the
+// currency label.
+func SettingsTokenPriceSave() string { return In(i18n.Locale()).SettingsTokenPriceSave() }
+
+// SettingsTokenPriceSave says "Save prices"
+// in the language of msgs.
+//
+// Settings › Agents › Ask Pinky: saves the token prices and the
+// currency label.
+func (msgs Messages) SettingsTokenPriceSave() string {
+	return Catalog.Format(msgs.locale, "settingsTokenPriceSave", nil)
+}
+
+// SettingsTokenPriceBad says "Enter a price as a number, or leave it empty."
+// in the language the app shows.
+//
+// Settings › Agents › Ask Pinky: the price fields were not numbers.
+func SettingsTokenPriceBad() string { return In(i18n.Locale()).SettingsTokenPriceBad() }
+
+// SettingsTokenPriceBad says "Enter a price as a number, or leave it empty."
+// in the language of msgs.
+//
+// Settings › Agents › Ask Pinky: the price fields were not numbers.
+func (msgs Messages) SettingsTokenPriceBad() string {
+	return Catalog.Format(msgs.locale, "settingsTokenPriceBad", nil)
 }
 
 // SettingsAskUsage says "Usage"
@@ -35993,13 +36235,13 @@ func (msgs Messages) SettingsRoutesHeading() string {
 	return Catalog.Format(msgs.locale, "settingsRoutesHeading", nil)
 }
 
-// SettingsRoutesDesc says "Deep links Pinky can open on Android and iPhone. The package name and bundle ID are yours to set."
+// SettingsRoutesDesc says "Add an app once, with its name, URL scheme, package and bundle ID. Then add, edit or delete its links underneath. You…"
 // in the language the app shows.
 //
 // Settings › Automation: what the app routes group is for.
 func SettingsRoutesDesc() string { return In(i18n.Locale()).SettingsRoutesDesc() }
 
-// SettingsRoutesDesc says "Deep links Pinky can open on Android and iPhone. The package name and bundle ID are yours to set."
+// SettingsRoutesDesc says "Add an app once, with its name, URL scheme, package and bundle ID. Then add, edit or delete its links underneath. You…"
 // in the language of msgs.
 //
 // Settings › Automation: what the app routes group is for.
@@ -36079,13 +36321,13 @@ func (msgs Messages) SettingsRoutesPath() string {
 	return Catalog.Format(msgs.locale, "settingsRoutesPath", nil)
 }
 
-// SettingsRoutesAdd says "Add"
+// SettingsRoutesAdd says "Add app"
 // in the language the app shows.
 //
 // Settings › Automation: the button that saves a preset.
 func SettingsRoutesAdd() string { return In(i18n.Locale()).SettingsRoutesAdd() }
 
-// SettingsRoutesAdd says "Add"
+// SettingsRoutesAdd says "Add app"
 // in the language of msgs.
 //
 // Settings › Automation: the button that saves a preset.
@@ -36483,13 +36725,13 @@ func (msgs Messages) CrTitle() string {
 	return Catalog.Format(msgs.locale, "crTitle", nil)
 }
 
-// CrDesc says "GitLab projects. A merge request can run code review and the automated test flow, then comment on the merge request."
+// CrDesc says "Configure GitLab once, then add projects under it. A merge request can run code review and the automated test flow, t…"
 // in the language the app shows.
 //
 // Automation CR page, under the title.
 func CrDesc() string { return In(i18n.Locale()).CrDesc() }
 
-// CrDesc says "GitLab projects. A merge request can run code review and the automated test flow, then comment on the merge request."
+// CrDesc says "Configure GitLab once, then add projects under it. A merge request can run code review and the automated test flow, t…"
 // in the language of msgs.
 //
 // Automation CR page, under the title.
@@ -36639,18 +36881,148 @@ func (msgs Messages) CrToken() string {
 	return Catalog.Format(msgs.locale, "crToken", nil)
 }
 
-// CrTokenHint says "Private or project access token. It is not shown again. Leave it blank when saving to keep the current one."
+// CrTokenHint says "Access token for this GitLab. It posts CR and automated-test comments. It is not shown again."
 // in the language the app shows.
 //
-// Automation CR: under the token field.
+// Automation CR: under the GitLab token field before a token is saved.
 func CrTokenHint() string { return In(i18n.Locale()).CrTokenHint() }
 
-// CrTokenHint says "Private or project access token. It is not shown again. Leave it blank when saving to keep the current one."
+// CrTokenHint says "Access token for this GitLab. It posts CR and automated-test comments. It is not shown again."
 // in the language of msgs.
 //
-// Automation CR: under the token field.
+// Automation CR: under the GitLab token field before a token is saved.
 func (msgs Messages) CrTokenHint() string {
 	return Catalog.Format(msgs.locale, "crTokenHint", nil)
+}
+
+// CrTokenKept says "A token is saved. Leave this blank to keep it, or type a new one."
+// in the language the app shows.
+//
+// Automation CR: under the GitLab token field after a token is saved.
+func CrTokenKept() string { return In(i18n.Locale()).CrTokenKept() }
+
+// CrTokenKept says "A token is saved. Leave this blank to keep it, or type a new one."
+// in the language of msgs.
+//
+// Automation CR: under the GitLab token field after a token is saved.
+func (msgs Messages) CrTokenKept() string {
+	return Catalog.Format(msgs.locale, "crTokenKept", nil)
+}
+
+// CrGitLabSave says "Save GitLab"
+// in the language the app shows.
+//
+// Automation CR: saves the GitLab address and access token.
+func CrGitLabSave() string { return In(i18n.Locale()).CrGitLabSave() }
+
+// CrGitLabSave says "Save GitLab"
+// in the language of msgs.
+//
+// Automation CR: saves the GitLab address and access token.
+func (msgs Messages) CrGitLabSave() string {
+	return Catalog.Format(msgs.locale, "crGitLabSave", nil)
+}
+
+// CrGitLabNeeded says "Save the GitLab address and access token before adding a project."
+// in the language the app shows.
+//
+// Automation CR: shown until GitLab is configured.
+func CrGitLabNeeded() string { return In(i18n.Locale()).CrGitLabNeeded() }
+
+// CrGitLabNeeded says "Save the GitLab address and access token before adding a project."
+// in the language of msgs.
+//
+// Automation CR: shown until GitLab is configured.
+func (msgs Messages) CrGitLabNeeded() string {
+	return Catalog.Format(msgs.locale, "crGitLabNeeded", nil)
+}
+
+// CrGitLabReady says "Projects use this GitLab. You do not enter the address or token again."
+// in the language the app shows.
+//
+// Automation CR: shown once GitLab is configured, above the project form.
+func CrGitLabReady() string { return In(i18n.Locale()).CrGitLabReady() }
+
+// CrGitLabReady says "Projects use this GitLab. You do not enter the address or token again."
+// in the language of msgs.
+//
+// Automation CR: shown once GitLab is configured, above the project form.
+func (msgs Messages) CrGitLabReady() string {
+	return Catalog.Format(msgs.locale, "crGitLabReady", nil)
+}
+
+// CrDevices says "Test phones"
+// in the language the app shows.
+//
+// Automation CR: the phones that run this project's automated tests.
+func CrDevices() string { return In(i18n.Locale()).CrDevices() }
+
+// CrDevices says "Test phones"
+// in the language of msgs.
+//
+// Automation CR: the phones that run this project's automated tests.
+func (msgs Messages) CrDevices() string {
+	return Catalog.Format(msgs.locale, "crDevices", nil)
+}
+
+// CrDevicesHint says "Automated tests run only on the phones you turn on here. If none are chosen, or every chosen phone is offline, the me…"
+// in the language the app shows.
+//
+// Automation CR: under Test phones.
+func CrDevicesHint() string { return In(i18n.Locale()).CrDevicesHint() }
+
+// CrDevicesHint says "Automated tests run only on the phones you turn on here. If none are chosen, or every chosen phone is offline, the me…"
+// in the language of msgs.
+//
+// Automation CR: under Test phones.
+func (msgs Messages) CrDevicesHint() string {
+	return Catalog.Format(msgs.locale, "crDevicesHint", nil)
+}
+
+// CrDevicesNone says "No phone is connected. A list you already saved stays until you clear it."
+// in the language the app shows.
+//
+// Automation CR: Test phones when no phone is connected.
+func CrDevicesNone() string { return In(i18n.Locale()).CrDevicesNone() }
+
+// CrDevicesNone says "No phone is connected. A list you already saved stays until you clear it."
+// in the language of msgs.
+//
+// Automation CR: Test phones when no phone is connected.
+func (msgs Messages) CrDevicesNone() string {
+	return Catalog.Format(msgs.locale, "crDevicesNone", nil)
+}
+
+// CrDevicesClear says "Clear"
+// in the language the app shows.
+//
+// Automation CR: removes every phone chosen for this project's automated
+// tests.
+func CrDevicesClear() string { return In(i18n.Locale()).CrDevicesClear() }
+
+// CrDevicesClear says "Clear"
+// in the language of msgs.
+//
+// Automation CR: removes every phone chosen for this project's automated
+// tests.
+func (msgs Messages) CrDevicesClear() string {
+	return Catalog.Format(msgs.locale, "crDevicesClear", nil)
+}
+
+// CrEdit says "Edit"
+// in the language the app shows.
+//
+// Automation CR: loads a project into the form without the GitLab address
+// or token.
+func CrEdit() string { return In(i18n.Locale()).CrEdit() }
+
+// CrEdit says "Edit"
+// in the language of msgs.
+//
+// Automation CR: loads a project into the form without the GitLab address
+// or token.
+func (msgs Messages) CrEdit() string {
+	return Catalog.Format(msgs.locale, "crEdit", nil)
 }
 
 // CrCodeReview says "Review the code"
@@ -36991,6 +37363,20 @@ func SettingsRoutesProtocolDelete() string { return In(i18n.Locale()).SettingsRo
 // Deletes one in-app link.
 func (msgs Messages) SettingsRoutesProtocolDelete() string {
 	return Catalog.Format(msgs.locale, "settingsRoutesProtocolDelete", nil)
+}
+
+// SettingsRoutesProtocolEdit says "Edit"
+// in the language the app shows.
+//
+// Edits one in-app link's name and path.
+func SettingsRoutesProtocolEdit() string { return In(i18n.Locale()).SettingsRoutesProtocolEdit() }
+
+// SettingsRoutesProtocolEdit says "Edit"
+// in the language of msgs.
+//
+// Edits one in-app link's name and path.
+func (msgs Messages) SettingsRoutesProtocolEdit() string {
+	return Catalog.Format(msgs.locale, "settingsRoutesProtocolEdit", nil)
 }
 
 // RemoteWebhook says "GitLab webhook"

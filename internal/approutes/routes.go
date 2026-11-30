@@ -76,8 +76,8 @@ func (c *Catalog) Add(a App) error {
 	if a.Name == "" {
 		return errors.New("app routes: a preset needs a name")
 	}
-	if a.Scheme == "" && len(a.Routes) == 0 {
-		return errors.New("app routes: a preset needs a URL scheme or a route")
+	if a.Scheme == "" && a.AndroidPackage == "" && a.IOSBundleID == "" && len(a.Routes) == 0 {
+		return errors.New("app routes: a preset needs a URL scheme, an Android package or an iOS bundle id")
 	}
 	var keep []App
 	for _, old := range c.file.Apps {

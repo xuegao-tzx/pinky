@@ -1624,6 +1624,54 @@
       }
     }
   },
+  "askUsageMissing": "Token usage was not reported for this conversation.",
+  "@askUsageMissing": {
+    "description": "Ask Pinky: the conversation's model responses did not include token counts. Do not invent a number."
+  },
+  "askUsageInput": "Input {count, plural, one {# token} other {# tokens}}",
+  "@askUsageInput": {
+    "description": "Ask Pinky: input tokens of this conversation, including cached input.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "1200"
+      }
+    }
+  },
+  "askUsageOutput": "Output {count, plural, one {# token} other {# tokens}}",
+  "@askUsageOutput": {
+    "description": "Ask Pinky: output tokens of this conversation.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "80"
+      }
+    }
+  },
+  "askUsageTotal": "Total {count, plural, one {# token} other {# tokens}}",
+  "@askUsageTotal": {
+    "description": "Ask Pinky: input plus output tokens of this conversation.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "1280"
+      }
+    }
+  },
+  "askUsageEstimate": "{currency} {amount}",
+  "@askUsageEstimate": {
+    "description": "Ask Pinky: estimated cost of this conversation from the prices in Settings. currency is the label the person set, such as USD. amount is the number.",
+    "placeholders": {
+      "currency": {
+        "type": "String",
+        "example": "USD"
+      },
+      "amount": {
+        "type": "String",
+        "example": "0.06"
+      }
+    }
+  },
   "askTokens": "{count, plural, one {# token} other {# tokens}}",
   "@askTokens": {
     "description": "Ask Pinky: how many tokens a task used, or its limit, for a model whose prices Pinky does not know.",
@@ -9420,6 +9468,28 @@
   "@settingsAgentsList": {
     "description": "Settings › Agents: the accessibility label of the list of agents."
   },
+  "settingsAgentsDisconnect": "Disconnect",
+  "@settingsAgentsDisconnect": {
+    "description": "Settings › Agents: ends a connected agent's live session and keeps the saved agent."
+  },
+  "settingsAgentsDisconnected": "Disconnected. The agent stays in the list.",
+  "@settingsAgentsDisconnected": {
+    "description": "Settings › Agents: after Disconnect."
+  },
+  "settingsAgentsDelete": "Delete",
+  "@settingsAgentsDelete": {
+    "description": "Settings › Agents: disconnects an agent if it is connected, then removes it."
+  },
+  "settingsAgentsDeleted": "Removed {name}",
+  "@settingsAgentsDeleted": {
+    "description": "Settings › Agents: after Delete. name is the agent's name.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Claude Code"
+      }
+    }
+  },
   "settingsAgentsNone": "No agent has connected yet. Connect one below.",
   "@settingsAgentsNone": {
     "description": "Settings › Agents: in place of the list while no agent has connected. Below is Connect an agent (connectTitle)."
@@ -9737,6 +9807,34 @@
   "settingsAskURLErr": "Enter an address that starts with https:// or http://.",
   "@settingsAskURLErr": {
     "description": "Settings › Agents › Ask Pinky, in red, under the API address field."
+  },
+  "settingsTokenPrice": "Token price",
+  "@settingsTokenPrice": {
+    "description": "Settings › Agents › Ask Pinky: heading for the prices used to estimate a conversation's cost."
+  },
+  "settingsTokenPriceDesc": "Per 1 million tokens. Pinky multiplies this conversation's reported usage by these prices. Leave both empty to show tokens only.",
+  "@settingsTokenPriceDesc": {
+    "description": "Settings › Agents › Ask Pinky: under Token price."
+  },
+  "settingsTokenPriceInput": "Input, per 1M",
+  "@settingsTokenPriceInput": {
+    "description": "Settings › Agents › Ask Pinky: price of one million input tokens."
+  },
+  "settingsTokenPriceOutput": "Output, per 1M",
+  "@settingsTokenPriceOutput": {
+    "description": "Settings › Agents › Ask Pinky: price of one million output tokens."
+  },
+  "settingsTokenPriceCurrency": "Currency",
+  "@settingsTokenPriceCurrency": {
+    "description": "Settings › Agents › Ask Pinky: the label shown next to an estimated cost, such as USD or CNY."
+  },
+  "settingsTokenPriceSave": "Save prices",
+  "@settingsTokenPriceSave": {
+    "description": "Settings › Agents › Ask Pinky: saves the token prices and the currency label."
+  },
+  "settingsTokenPriceBad": "Enter a price as a number, or leave it empty.",
+  "@settingsTokenPriceBad": {
+    "description": "Settings › Agents › Ask Pinky: the price fields were not numbers."
   },
   "settingsAskUsage": "Usage",
   "@settingsAskUsage": {
@@ -13154,7 +13252,7 @@
   "@settingsRoutesHeading": {
     "description": "Settings › Automation: the deep-link presets heading."
   },
-  "settingsRoutesDesc": "Deep links Pinky can open on Android and iPhone. The package name and bundle ID are yours to set.",
+  "settingsRoutesDesc": "Add an app once, with its name, URL scheme, package and bundle ID. Then add, edit or delete its links underneath. You do not enter the package again.",
   "@settingsRoutesDesc": {
     "description": "Settings › Automation: what the app routes group is for."
   },
@@ -13178,7 +13276,7 @@
   "@settingsRoutesPath": {
     "description": "Settings › Automation: a route template, which may use {scheme}."
   },
-  "settingsRoutesAdd": "Add",
+  "settingsRoutesAdd": "Add app",
   "@settingsRoutesAdd": {
     "description": "Settings › Automation: the button that saves a preset."
   },
@@ -13290,7 +13388,7 @@
   "@crTitle": {
     "description": "Automation CR page title."
   },
-  "crDesc": "GitLab projects. A merge request can run code review and the automated test flow, then comment on the merge request.",
+  "crDesc": "Configure GitLab once, then add projects under it. A merge request can run code review and the automated test flow, then comment on the merge request.",
   "@crDesc": {
     "description": "Automation CR page, under the title."
   },
@@ -13334,9 +13432,45 @@
   "@crToken": {
     "description": "Automation CR: the GitLab token used to read the merge request and post comments."
   },
-  "crTokenHint": "Private or project access token. It is not shown again. Leave it blank when saving to keep the current one.",
+  "crTokenHint": "Access token for this GitLab. It posts CR and automated-test comments. It is not shown again.",
   "@crTokenHint": {
-    "description": "Automation CR: under the token field."
+    "description": "Automation CR: under the GitLab token field before a token is saved."
+  },
+  "crTokenKept": "A token is saved. Leave this blank to keep it, or type a new one.",
+  "@crTokenKept": {
+    "description": "Automation CR: under the GitLab token field after a token is saved."
+  },
+  "crGitLabSave": "Save GitLab",
+  "@crGitLabSave": {
+    "description": "Automation CR: saves the GitLab address and access token."
+  },
+  "crGitLabNeeded": "Save the GitLab address and access token before adding a project.",
+  "@crGitLabNeeded": {
+    "description": "Automation CR: shown until GitLab is configured."
+  },
+  "crGitLabReady": "Projects use this GitLab. You do not enter the address or token again.",
+  "@crGitLabReady": {
+    "description": "Automation CR: shown once GitLab is configured, above the project form."
+  },
+  "crDevices": "Test phones",
+  "@crDevices": {
+    "description": "Automation CR: the phones that run this project's automated tests."
+  },
+  "crDevicesHint": "Automated tests run only on the phones you turn on here. If none are chosen, or every chosen phone is offline, the merge request comment says so.",
+  "@crDevicesHint": {
+    "description": "Automation CR: under Test phones."
+  },
+  "crDevicesNone": "No phone is connected. A list you already saved stays until you clear it.",
+  "@crDevicesNone": {
+    "description": "Automation CR: Test phones when no phone is connected."
+  },
+  "crDevicesClear": "Clear",
+  "@crDevicesClear": {
+    "description": "Automation CR: removes every phone chosen for this project's automated tests."
+  },
+  "crEdit": "Edit",
+  "@crEdit": {
+    "description": "Automation CR: loads a project into the form without the GitLab address or token."
   },
   "crCodeReview": "Review the code",
   "@crCodeReview": {
@@ -13433,6 +13567,10 @@
   "settingsRoutesProtocolDelete": "Delete",
   "@settingsRoutesProtocolDelete": {
     "description": "Deletes one in-app link."
+  },
+  "settingsRoutesProtocolEdit": "Edit",
+  "@settingsRoutesProtocolEdit": {
+    "description": "Edits one in-app link's name and path."
   },
   "remoteWebhook": "GitLab webhook",
   "@remoteWebhook": {

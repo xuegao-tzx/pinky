@@ -956,6 +956,9 @@ type AgentView struct {
 	Name     string
 	Approved bool
 	Scope    Scope
+	// Connected is set while a session of this agent is open, or a phone
+	// is still held for its next session.
+	Connected bool
 }
 
 // Agents lists the agents that connected.
@@ -974,17 +977,88 @@ func (g *Gateway) Agents(ctx context.Context) ([]AgentView, error) {
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	live := g.liveAgentsLocked()
 	for i, a := range out {
 		if st, ok := g.agents[a.Name]; ok {
 			out[i].Approved, out[i].Scope = st.approved, st.scope
 		}
+		out[i].Connected = live[a.Name]
 	}
 	for name, st := range g.agents {
 		if !seen[name] {
-			out = append(out, AgentView{Name: name, Approved: st.approved, Scope: st.scope})
+			out = append(out, AgentView{Name: name, Approved: st.approved, Scope: st.scope, Connected: live[name]})
 		}
 	}
 	return out, nil
+}
+
+// liveAgentsLocked reports which agents hold an open session or a phone
+// kept for a later session. The caller holds g.mu.
+func (g *Gateway) liveAgentsLocked() map[string]bool {
+	live := map[string]bool{}
+	for _, s := range g.sessions {
+		if s != nil && !s.closed {
+			live[s.agent.Name] = true
+		}
+	}
+	for _, d := range g.devices {
+		if l := d.lease; l != nil && !l.ended && l.session != nil {
+			live[l.session.agent.Name] = true
+		}
+	}
+	return live
+}
+
+// DisconnectAgent ends this agent's open sessions and any phone still held
+// for its next session. The saved agent, including what it is allowed to
+// do, stays.
+func (g *Gateway) DisconnectAgent(name string) error {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return fmt.Errorf("disconnect agent: a name is required")
+	}
+	g.mu.Lock()
+	var open []*Session
+	for _, s := range g.sessions {
+		if s != nil && s.agent.Name == name {
+			open = append(open, s)
+		}
+	}
+	g.mu.Unlock()
+	for _, s := range open {
+		s.CloseNow()
+	}
+	g.mu.Lock()
+	for _, d := range g.devices {
+		if l := d.lease; l != nil && !l.ended && l.session != nil && l.session.agent.Name == name {
+			g.endLeaseLocked(l, OutcomeDisconnected, "")
+		}
+	}
+	g.mu.Unlock()
+	g.emit(Event{Kind: EventTasks})
+	return nil
+}
+
+// DeleteAgent disconnects an agent and forgets it. A later connection is
+// a new agent and asks again.
+func (g *Gateway) DeleteAgent(ctx context.Context, name string) error {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return fmt.Errorf("delete agent: a name is required")
+	}
+	if err := g.DisconnectAgent(name); err != nil {
+		return err
+	}
+	g.mu.Lock()
+	delete(g.agents, name)
+	if g.store != nil {
+		g.rec.do(func(ctx context.Context) error {
+			return g.store.DeleteAgent(ctx, name)
+		})
+	}
+	g.mu.Unlock()
+	g.emit(Event{Kind: EventTasks})
+	return nil
 }
 
 // SetAgentScope changes what an agent may do and approves it.

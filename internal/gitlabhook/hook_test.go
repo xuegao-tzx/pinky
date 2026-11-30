@@ -6,8 +6,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -16,7 +16,7 @@ import (
 	"github.com/DIYgod/pinky/internal/reports"
 )
 
-const mrFixture = `{
+const runnerFixture = `{
   "object_kind": "merge_request",
   "project": {"id": 15, "path_with_namespace": "group/app"},
   "object_attributes": {
@@ -29,34 +29,72 @@ const mrFixture = `{
   }
 }`
 
-func TestWebhookTokenFastAckAndDedupe(t *testing.T) {
-	dir := t.TempDir()
-	projects, err := Open(dir + "/cr.json")
+// realMRHook is a Merge Request Hook in the shape GitLab posts: state
+// opened, action update, with a changes object. It has no webhook secret
+// and no access token.
+func realMRHook(t *testing.T) string {
+	t.Helper()
+	b, err := os.ReadFile("testdata/merge_request_hook.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	proj, err := projects.Add(Draft{BaseURL: "https://gitlab.example.com", Project: "group/app", Token: "glpat-test", CodeReview: true})
+	return string(b)
+}
+
+func TestMergeRequestHookTriggers(t *testing.T) {
+	body := realMRHook(t)
+	ev, err := Parse([]byte(body), "Merge Request Hook", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	started := make(chan struct{})
-	var once sync.Once
-	blocked := make(chan struct{})
-	h := &Handler{Projects: projects, Process: func(context.Context, Project, Event) {
-		once.Do(func() { close(started) })
-		<-blocked
+	if ev.ProjectID != 9348 || ev.Path != "Warrior/AppHelloMiniBrand" || ev.IID != 7058 || ev.Action != "update" || ev.Title != "feat: 仅供测试，请勿合并" {
+		t.Fatalf("parsed: %+v", ev)
+	}
+	if !ev.ShouldRun() {
+		t.Fatal("an update of an open merge request did not run")
+	}
+	for _, action := range []string{"open", "reopen"} {
+		alt := strings.Replace(body, `"action": "update"`, `"action": "`+action+`"`, 1)
+		got, err := Parse([]byte(alt), "Merge Request Hook", "")
+		if err != nil || !got.ShouldRun() {
+			t.Fatalf("%s should run: %+v %v", action, got, err)
+		}
+	}
+	for _, action := range []string{"close", "merge"} {
+		alt := strings.Replace(body, `"action": "update"`, `"action": "`+action+`"`, 1)
+		got, err := Parse([]byte(alt), "Merge Request Hook", "")
+		if err != nil || got.ShouldRun() {
+			t.Fatalf("%s should not run: %+v %v", action, got, err)
+		}
+	}
+
+	projects, err := Open(t.TempDir() + "/cr.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := projects.SetGitLab("https://gitlab.example.com", "test-token"); err != nil {
+		t.Fatal(err)
+	}
+	proj, err := projects.Add(Draft{Project: "Warrior/AppHelloMiniBrand", CodeReview: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	gotEv := make(chan Event, 4)
+	h := &Handler{Projects: projects, Process: func(_ context.Context, _ Project, ev Event) {
+		gotEv <- ev
 	}}
 	srv := httptest.NewServer(h)
 	defer srv.Close()
-	post := func(token, body, event string) (int, string, time.Duration) {
-		req, err := http.NewRequest(http.MethodPost, srv.URL+HookPath, strings.NewReader(body))
+	post := func(token, payload, event string) (int, string, time.Duration) {
+		req, err := http.NewRequest(http.MethodPost, srv.URL+HookPath, strings.NewReader(payload))
 		if err != nil {
 			t.Fatal(err)
 		}
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Gitlab-Event", event)
 		if token != "" {
 			req.Header.Set("X-Gitlab-Token", token)
 		}
-		req.Header.Set("X-Gitlab-Event", event)
 		t0 := time.Now()
 		res, err := http.DefaultClient.Do(req)
 		if err != nil {
@@ -66,33 +104,37 @@ func TestWebhookTokenFastAckAndDedupe(t *testing.T) {
 		b, _ := io.ReadAll(res.Body)
 		return res.StatusCode, string(b), time.Since(t0)
 	}
-	if code, _, _ := post("nope", mrFixture, "Merge Request Hook"); code != http.StatusUnauthorized {
+	if code, _, _ := post("nope", body, "Merge Request Hook"); code != http.StatusUnauthorized {
 		t.Fatalf("bad token: %d", code)
 	}
-	code, body, d := post(proj.Secret, mrFixture, "Merge Request Hook")
-	if code != http.StatusOK || !strings.Contains(body, "accepted") {
-		t.Fatalf("ack %d %q", code, body)
+	code, text, d := post(proj.Secret, body, "Merge Request Hook")
+	if code != http.StatusOK || !strings.Contains(text, "accepted") {
+		t.Fatalf("ack %d %q", code, text)
 	}
 	if d > 2*time.Second {
-		t.Fatalf("ack took %s", d)
+		t.Fatalf("ack took %s, want well under 10s", d)
 	}
 	select {
-	case <-started:
+	case ran := <-gotEv:
+		if ran.IID != 7058 || ran.Path != "Warrior/AppHelloMiniBrand" || ran.Action != "update" {
+			t.Fatalf("ran: %+v", ran)
+		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("work did not start after the ack")
 	}
-	code, body, _ = post(proj.Secret, mrFixture, "Merge Request Hook")
-	if code != http.StatusOK || !strings.Contains(body, "duplicate") {
-		t.Fatalf("retry %d %q", code, body)
+	code, text, _ = post(proj.Secret, body, "Merge Request Hook")
+	if code != http.StatusOK || !strings.Contains(text, "duplicate") {
+		t.Fatalf("retry %d %q", code, text)
 	}
-	close(blocked)
-	note := `{"object_kind":"note","project":{"id":15,"path_with_namespace":"group/app"},"object_attributes":{"action":"open","iid":1}}`
-	if code, body, _ = post(proj.Secret, note, "Note Hook"); code != 200 || !strings.Contains(body, "ignored") {
-		t.Fatalf("note %d %q", code, body)
+	note := `{"object_kind":"note","project":{"id":9348,"path_with_namespace":"Warrior/AppHelloMiniBrand"},"object_attributes":{"noteable_type":"MergeRequest","iid":7058}}`
+	if code, text, _ = post(proj.Secret, note, "Note Hook"); code != 200 || !strings.Contains(text, "ignored") {
+		t.Fatalf("note %d %q", code, text)
 	}
-	closed := strings.Replace(mrFixture, `"action": "open"`, `"action": "close"`, 1)
-	if code, body, _ = post(proj.Secret, closed, "Merge Request Hook"); code != 200 || !strings.Contains(body, "ignored") {
-		t.Fatalf("close %d %q", code, body)
+	for _, action := range []string{"close", "merge"} {
+		alt := strings.Replace(body, `"action": "update"`, `"action": "`+action+`"`, 1)
+		if code, text, _ = post(proj.Secret, alt, "Merge Request Hook"); code != 200 || !strings.Contains(text, "ignored") {
+			t.Fatalf("%s %d %q", action, code, text)
+		}
 	}
 }
 
@@ -147,8 +189,8 @@ func TestRunnerPostsNote(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	proj := Project{ID: "p1", BaseURL: gl.URL, Project: "group/app", Token: "glpat-test", Secret: "sek", CodeReview: true, AutoTest: true, AppID: "Hello", RequiredFlows: "unlock"}
-	ev, err := Parse([]byte(mrFixture), "Merge Request Hook", "")
+	proj := Project{ID: "p1", BaseURL: gl.URL, Project: "group/app", Token: "glpat-test", Secret: "sek", CodeReview: true, AutoTest: true, AppID: "Hello", RequiredFlows: "unlock", Devices: []string{"pixel"}}
+	ev, err := Parse([]byte(runnerFixture), "Merge Request Hook", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,6 +198,7 @@ func TestRunnerPostsNote(t *testing.T) {
 	(&Runner{
 		Tasks: tasks, Reports: rep, Projects: projects,
 		Phone:  func() string { return "pixel" },
+		Phones: func() []Handset { return []Handset{{ID: "pixel", Name: "Pixel", Online: true}} },
 		Origin: func() string { return "http://10.0.0.8:7465" },
 	}).Handle(context.Background(), proj, ev)
 	if !strings.Contains(tasks.ran, "Add unlock") || !strings.Contains(tasks.ran, "Required flows") {
