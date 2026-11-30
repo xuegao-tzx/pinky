@@ -200,6 +200,9 @@ func TestRunnerPostsNote(t *testing.T) {
 		Phone:  func() string { return "pixel" },
 		Phones: func() []Handset { return []Handset{{ID: "pixel", Name: "Pixel", Online: true}} },
 		Origin: func() string { return "http://10.0.0.8:7465" },
+		Checkout: func(_ context.Context, _ *Client, _ Event, dir string) error {
+			return os.MkdirAll(dir, 0o755)
+		},
 	}).Handle(context.Background(), proj, ev)
 	if !strings.Contains(tasks.ran, "Add unlock") || !strings.Contains(tasks.ran, "Required flows") {
 		t.Fatalf("task:\n%s", tasks.ran)

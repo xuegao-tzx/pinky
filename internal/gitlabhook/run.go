@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -29,6 +31,12 @@ type Runner struct {
 	Phones func() []Handset
 	// Origin is the report link GitLab can open, such as http://10.0.0.8:7465.
 	Origin func() string
+	// WorkRoot holds cloned merge request trees. Nil uses os.TempDir.
+	WorkRoot func() string
+	// Checkout clones the MR source. Nil uses Checkout.
+	Checkout func(ctx context.Context, client *Client, ev Event, dir string) error
+	// Locale is the report page language, such as zh-Hans.
+	Locale func() string
 	Log    *slog.Logger
 }
 
@@ -50,21 +58,29 @@ func (r *Runner) Handle(ctx context.Context, proj Project, ev Event) {
 	var steps []reports.Step
 	var shots []string
 	if proj.CodeReview {
-		sum, st, sh := r.one(ctx, proj, ev, snap, true)
+		sum, st, sh, ask := r.oneReview(ctx, proj, ev, snap)
 		parts = append(parts, "代码 CR\n"+sum)
 		steps = append(steps, st...)
 		shots = append(shots, sh...)
+		if ask != "" && proj.Token != "" {
+			note := "OhoPinky 代码 CR 需要你的确认：\n\n" + ask
+			if err := client.PostNote(ctx, ev.IID, note); err != nil {
+				log.Warn("gitlab ask note", "project", proj.Project, "mr", ev.IID, "err", err.Error())
+			}
+		}
 	}
 	if proj.AutoTest {
-		phones, problem := r.testPhones(proj)
-		if problem != "" {
+		if appsProblem := autoTestAppsProblem(proj); appsProblem != "" {
+			log.Warn("automation cr apps", "project", proj.Project, "mr", ev.IID, "err", appsProblem)
+			parts = append(parts, "自动化测试\n"+appsProblem)
+		} else if phones, problem := r.testPhones(proj); problem != "" {
 			log.Warn("automation cr phones", "project", proj.Project, "mr", ev.IID, "err", problem)
 			parts = append(parts, "自动化测试\n"+problem)
 		} else {
 			var sums []string
 			for _, id := range phones {
-				sum, st, sh := r.oneOn(ctx, proj, ev, snap, false, id)
-				sums = append(sums, id+": "+sum)
+				sum, st, sh := r.oneOn(ctx, proj, ev, snap, id)
+				sums = append(sums, formatAutoTestSummary(id, sum))
 				steps = append(steps, st...)
 				shots = append(shots, sh...)
 			}
@@ -87,9 +103,15 @@ func (r *Runner) Handle(ctx context.Context, proj Project, ev Event) {
 				base = o
 			}
 		}
+		locale := "zh-Hans"
+		if r.Locale != nil {
+			if l := strings.TrimSpace(r.Locale()); l != "" {
+				locale = l
+			}
+		}
 		link, err := r.Reports.Write(base, reports.Input{
 			ID: id, Prompt: snap.Title + "\n" + snap.Description, Status: "done",
-			Summary: summary, Steps: steps, Shots: shots,
+			Summary: summary, Steps: steps, Shots: shots, Locale: locale,
 		})
 		if err != nil {
 			log.Warn("report", "mr", ev.IID, "err", err.Error())
@@ -152,47 +174,94 @@ func (r *Runner) testPhones(proj Project) (online []string, problem string) {
 	return online, ""
 }
 
-func (r *Runner) one(ctx context.Context, proj Project, ev Event, snap Snapshot, review bool) (string, []reports.Step, []string) {
-	phone := ""
-	if r.Phone != nil {
-		phone = r.Phone()
+func (r *Runner) oneReview(ctx context.Context, proj Project, ev Event, snap Snapshot) (summary string, steps []reports.Step, shots []string, askNote string) {
+	if r.Tasks == nil {
+		return "没有接到应用内的模型。", nil, nil, ""
 	}
-	return r.oneOn(ctx, proj, ev, snap, review, phone)
+	client := &Client{Base: proj.BaseURL, Project: proj.Project, Token: proj.Token}
+	workDir, err := r.prepareCheckout(ctx, client, ev)
+	if err != nil {
+		return "检出合并请求源码失败：" + err.Error(), nil, nil, ""
+	}
+	defer os.RemoveAll(workDir)
+	var brief string
+	var skillIDs []string
+	if r.Skills != nil {
+		skillIDs = r.Skills.AutomationSkillIDs(true)
+		brief = r.Skills.AutomationBrief(true)
+	}
+	task := promptForReview(proj, ev, snap, workDir, skillIDs)
+	agent := gateway.AgentInfo{Name: "OhoPinky", Client: "ohopinky-cr"}
+	started, err := r.Tasks.Run(mcp.TaskRequest{Agent: agent, Device: "desk-review", DeskReview: true, Task: task, SkillText: brief})
+	if err != nil {
+		return err.Error(), nil, nil, ""
+	}
+	done := waitDone(ctx, r.Tasks, agent.Name, started)
+	steps, shots = stepsFromTask(done)
+	sum := summarizeTaskResult(done)
+	if q, ok := askUserText(sum); ok {
+		askNote = q
+	}
+	if v := reports.Verdict(sum); v != "" && !strings.Contains(strings.ToLower(sum), "verdict:") && done.End != "stopped" && done.End != "cancelled" {
+		sum = "verdict: " + v + "\n" + sum
+	}
+	return sum, steps, shots, askNote
 }
 
-func (r *Runner) oneOn(ctx context.Context, proj Project, ev Event, snap Snapshot, review bool, phone string) (string, []reports.Step, []string) {
+func (r *Runner) prepareCheckout(ctx context.Context, client *Client, ev Event) (string, error) {
+	root := os.TempDir()
+	if r.WorkRoot != nil {
+		if w := strings.TrimSpace(r.WorkRoot()); w != "" {
+			root = w
+		}
+	}
+	dir := filepath.Join(root, "mr-"+itoa(ev.IID)+"-"+short(ev.SHA))
+	if r.Checkout != nil {
+		if err := r.Checkout(ctx, client, ev, dir); err != nil {
+			return "", err
+		}
+		return dir, nil
+	}
+	branch, sha, err := client.MergeSource(ctx, ev.IID)
+	if err != nil {
+		branch, sha = "", strings.TrimSpace(ev.SHA)
+	}
+	if sha == "" {
+		sha = strings.TrimSpace(ev.SHA)
+	}
+	repo, err := client.RepoCloneURL(ctx)
+	if err != nil {
+		return "", err
+	}
+	if err := Checkout(ctx, repo, client.Token, branch, sha, dir); err != nil {
+		return "", err
+	}
+	return dir, nil
+}
+
+func (r *Runner) oneOn(ctx context.Context, proj Project, ev Event, snap Snapshot, phone string) (string, []reports.Step, []string) {
 	if r.Tasks == nil {
 		return "没有接到应用内的模型。", nil, nil
 	}
 	if phone == "" {
 		return "没有连接的手机，这次没有跑模型。", nil, nil
 	}
-	brief := ""
+	var brief string
+	var skillIDs []string
 	if r.Skills != nil {
-		brief = r.Skills.Prompt()
+		skillIDs = r.Skills.AutomationSkillIDs(false)
+		brief = r.Skills.AutomationBrief(false)
 	}
-	task := promptFor(proj, ev, snap, review, r.Routes)
+	task := promptForAutoTest(proj, ev, snap, skillIDs, r.Routes)
 	agent := gateway.AgentInfo{Name: "OhoPinky", Client: "ohopinky-cr"}
-	started, err := r.Tasks.Run(mcp.TaskRequest{Agent: agent, Device: phone, Task: task, SkillText: brief})
+	started, err := r.Tasks.Run(mcp.TaskRequest{Agent: agent, Device: phone, Task: task, Apps: launchIDs(proj, r.Routes), SkillText: brief})
 	if err != nil {
 		return err.Error(), nil, nil
 	}
 	done := waitDone(ctx, r.Tasks, agent.Name, started)
-	var steps []reports.Step
-	var shots []string
-	for _, st := range done.Log {
-		steps = append(steps, reports.Step{At: st.At, Tool: st.Tool, Intent: st.Intent, Status: st.Status, Output: st.Output, Skill: strings.HasPrefix(st.Tool, "skill_")})
-		for _, line := range strings.Split(st.Output, "\n") {
-			if path, ok := strings.CutPrefix(strings.TrimSpace(line), "screenshot: "); ok && path != "" {
-				shots = append(shots, path)
-			}
-		}
-	}
-	sum := strings.TrimSpace(done.Summary)
-	if sum == "" {
-		sum = done.End
-	}
-	if v := reports.Verdict(sum); v != "" && !strings.Contains(strings.ToLower(sum), "verdict:") {
+	steps, shots := stepsFromTask(done)
+	sum := summarizeTaskResult(done)
+	if v := reports.Verdict(sum); v != "" && !strings.Contains(strings.ToLower(sum), "verdict:") && done.End != "stopped" && done.End != "cancelled" {
 		sum = "verdict: " + v + "\n" + sum
 	}
 	return sum, steps, shots
@@ -209,30 +278,175 @@ func waitDone(ctx context.Context, tasks mcp.Tasks, agent string, t mcp.Task) mc
 	return t
 }
 
-func promptFor(proj Project, ev Event, snap Snapshot, review bool, routes *approutes.Catalog) string {
-	var b strings.Builder
-	if review {
-		b.WriteString("Review this merge request with the enabled skills listed below. Follow a skill when it applies. End the summary with a line `verdict: pass` or `verdict: fail`.\n\n")
-	} else {
-		b.WriteString("Run the automated test flow for this merge request. Use the skill test-case-rag-plan to turn the requirements below into cases, then execute the cases on the app. Other imported skills apply when they fit. Every required flow must pass. End the summary with `verdict: pass` or `verdict: fail`, and one line per required flow: `flow: <words>: pass` or `flow: <words>: fail`.\n\n")
-		for _, id := range proj.Apps() {
-			fmt.Fprintf(&b, "App id: %s\n", id)
-			if routes == nil {
+func autoTestAppsProblem(proj Project) string {
+	if len(proj.Apps()) == 0 {
+		return "未配置测试 App，请先在项目里从「设置 › 自动化 › App 路由」选择至少一个测试 App。"
+	}
+	return ""
+}
+
+func launchIDs(proj Project, routes *approutes.Catalog) []string {
+	var out []string
+	seen := map[string]bool{}
+	add := func(id string) {
+		id = strings.TrimSpace(id)
+		if id == "" || seen[id] {
+			return
+		}
+		seen[id] = true
+		out = append(out, id)
+	}
+	for _, pick := range proj.Apps() {
+		if routes == nil {
+			add(pick)
+			continue
+		}
+		for _, a := range routes.List() {
+			if !strings.EqualFold(a.Name, pick) && a.AndroidPackage != pick && a.IOSBundleID != pick {
 				continue
 			}
-			for _, a := range routes.List() {
-				if strings.EqualFold(a.Name, id) || a.AndroidPackage == id || a.IOSBundleID == id {
-					fmt.Fprintf(&b, "App name: %s\nPackage: %s\nBundle: %s\nScheme: %s\n", a.Name, a.AndroidPackage, a.IOSBundleID, a.Scheme)
-				}
-			}
-		}
-		if flows := strings.TrimSpace(proj.RequiredFlows); flows != "" {
-			b.WriteString("Required flows:\n")
-			b.WriteString(flows)
-			b.WriteString("\n\n")
+			add(a.AndroidPackage)
+			add(a.IOSBundleID)
 		}
 	}
-	fmt.Fprintf(&b, "Project: %s\nMerge request !%d\nTitle: %s\nURL: %s\n\nDescription:\n%s\n", proj.Project, ev.IID, snap.Title, snap.URL, snap.Description)
+	return out
+}
+
+func stepsFromTask(done mcp.Task) (steps []reports.Step, shots []string) {
+	for _, st := range done.Log {
+		steps = append(steps, reports.Step{At: st.At, Tool: st.Tool, Intent: st.Intent, Status: st.Status, Output: st.Output, Skill: strings.HasPrefix(st.Tool, "skill_")})
+		for _, line := range strings.Split(st.Output, "\n") {
+			if path, ok := strings.CutPrefix(strings.TrimSpace(line), "screenshot: "); ok && path != "" {
+				shots = append(shots, path)
+			}
+		}
+	}
+	return steps, shots
+}
+
+func askUserText(sum string) (string, bool) {
+	sum = strings.TrimSpace(sum)
+	const mark = "ask_user:"
+	if i := strings.Index(strings.ToLower(sum), mark); i >= 0 {
+		return strings.TrimSpace(sum[i+len(mark):]), true
+	}
+	return "", false
+}
+
+func formatAutoTestSummary(device, sum string) string {
+	sum = strings.TrimSpace(sum)
+	if sum == "" {
+		sum = "（无模型输出）"
+	}
+	return device + ":\n" + sum
+}
+
+func summarizeTaskResult(done mcp.Task) string {
+	sum := strings.TrimSpace(done.Summary)
+	switch done.End {
+	case "stopped":
+		var parts []string
+		parts = append(parts, "已停止（用户在 Pinky 里按了停止或取消了任务）。")
+		if sum != "" && !strings.EqualFold(sum, "stopped") {
+			parts = append(parts, sum)
+		}
+		if hint := partialFromLog(done); hint != "" {
+			parts = append(parts, hint)
+		}
+		if line := usageLine(done); line != "" {
+			parts = append(parts, line)
+		}
+		return strings.Join(parts, "\n")
+	case "cancelled":
+		var parts []string
+		parts = append(parts, "任务已取消。")
+		if sum != "" {
+			parts = append(parts, sum)
+		}
+		if line := usageLine(done); line != "" {
+			parts = append(parts, line)
+		}
+		return strings.Join(parts, "\n")
+	}
+	if sum == "" {
+		sum = done.End
+	}
+	if line := usageLine(done); line != "" && !strings.Contains(sum, "token") {
+		sum += "\n" + line
+	}
+	return sum
+}
+
+func partialFromLog(done mcp.Task) string {
+	for i := len(done.Log) - 1; i >= 0; i-- {
+		st := done.Log[i]
+		if strings.HasPrefix(st.Tool, "skill_") {
+			if out := strings.TrimSpace(st.Output); out != "" {
+				return "已执行步骤: " + st.Tool + " — " + oneLine(out, 240)
+			}
+			return "已执行步骤: " + st.Tool
+		}
+	}
+	return ""
+}
+
+func usageLine(done mcp.Task) string {
+	if !done.UsageKnown {
+		return ""
+	}
+	tokens := done.Tokens
+	if tokens == 0 {
+		tokens = done.InputTokens + done.OutputTokens
+	}
+	return fmt.Sprintf("Token 用量：输入 %d，输出 %d，合计 %d。", done.InputTokens, done.OutputTokens, tokens)
+}
+
+func oneLine(s string, max int) string {
+	s = strings.TrimSpace(strings.ReplaceAll(s, "\n", " "))
+	if max > 0 && len(s) > max {
+		return s[:max] + "…"
+	}
+	return s
+}
+
+func promptForReview(proj Project, ev Event, snap Snapshot, workDir string, skillIDs []string) string {
+	var b strings.Builder
+	if pre := skills.AutomationPreamble(true, skillIDs); pre != "" {
+		b.WriteString(pre)
+		b.WriteString("\n\n")
+	}
+	b.WriteString("Code review only. Do not run automated tests or ride/unlock flows on a phone.\n")
+	b.WriteString("Review the checked-out source tree with the required skills above, not a pasted diff alone.\n")
+	b.WriteString("End the summary with `verdict: pass` or `verdict: fail`.\n")
+	b.WriteString("If you are blocked or need a decision from the author, start the summary with `ask_user:` and write your questions in 简体中文.\n\n")
+	fmt.Fprintf(&b, "Checked-out repository: %s\n", workDir)
+	appendMRContext(&b, proj, ev, snap)
+	return b.String()
+}
+
+func promptForAutoTest(proj Project, ev Event, snap Snapshot, skillIDs []string, routes *approutes.Catalog) string {
+	var b strings.Builder
+	if pre := skills.AutomationPreamble(false, skillIDs); pre != "" {
+		b.WriteString(pre)
+		b.WriteString("\n\n")
+	}
+	b.WriteString("Automated test only. Every required flow must pass.\n")
+	b.WriteString("Use phone_launch only with the Android package name or iOS bundle id listed below — never the app's display name.\n")
+	b.WriteString("End the summary with `verdict: pass` or `verdict: fail`, and one line per required flow: `flow: <words>: pass` or `flow: <words>: fail`.\n\n")
+	for _, id := range launchIDs(proj, routes) {
+		fmt.Fprintf(&b, "Launch id (package or bundle): %s\n", id)
+	}
+	if flows := strings.TrimSpace(proj.RequiredFlows); flows != "" {
+		b.WriteString("Required flows:\n")
+		b.WriteString(flows)
+		b.WriteString("\n\n")
+	}
+	appendMRContext(&b, proj, ev, snap)
+	return b.String()
+}
+
+func appendMRContext(b *strings.Builder, proj Project, ev Event, snap Snapshot) {
+	fmt.Fprintf(b, "Project: %s\nMerge request !%d\nTitle: %s\nURL: %s\n\nDescription:\n%s\n", proj.Project, ev.IID, snap.Title, snap.URL, snap.Description)
 	if snap.Issues != "" {
 		b.WriteString("\nLinked issues:\n")
 		b.WriteString(snap.Issues)
@@ -243,11 +457,6 @@ func promptFor(proj Project, ev Event, snap Snapshot, review bool, routes *appro
 		b.WriteString(snap.Commits)
 		b.WriteString("\n")
 	}
-	if review && snap.Diff != "" {
-		b.WriteString("\nDiff:\n")
-		b.WriteString(snap.Diff)
-	}
-	return b.String()
 }
 
 func comment(summary, reportURL string) string {

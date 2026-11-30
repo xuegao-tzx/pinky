@@ -1160,11 +1160,10 @@ func (a *app) handBack(id string) {
 // gateway's task: a task whose agent just goes away counts as done.
 func (a *app) stop(id string) {
 	a.call(id, locales.CallStop(), func() error {
-		err := a.api.Stop(id)
 		if a.opt.Pilot != nil {
 			a.opt.Pilot.Stop(id)
 		}
-		return err
+		return a.api.Stop(id)
 	})
 }
 
@@ -1172,11 +1171,10 @@ func (a *app) stop(id string) {
 // global shortcut.
 func (a *app) stopAll() {
 	a.call("", locales.CallStopAll(), func() error {
-		err := a.api.StopAll()
 		if a.opt.Pilot != nil {
 			a.opt.Pilot.StopAll()
 		}
-		return err
+		return a.api.StopAll()
 	})
 }
 

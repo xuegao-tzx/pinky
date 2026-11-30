@@ -401,7 +401,7 @@ func (r *Runner) StartWith(cfg Config, device, task string, x Extra) error {
 // start starts a task, the person's or an agent's.
 func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	task := strings.TrimSpace(req.Task)
-	if task == "" || req.Device == "" {
+	if task == "" || (req.Device == "" && !req.DeskReview) {
 		return nil, ErrNoTask
 	}
 	x, err := req.Extra.Check()
@@ -904,6 +904,10 @@ var waits = map[string]bool{"phone_handoff": true, "phone_request_approval": tru
 func (ru *run) work(ctx context.Context) (End, string) {
 	ru.mu.Lock()
 	cfg, device, task, taskID, m, sch := ru.st.Config, ru.st.Device, ru.st.Task, ru.st.TaskID, ru.m, ru.st.Scheduled
+	if ru.req.DeskReview && device == "" {
+		device = "desk-review"
+		ru.update(func(s *Status) { s.Device = device })
+	}
 	attended := ru.attended
 	ru.attended = ""
 	ru.mu.Unlock()
@@ -956,18 +960,23 @@ func (ru *run) work(ctx context.Context) (End, string) {
 	}
 	defer cs.Close()
 	defer func() {
-		// The agent cancelled it: the task ends as cancelled in Activity
-		// rather than as the session's going away.
+		// Release the phone when the person or the agent stopped the task
+		// before finish ran, so token use reaches history.
 		ru.mu.Lock()
-		cancelled := ru.cancelled
+		cancelled, stopped := ru.cancelled, ru.stopped && !ru.cancelled
 		ru.mu.Unlock()
-		if cancelled {
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-			defer cancel()
-			st := ru.status()
-			st.End = Cancelled
-			cs.CallTool(ctx, &sdk.CallToolParams{Name: "phone_release", Arguments: ru.releaseArgs("cancelled", ru.r.opt.Describe(st))})
+		if !cancelled && !stopped {
+			return
 		}
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		st := ru.status()
+		outcome, end := "stopped", Stopped
+		if cancelled {
+			outcome, end = "cancelled", Cancelled
+		}
+		st.End = end
+		ru.call(ctx, cs, "phone_release", ru.releaseArgs(outcome, ru.r.opt.Describe(st)))
 	}()
 
 	tools := ru.tools
@@ -995,6 +1004,9 @@ func (ru *run) work(ctx context.Context) (End, string) {
 		}
 		tools = append(tools, finishFor(sch))
 	}
+	if ru.req.DeskReview {
+		tools = deskTools(tools)
+	}
 
 	connectArgs := map[string]any{"device": device, "task": oneLine(task)}
 	if len(ru.req.Apps) > 0 {
@@ -1009,8 +1021,13 @@ func (ru *run) work(ctx context.Context) (End, string) {
 		// not theirs.
 		connectArgs["own_screen"] = true
 	}
-	res := ru.call(ctx, cs, "phone_connect", connectArgs)
-	if res.status == "internal" && ctx.Err() == nil {
+	var res phoneResult
+	if ru.req.DeskReview {
+		res = phoneResult{text: "Desk task ready.\nNo phone is connected; use skill_read and skill_run on the checkout.", status: "settled"}
+	} else {
+		res = ru.call(ctx, cs, "phone_connect", connectArgs)
+	}
+	if !ru.req.DeskReview && res.status == "internal" && ctx.Err() == nil {
 		// The phone is leased; only its first screen failed to read. One
 		// failed read (a busy accessibility service, as on the phone
 		// itself) need not end the task before the model is asked: read
@@ -1038,8 +1055,12 @@ func (ru *run) work(ctx context.Context) (End, string) {
 	}
 
 	var text string
+	sys := systemPrompt(cfg, memory) + scheduledPrompt(sch)
+	if ru.req.DeskReview {
+		sys += "\n\nThis is a desk-only code review: the repository is already checked out on disk. Do not call phone_launch, phone_tap, phone_observe or any other phone_* tool. Use skill_read and skill_run, then finish."
+	}
 	if m == nil {
-		m, err = newModel(cfg, key, ru.r.opt.HTTPClient, systemPrompt(cfg, memory)+scheduledPrompt(sch), tools, ru.r.opt.APIs)
+		m, err = newModel(cfg, key, ru.r.opt.HTTPClient, sys, tools, ru.r.opt.APIs)
 		if err != nil {
 			return ru.end(cs, Error, err.Error())
 		}
@@ -1057,7 +1078,12 @@ func (ru *run) work(ctx context.Context) (End, string) {
 			kept = notes(first)
 		}
 		waiting := len(ru.later) > 0
-		text = firstMessage(task, device, res.text, time.Now().In(zone(sch)), kept, ru.guideFor(res.text))
+		now := time.Now().In(zone(sch))
+		if ru.req.DeskReview {
+			text = deskMessage(task, now, kept)
+		} else {
+			text = firstMessage(task, device, res.text, now, kept, ru.guideFor(res.text))
+		}
 		if routes := routeText(ru.r.opt.RoutePrompt); routes != "" {
 			text += "\n\n" + routes
 		}

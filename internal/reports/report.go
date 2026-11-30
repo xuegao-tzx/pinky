@@ -44,6 +44,8 @@ type Input struct {
 	Artifacts []string
 	Skills    []string
 	Extra     string // more plain text, such as a second run's summary
+	// Locale selects report labels: en, zh-Hans, ja.
+	Locale string
 }
 
 // Link is where a browser opens the report.
@@ -123,7 +125,7 @@ func (s *Store) Write(base string, in Input) (Link, error) {
 			return Link{}, err
 		}
 		shots := copyShots(dir, in.Shots)
-		page := pageData{Input: in, Shots: shots, When: time.Now()}
+		page := pageData{Input: in, Shots: shots, When: time.Now(), Labels: labelsFor(in.Locale)}
 		var buf strings.Builder
 		if err := pageTmpl.Execute(&buf, page); err != nil {
 			return Link{}, err
@@ -299,8 +301,13 @@ func Verdict(summary string) string {
 
 type pageData struct {
 	Input
-	Shots []string
-	When  time.Time
+	Shots  []string
+	When   time.Time
+	Labels pageLabels
+}
+
+type pageLabels struct {
+	Brand, Task, Summary, More, Skills, Timeline, SkillCalls, Screenshots, Artifacts, Pass, Fail string
 }
 
 func (p pageData) Timing() string {
@@ -329,11 +336,34 @@ func (p pageData) Timing() string {
 func (p pageData) VerdictLabel() string {
 	switch p.Verdict {
 	case "pass":
-		return "Pass"
+		return p.Labels.Pass
 	case "fail":
-		return "Fail"
+		return p.Labels.Fail
 	default:
 		return ""
+	}
+}
+
+func labelsFor(locale string) pageLabels {
+	switch strings.ToLower(strings.TrimSpace(locale)) {
+	case "ja", "ja-jp":
+		return pageLabels{
+			Brand: "OhoPinky", Task: "タスク", Summary: "概要", More: "追記", Skills: "スキル",
+			Timeline: "タイムライン", SkillCalls: "スキル呼び出し", Screenshots: "スクリーンショット",
+			Artifacts: "成果物", Pass: "合格", Fail: "不合格",
+		}
+	case "zh-hans", "zh-cn", "zh":
+		return pageLabels{
+			Brand: "OhoPinky", Task: "任务", Summary: "摘要", More: "更多", Skills: "技能",
+			Timeline: "时间线", SkillCalls: "技能调用", Screenshots: "截图",
+			Artifacts: "产物", Pass: "通过", Fail: "未通过",
+		}
+	default:
+		return pageLabels{
+			Brand: "OhoPinky", Task: "Task", Summary: "Summary", More: "More", Skills: "Skills",
+			Timeline: "Timeline", SkillCalls: "Skill calls", Screenshots: "Screenshots",
+			Artifacts: "Artifacts", Pass: "Pass", Fail: "Fail",
+		}
 	}
 }
 
@@ -348,48 +378,55 @@ var pageTmpl = template.Must(template.New("report").Funcs(template.FuncMap{
 		return out
 	},
 }).Parse(`<!DOCTYPE html>
-<html lang="zh-Hans">
+<html lang="{{.Locale}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{.ID}} · OhoPinky</title>
+<title>{{.ID}} · {{.Labels.Brand}}</title>
 <style>
-  :root { color-scheme: light; }
-  body { margin: 0; font: 16px/1.5 "Iowan Old Style", Palatino, "Songti SC", serif; color: #1c1915; background: #f6f3ec; }
-  main { max-width: 880px; margin: 0 auto; padding: 32px 20px 64px; }
-  h1 { font-size: 28px; margin: 0 0 8px; letter-spacing: -0.02em; }
-  h2 { font-size: 18px; margin: 28px 0 8px; }
-  .meta { color: #5c564c; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 14px; }
-  .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; background: #e7e1d6; }
-  .pass { background: #d9ead3; color: #1e4d2b; }
-  .fail { background: #f6d4d4; color: #6e1d1d; }
-  pre, .box { white-space: pre-wrap; word-break: break-word; background: #fff; border: 1px solid #e4dccf; border-radius: 12px; padding: 14px 16px; }
+  :root { color-scheme: light dark; --bg: #f4f6fb; --card: #ffffff; --ink: #0f172a; --muted: #64748b; --line: #e2e8f0; --accent: #2563eb; --pass: #dcfce7; --pass-ink: #166534; --fail: #fee2e2; --fail-ink: #991b1b; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0b1220; --card: #111827; --ink: #e5e7eb; --muted: #94a3b8; --line: #1f2937; --accent: #60a5fa; --pass: #14532d; --pass-ink: #bbf7d0; --fail: #7f1d1d; --fail-ink: #fecaca; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: radial-gradient(1200px 600px at 10% -10%, #dbeafe 0%, transparent 55%), var(--bg); }
+  main { max-width: 920px; margin: 0 auto; padding: 40px 20px 72px; }
+  header.card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px 22px; box-shadow: 0 10px 30px rgba(15,23,42,.06); }
+  h1 { font-size: 1.75rem; margin: 6px 0 0; letter-spacing: -0.02em; }
+  h2 { font-size: 1rem; margin: 28px 0 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .meta { color: var(--muted); font-size: 0.92rem; }
+  .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; background: var(--line); margin-right: 6px; }
+  .pass { background: var(--pass); color: var(--pass-ink); }
+  .fail { background: var(--fail); color: var(--fail-ink); }
+  pre, .box { white-space: pre-wrap; word-break: break-word; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
   ol { padding-left: 1.2em; }
-  li { margin: 8px 0; }
-  .tool { font-family: ui-monospace, monospace; font-size: 13px; }
-  img.shot { max-width: 100%; border-radius: 12px; border: 1px solid #e4dccf; background: #fff; }
-  a { color: #1d4e89; }
-  figure { margin: 12px 0; }
+  li { margin: 10px 0; }
+  .tool { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+  img.shot { max-width: 100%; border-radius: 12px; border: 1px solid var(--line); background: var(--card); }
+  a { color: var(--accent); }
+  figure { margin: 14px 0; }
 </style>
 </head>
 <body>
 <main>
-  <p class="meta">OhoPinky</p>
+<header class="card">
+  <p class="meta">{{.Labels.Brand}}</p>
   <h1>{{.ID}}</h1>
   <p class="meta">
     <span class="pill">{{.Status}}</span>
-    {{if .VerdictLabel}} <span class="pill {{.Verdict}}">{{.VerdictLabel}}</span>{{end}}
+    {{if .VerdictLabel}}<span class="pill {{.Verdict}}">{{.VerdictLabel}}</span>{{end}}
     {{if .Timing}}<br>{{.Timing}}{{end}}
   </p>
-  <h2>Task</h2>
+</header>
+  <h2>{{.Labels.Task}}</h2>
   <div class="box">{{.Prompt}}</div>
-  {{if .Summary}}<h2>Summary</h2><div class="box">{{.Summary}}</div>{{end}}
-  {{if .Extra}}<h2>More</h2><div class="box">{{.Extra}}</div>{{end}}
-  {{if .Skills}}<h2>Skills</h2><ul>{{range .Skills}}<li class="tool">{{.}}</li>{{end}}</ul>{{end}}
-  {{if .Steps}}<h2>Timeline</h2><ol>{{range .Steps}}<li><span class="tool">{{.Tool}}</span> {{.Status}}{{if .Intent}} — {{.Intent}}{{end}}{{if .Output}}<pre>{{.Output}}</pre>{{end}}</li>{{end}}</ol>{{end}}
-  {{$skills := skillSteps .Steps}}{{if $skills}}<h2>Skill calls</h2><ul>{{range $skills}}<li><span class="tool">{{.Tool}}</span> {{.Intent}} {{.Output}}</li>{{end}}</ul>{{end}}
-  {{if .Shots}}<h2>Screenshots</h2>{{range .Shots}}<figure><img class="shot" alt="screenshot" src="shots/{{.}}"><figcaption class="meta"><a href="shots/{{.}}">shots/{{.}}</a></figcaption></figure>{{end}}{{end}}
-  {{if .Artifacts}}<h2>Artifacts</h2><ul>{{range .Artifacts}}<li class="tool">{{.}}</li>{{end}}</ul>{{end}}
+  {{if .Summary}}<h2>{{.Labels.Summary}}</h2><div class="box">{{.Summary}}</div>{{end}}
+  {{if .Extra}}<h2>{{.Labels.More}}</h2><div class="box">{{.Extra}}</div>{{end}}
+  {{if .Skills}}<h2>{{.Labels.Skills}}</h2><ul>{{range .Skills}}<li class="tool">{{.}}</li>{{end}}</ul>{{end}}
+  {{if .Steps}}<h2>{{.Labels.Timeline}}</h2><ol>{{range .Steps}}<li><span class="tool">{{.Tool}}</span> {{.Status}}{{if .Intent}} — {{.Intent}}{{end}}{{if .Output}}<pre>{{.Output}}</pre>{{end}}</li>{{end}}</ol>{{end}}
+  {{$skills := skillSteps .Steps}}{{if $skills}}<h2>{{.Labels.SkillCalls}}</h2><ul>{{range $skills}}<li><span class="tool">{{.Tool}}</span> {{.Intent}} {{.Output}}</li>{{end}}</ul>{{end}}
+  {{if .Shots}}<h2>{{.Labels.Screenshots}}</h2>{{range .Shots}}<figure><img class="shot" alt="screenshot" src="shots/{{.}}"><figcaption class="meta"><a href="shots/{{.}}">shots/{{.}}</a></figcaption></figure>{{end}}{{end}}
+  {{if .Artifacts}}<h2>{{.Labels.Artifacts}}</h2><ul>{{range .Artifacts}}<li class="tool">{{.}}</li>{{end}}</ul>{{end}}
 </main>
 </body>
 </html>

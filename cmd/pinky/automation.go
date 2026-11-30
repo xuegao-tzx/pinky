@@ -15,6 +15,7 @@ import (
 	"github.com/DIYgod/pinky/internal/secret"
 	"github.com/DIYgod/pinky/internal/skills"
 	"github.com/DIYgod/pinky/ui"
+	"github.com/egoist/mygo/i18n"
 )
 
 // automation is the skills library, app routes and embedded browser for
@@ -27,6 +28,7 @@ type automation struct {
 	Projects *gitlabhook.Projects
 	Hook     *gitlabhook.Handler
 	Runner   *gitlabhook.Runner
+	dataDir  string
 }
 
 func (a *automation) mcp() mcp.Automation {
@@ -78,7 +80,7 @@ func openAutomation(rg *runningGateway, log *slog.Logger) *automation {
 		projects, _ = gitlabhook.Open("")
 	}
 	hook := &gitlabhook.Handler{Projects: projects, Log: log}
-	a := &automation{Skills: lib, Routes: routes, Web: web, Reports: rep, Projects: projects, Hook: hook}
+	a := &automation{Skills: lib, Routes: routes, Web: web, Reports: rep, Projects: projects, Hook: hook, dataDir: data}
 	rg.MCP.SetAutomation(a.mcp())
 	rg.MCP.SetReports(rep, func() string { return rg.Remote.LocalBase() })
 	rg.G.SetReports(rep, func() string { return rg.Remote.LocalBase() })
@@ -93,7 +95,10 @@ func (a *automation) useAgent(tasks mcp.Tasks, phone func() string, phones func(
 	}
 	a.Runner = &gitlabhook.Runner{
 		Tasks: tasks, Skills: a.Skills, Routes: a.Routes, Reports: a.Reports, Projects: a.Projects,
-		Phone: phone, Phones: phones, Origin: origin, Log: slog.Default(),
+		Phone: phone, Phones: phones, Origin: origin,
+		WorkRoot: func() string { return filepath.Join(a.dataDir, "mr-checkout") },
+		Locale:   func() string { return string(i18n.Locale()) },
+		Log:      slog.Default(),
 	}
 	a.Hook.Process = a.Runner.Handle
 }

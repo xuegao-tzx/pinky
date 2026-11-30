@@ -71,6 +71,33 @@ Notes:
 }
 
 // routeText is the configured apps for a task's first message.
+// deskTools keeps only tools safe for a desk-only code review.
+func deskTools(all []tool) []tool {
+	var out []tool
+	for _, t := range all {
+		switch {
+		case strings.HasPrefix(t.name, "skill_"), strings.HasPrefix(t.name, "webview_"):
+			out = append(out, t)
+		case t.name == finishName, t.name == rememberName:
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// deskMessage is the first model message for a desk-only review task.
+func deskMessage(task string, now time.Time, notes string) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "The person's task, in their words:\n<task>\n%s\n</task>\n\n", strings.TrimSpace(task))
+	if notes != "" {
+		b.WriteString(notes + "\n\n")
+	}
+	fmt.Fprintf(&b, "It is %s on their computer.\n\n", now.Format("Monday 2 January 2006, 15:04 (MST)"))
+	b.WriteString("No phone is connected. The merge request source is checked out on disk in the task text. Use skill_read and skill_run on that tree; do not use phone_* tools.\n\n")
+	b.WriteString(summaryLanguage(task))
+	return b.String()
+}
+
 func routeText(prompt func() string) string {
 	if prompt == nil {
 		return ""

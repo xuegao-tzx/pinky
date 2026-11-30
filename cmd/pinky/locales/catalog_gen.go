@@ -1545,6 +1545,90 @@ func (msgs Messages) ActivityTitle() string {
 	return Catalog.Format(msgs.locale, "activityTitle", nil)
 }
 
+// ActivityTabSessions says "Phone sessions"
+// in the language the app shows.
+//
+// Activity: tab for gateway and Ask Pinky task history.
+func ActivityTabSessions() string { return In(i18n.Locale()).ActivityTabSessions() }
+
+// ActivityTabSessions says "Phone sessions"
+// in the language of msgs.
+//
+// Activity: tab for gateway and Ask Pinky task history.
+func (msgs Messages) ActivityTabSessions() string {
+	return Catalog.Format(msgs.locale, "activityTabSessions", nil)
+}
+
+// ActivityTabCr says "Automation CR"
+// in the language the app shows.
+//
+// Activity: tab for GitLab automation CR run history.
+func ActivityTabCr() string { return In(i18n.Locale()).ActivityTabCr() }
+
+// ActivityTabCr says "Automation CR"
+// in the language of msgs.
+//
+// Activity: tab for GitLab automation CR run history.
+func (msgs Messages) ActivityTabCr() string {
+	return Catalog.Format(msgs.locale, "activityTabCr", nil)
+}
+
+// ActivityCrEmpty says "No Automation CR runs yet."
+// in the language the app shows.
+//
+// Activity, Automation CR tab: empty state.
+func ActivityCrEmpty() string { return In(i18n.Locale()).ActivityCrEmpty() }
+
+// ActivityCrEmpty says "No Automation CR runs yet."
+// in the language of msgs.
+//
+// Activity, Automation CR tab: empty state.
+func (msgs Messages) ActivityCrEmpty() string {
+	return Catalog.Format(msgs.locale, "activityCrEmpty", nil)
+}
+
+// ActivityChooseCr says "Choose a run from the list."
+// in the language the app shows.
+//
+// Activity, Automation CR tab: no run selected.
+func ActivityChooseCr() string { return In(i18n.Locale()).ActivityChooseCr() }
+
+// ActivityChooseCr says "Choose a run from the list."
+// in the language of msgs.
+//
+// Activity, Automation CR tab: no run selected.
+func (msgs Messages) ActivityChooseCr() string {
+	return Catalog.Format(msgs.locale, "activityChooseCr", nil)
+}
+
+// ActivityCrOverview says "Overview"
+// in the language the app shows.
+//
+// Activity, Automation CR detail: overview tab.
+func ActivityCrOverview() string { return In(i18n.Locale()).ActivityCrOverview() }
+
+// ActivityCrOverview says "Overview"
+// in the language of msgs.
+//
+// Activity, Automation CR detail: overview tab.
+func (msgs Messages) ActivityCrOverview() string {
+	return Catalog.Format(msgs.locale, "activityCrOverview", nil)
+}
+
+// ActivityCrLog says "Log"
+// in the language the app shows.
+//
+// Activity, Automation CR detail: summary/log tab.
+func ActivityCrLog() string { return In(i18n.Locale()).ActivityCrLog() }
+
+// ActivityCrLog says "Log"
+// in the language of msgs.
+//
+// Activity, Automation CR detail: summary/log tab.
+func (msgs Messages) ActivityCrLog() string {
+	return Catalog.Format(msgs.locale, "activityCrLog", nil)
+}
+
 // AddAndroidBrandQuestion says "Which phone is it?"
 // in the language the app shows.
 //
@@ -37203,6 +37287,20 @@ func CrAppsEmpty() string { return In(i18n.Locale()).CrAppsEmpty() }
 // Automation CR: shown instead of a text field when App routes has no app.
 func (msgs Messages) CrAppsEmpty() string {
 	return Catalog.Format(msgs.locale, "crAppsEmpty", nil)
+}
+
+// CrAutoTestNeedsApps says "Automated test needs at least one app from App routes."
+// in the language the app shows.
+//
+// Automation CR: saving a project with automated test on and no app chosen.
+func CrAutoTestNeedsApps() string { return In(i18n.Locale()).CrAutoTestNeedsApps() }
+
+// CrAutoTestNeedsApps says "Automated test needs at least one app from App routes."
+// in the language of msgs.
+//
+// Automation CR: saving a project with automated test on and no app chosen.
+func (msgs Messages) CrAutoTestNeedsApps() string {
+	return Catalog.Format(msgs.locale, "crAutoTestNeedsApps", nil)
 }
 
 // CrInstanceAdd says "Add GitLab"

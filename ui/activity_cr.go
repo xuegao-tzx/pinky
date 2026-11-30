@@ -1,0 +1,123 @@
+package ui
+
+import (
+	"fmt"
+	"time"
+
+	mg "github.com/egoist/mygo/ui"
+
+	"github.com/DIYgod/pinky/cmd/pinky/locales"
+	"github.com/DIYgod/pinky/internal/gitlabhook"
+)
+
+func tabKind(on bool) btnKind {
+	if on {
+		return btnPrimary
+	}
+	return btnDefault
+}
+
+func (a *app) activityCrList(c *mg.Context) {
+	p := pal(c)
+	st := &a.act
+	au := a.opt.Automation
+	if au == nil || au.Review == nil {
+		mg.Text(c, locales.SettingsAutomationUnavailable()).FontSize(fsSmall).TextColor(p.ink3)
+		return
+	}
+	runs := au.Review.Recent()
+	projects := au.Review.List()
+	if len(runs) == 0 {
+		emptyWell(c, icHistory, locales.ActivityCrEmpty(), nil)
+		return
+	}
+	for _, run := range runs {
+		run := run
+		title := fmt.Sprintf("!%d", run.MRIID)
+		sub := run.At.Format("2006-01-02 15:04")
+		for _, proj := range projects {
+			if proj.ID == run.ProjectID {
+				title = proj.Project + " · !" + fmt.Sprint(run.MRIID)
+				sub = proj.BaseURL + " · " + sub
+				break
+			}
+		}
+		on := st.crSel == run.ID
+		row := mg.ButtonBase(c.Key("cr-"+run.ID)).Padding(10, sp3, 10, rowInset).Radius(rControl).Gap(sp3).AlignItems(mg.Center).Justify(mg.Start).FillWidth().Label(title)
+		if on {
+			row.Background(p.bg3)
+			selectionMark(c, row)
+		} else if row.Hovered() {
+			row.Background(p.bg2)
+		}
+		if row.Clicked() {
+			st.crSel, st.crDetail = run.ID, "overview"
+		}
+		row.Children(func() {
+			mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+				mg.Text(c, title).FontSize(fsBody).FontWeight(fwSemibold).SingleLine()
+				mg.Text(c, sub).FontSize(fsCaption).TextColor(p.ink2).SingleLine()
+			})
+		})
+	}
+	if st.crSel == "" && len(runs) > 0 {
+		st.crSel = runs[0].ID
+	}
+}
+
+func (a *app) activityCrDetail(c *mg.Context) {
+	p := pal(c)
+	st := &a.act
+	au := a.opt.Automation
+	if au == nil || au.Review == nil {
+		return
+	}
+	var run *gitlabhook.Run
+	for _, r := range au.Review.Recent() {
+		if r.ID == st.crSel {
+			run = &r
+			break
+		}
+	}
+	if run == nil {
+		mg.Text(c, locales.ActivityChooseCr()).FontSize(fsBody).TextColor(p.ink3).AlignSelf(mg.Center).Margin(sp8, 0, 0, 0)
+		return
+	}
+	if st.crDetail == "" {
+		st.crDetail = "overview"
+	}
+	mg.Row(c).Gap(6).Children(func() {
+		if button(c.Key("cr-det-overview"), locales.ActivityCrOverview(), btnOpt{small: true, kind: tabKind(st.crDetail == "overview")}).Clicked() {
+			st.crDetail = "overview"
+		}
+		if button(c.Key("cr-det-log"), locales.ActivityCrLog(), btnOpt{small: true, kind: tabKind(st.crDetail == "log")}).Clicked() {
+			st.crDetail = "log"
+		}
+	})
+	projName := run.ProjectID
+	for _, proj := range au.Review.List() {
+		if proj.ID == run.ProjectID {
+			projName = proj.Project
+		}
+	}
+	mg.Text(c, fmt.Sprintf("%s · !%d", projName, run.MRIID)).FontSize(fsHeadline).FontWeight(fwSemibold)
+	mg.Text(c, run.At.Format(time.RFC3339)).FontSize(fsCaption).TextColor(p.ink3)
+	if st.crDetail == "overview" {
+		mg.Text(c, run.Summary).FontSize(fsSmall).TextColor(p.ink2)
+		if run.ReportURL != "" {
+			mg.Row(c).Gap(8).Children(func() {
+				if button(c, locales.ActivityReportOpen(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
+					openURL(c, run.ReportURL, func(error) {})
+				}
+				if button(c, locales.ActivityReportCopy(), btnOpt{small: true}).Clicked() {
+					a.copy(c, run.ReportURL, locales.ActivityReportCopied())
+				}
+			})
+		}
+		return
+	}
+	mg.Text(c, run.Summary).FontSize(fsSmall).TextColor(p.ink2)
+	if run.ReportURL != "" {
+		mg.Text(c, run.ReportURL).FontSize(fsCaption).TextColor(p.ink3).Selectable()
+	}
+}

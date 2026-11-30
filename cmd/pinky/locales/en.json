@@ -518,6 +518,30 @@
   "@activityTitle": {
     "description": "The title in the Activity page's header. Activity lists the finished tasks by day."
   },
+  "activityTabSessions": "Phone sessions",
+  "@activityTabSessions": {
+    "description": "Activity: tab for gateway and Ask Pinky task history."
+  },
+  "activityTabCr": "Automation CR",
+  "@activityTabCr": {
+    "description": "Activity: tab for GitLab automation CR run history."
+  },
+  "activityCrEmpty": "No Automation CR runs yet.",
+  "@activityCrEmpty": {
+    "description": "Activity, Automation CR tab: empty state."
+  },
+  "activityChooseCr": "Choose a run from the list.",
+  "@activityChooseCr": {
+    "description": "Activity, Automation CR tab: no run selected."
+  },
+  "activityCrOverview": "Overview",
+  "@activityCrOverview": {
+    "description": "Activity, Automation CR detail: overview tab."
+  },
+  "activityCrLog": "Log",
+  "@activityCrLog": {
+    "description": "Activity, Automation CR detail: summary/log tab."
+  },
   "addAndroidBrandQuestion": "Which phone is it?",
   "@addAndroidBrandQuestion": {
     "description": "Add phone › Android: the label above the row of phone brands to pick from; the steps below follow the brand picked."
@@ -13519,6 +13543,10 @@
   "crAppsEmpty": "No app yet. Add one under Settings › Automation › App routes.",
   "@crAppsEmpty": {
     "description": "Automation CR: shown instead of a text field when App routes has no app."
+  },
+  "crAutoTestNeedsApps": "Automated test needs at least one app from App routes.",
+  "@crAutoTestNeedsApps": {
+    "description": "Automation CR: saving a project with automated test on and no app chosen."
   },
   "crInstanceAdd": "Add GitLab",
   "@crInstanceAdd": {

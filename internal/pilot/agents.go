@@ -34,6 +34,8 @@ type Request struct {
 	// needs, and a task that only looks.
 	Apps     []string
 	ReadOnly bool
+	// DeskReview runs without a phone: only skill_*, webview_* and finish.
+	DeskReview bool
 	// SkillText is added to the model's first message, after the task.
 	SkillText string
 	// Extra is what the person gave besides the task's words (StartWith):
@@ -347,7 +349,7 @@ func (a agentTasks) Run(req mcp.TaskRequest) (mcp.Task, error) {
 		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrUnsupported,
 			Message: "Pinky's own agent has no API key for its model yet. Ask the person to add one in Pinky's Settings › Agents › Ask Pinky, or drive the phone with the phone_* tools."}
 	}
-	s, err := a.r.StartFor(cfg, Request{Device: req.Device, Task: req.Task, Agent: req.Agent, Apps: req.Apps, ReadOnly: req.ReadOnly, SkillText: req.SkillText})
+	s, err := a.r.StartFor(cfg, Request{Device: req.Device, Task: req.Task, Agent: req.Agent, Apps: req.Apps, ReadOnly: req.ReadOnly, DeskReview: req.DeskReview, SkillText: req.SkillText})
 	switch {
 	case errors.Is(err, ErrBusy):
 		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrDeviceBusy,
@@ -415,7 +417,8 @@ func taskOf(s Status) mcp.Task {
 	t := mcp.Task{ID: s.ID, Device: s.Device, Task: s.Task, Model: s.Config.Model, Started: s.Started, Ended: s.Ended,
 		End: string(s.End), Summary: s.Summary, Steps: s.Steps, MaxSteps: s.Config.MaxSteps, MaxTime: s.Config.MaxTime,
 		Waited: s.Waited, Elapsed: s.Elapsed(time.Now()), Continues: s.Continues, Pending: len(s.Pending), Cost: s.Cost, MaxCost: s.Config.MaxCost, Tokens: s.Tokens, MaxTok: s.Config.TokenLimit(),
-		Priced: s.Priced, Waiting: s.Waiting, First: max(s.LogFirst, 1), Version: s.Version}
+		Priced: s.Priced, InputTokens: s.InputTokens, OutputTokens: s.OutputTokens, UsageKnown: s.UsageKnown,
+		Waiting: s.Waiting, First: max(s.LogFirst, 1), Version: s.Version}
 	if !s.Running() && s.Summary == "" {
 		// Pinky's own line for an end it made itself.
 		switch s.End {
