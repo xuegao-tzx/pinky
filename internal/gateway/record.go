@@ -264,9 +264,15 @@ func (g *Gateway) recordTaskLocked(t *task) {
 	if g.store == nil {
 		return
 	}
+	tokens := t.tokens
+	if t.usageKnown && tokens == 0 {
+		tokens = t.inputTokens + t.outputTokens
+	}
 	rec := history.Task{ID: t.id, SessionID: t.sessionID, DeviceID: t.deviceID, DeviceName: t.deviceName,
 		Agent: t.agent, Title: t.title, State: string(t.state), Outcome: t.outcome, Summary: t.summary,
-		Started: t.started, Ended: t.ended, StepCount: t.stepCount, ApprovalCount: t.approvals}
+		Started: t.started, Ended: t.ended, StepCount: t.stepCount, ApprovalCount: t.approvals,
+		InputTokens: t.inputTokens, OutputTokens: t.outputTokens, Tokens: tokens, UsageKnown: t.usageKnown,
+		ReportURL: t.reportURL}
 	g.rec.do(func(ctx context.Context) error { return g.store.SaveTask(ctx, rec) })
 }
 
@@ -335,6 +341,9 @@ func (g *Gateway) endLeaseLocked(l *lease, outcome, summary string) {
 	t.outcome = outcome
 	if summary != "" {
 		t.summary = summary
+	}
+	if url := g.maybeWriteTaskReportLocked(t); url != "" {
+		t.reportURL = url
 	}
 	g.ended = append(g.ended, t)
 	if n := len(g.ended); n > 50 {

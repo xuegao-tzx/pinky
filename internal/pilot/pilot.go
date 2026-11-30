@@ -966,8 +966,7 @@ func (ru *run) work(ctx context.Context) (End, string) {
 			defer cancel()
 			st := ru.status()
 			st.End = Cancelled
-			cs.CallTool(ctx, &sdk.CallToolParams{Name: "phone_release", Arguments: map[string]any{
-				"outcome": "cancelled", "summary": ru.r.opt.Describe(st)}})
+			cs.CallTool(ctx, &sdk.CallToolParams{Name: "phone_release", Arguments: ru.releaseArgs("cancelled", ru.r.opt.Describe(st))})
 		}
 	}()
 
@@ -1243,7 +1242,7 @@ func (ru *run) finish(ctx context.Context, cs *sdk.ClientSession, c call) (End, 
 		met, _ := c.args[conditionMet].(bool)
 		ru.update(func(s *Status) { s.Met = &met })
 	}
-	res := ru.call(ctx, cs, "phone_release", map[string]any{"outcome": string(end), "summary": summary})
+	res := ru.call(ctx, cs, "phone_release", ru.releaseArgs(string(end), summary))
 	if ctx.Err() != nil || res.status == "stopped" {
 		return ru.stoppedEnd()
 	}
@@ -1263,8 +1262,20 @@ func (ru *run) end(cs *sdk.ClientSession, end End, summary string) (End, string)
 	// A context of its own: the task's may be cancelled by now.
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	ru.call(ctx, cs, "phone_release", map[string]any{"outcome": "failed", "summary": ru.r.opt.Describe(st)})
+	ru.call(ctx, cs, "phone_release", ru.releaseArgs("failed", ru.r.opt.Describe(st)))
 	return end, summary
+}
+
+// releaseArgs is phone_release with token use when the service reported it.
+func (ru *run) releaseArgs(outcome, summary string) map[string]any {
+	args := map[string]any{"outcome": outcome, "summary": summary}
+	st := ru.status()
+	if st.UsageKnown {
+		args["usage_known"] = true
+		args["input_tokens"] = st.InputTokens
+		args["output_tokens"] = st.OutputTokens
+	}
+	return args
 }
 
 // limit never stops a task. A task ends when it finishes, the person

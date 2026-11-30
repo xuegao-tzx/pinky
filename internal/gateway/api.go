@@ -155,6 +155,12 @@ type TaskView struct {
 	// agent read-only access (ScopeReadOnly, changed in Settings ›
 	// Agents), whatever the agent asked.
 	AgentReadOnly bool
+	// Token use the service reported for this task. UsageKnown is false for
+	// older history or when the service sent no usage.
+	InputTokens, OutputTokens, Tokens int64
+	UsageKnown                        bool
+	// ReportURL opens the task's H5 report in a browser.
+	ReportURL string
 }
 
 // StepView is one step of a task.

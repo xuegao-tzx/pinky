@@ -218,6 +218,10 @@ type ReleaseRequest struct {
 	// Export saves the task's report in the phone's folder on Pinky's
 	// computer once it ends (save.go).
 	Export bool
+	// Usage the model service reported (phone_release from in-app Pinky).
+	InputTokens  int64
+	OutputTokens int64
+	UsageKnown   bool
 }
 
 // ObserveRequest is phone_observe.
@@ -1458,6 +1462,13 @@ func (s *Session) Release(ctx context.Context, req ReleaseRequest) *Result {
 		}
 		g.addStepLocked(l.task, StepView{Tool: "phone_release", Args: argsJSON(map[string]any{"outcome": outcome, "summary": req.Summary}),
 			Text: "Finished: " + outcome, Status: string(StatusSettled), At: time.Now()}, "", "")
+		if req.UsageKnown {
+			task := l.task
+			task.inputTokens = req.InputTokens
+			task.outputTokens = req.OutputTokens
+			task.tokens = req.InputTokens + req.OutputTokens
+			task.usageKnown = true
+		}
 		g.endLeaseLocked(l, outcome, req.Summary)
 	}
 	g.mu.Unlock()

@@ -81,6 +81,7 @@ func openAutomation(rg *runningGateway, log *slog.Logger) *automation {
 	a := &automation{Skills: lib, Routes: routes, Web: web, Reports: rep, Projects: projects, Hook: hook}
 	rg.MCP.SetAutomation(a.mcp())
 	rg.MCP.SetReports(rep, func() string { return rg.Remote.LocalBase() })
+	rg.G.SetReports(rep, func() string { return rg.Remote.LocalBase() })
 	rg.Remote.SetSide(rep, hook)
 	return a
 }

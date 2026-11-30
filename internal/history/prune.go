@@ -304,17 +304,11 @@ func (s *Store) Task(ctx context.Context, id string) (Task, bool, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	var t Task
-	var started, ended int64
-	err := s.db.QueryRowContext(ctx, `SELECT id, session_id, device_id, device_name, agent, title, state, outcome, summary,
-			started_at, ended_at, step_count, approval_count FROM tasks WHERE id = ?`, id).
-		Scan(&t.ID, &t.SessionID, &t.DeviceID, &t.DeviceName, &t.Agent, &t.Title, &t.State, &t.Outcome, &t.Summary,
-			&started, &ended, &t.StepCount, &t.ApprovalCount)
-	if errors.Is(err, sql.ErrNoRows) {
-		return Task{}, false, nil
-	}
-	if err != nil {
+	if err := scanTask(s.db.QueryRowContext(ctx, `SELECT `+taskColumns+` FROM tasks WHERE id = ?`, id), &t); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return Task{}, false, nil
+		}
 		return Task{}, false, err
 	}
-	t.Started, t.Ended = fromMS(started), fromMS(ended)
 	return t, true, nil
 }

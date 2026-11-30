@@ -350,6 +350,9 @@ type task struct {
 	// continued says the task ran before and runs again for Pinky's own
 	// agent (AgentInfo.Continue).
 	continued bool
+	inputTokens, outputTokens, tokens int64
+	usageKnown                        bool
+	reportURL                         string
 }
 
 // maxTaskSteps bounds the steps a running task keeps in memory; history

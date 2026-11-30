@@ -224,8 +224,13 @@ func (g *Gateway) Tasks() []TaskView {
 // taskViewLocked is t as a card, with the access its agent has now while
 // it runs. The caller holds g.mu.
 func (g *Gateway) taskViewLocked(t *task) TaskView {
+	tokens := t.tokens
+	if t.usageKnown && tokens == 0 {
+		tokens = t.inputTokens + t.outputTokens
+	}
 	v := TaskView{ID: t.id, DeviceID: t.deviceID, DeviceName: t.deviceName, Agent: t.agent, Title: t.title,
-		State: t.state, Started: t.started, Ended: t.ended, Steps: append([]StepView(nil), t.steps...), ReadOnly: t.readOnly}
+		State: t.state, Started: t.started, Ended: t.ended, Steps: append([]StepView(nil), t.steps...), ReadOnly: t.readOnly,
+		InputTokens: t.inputTokens, OutputTokens: t.outputTokens, Tokens: tokens, UsageKnown: t.usageKnown, ReportURL: t.reportURL}
 	if t.ended.IsZero() && t.agent != "" {
 		scope := g.opt.DefaultScope
 		if st, ok := g.agents[t.agent]; ok {
@@ -324,8 +329,14 @@ func (g *Gateway) History(ctx context.Context, q HistoryQuery) ([]TaskView, erro
 		if err != nil {
 			return nil, err
 		}
+		tokens := t.Tokens
+		if t.UsageKnown && tokens == 0 {
+			tokens = t.InputTokens + t.OutputTokens
+		}
 		v := TaskView{ID: t.ID, DeviceID: t.DeviceID, DeviceName: t.DeviceName, Agent: t.Agent, Title: t.Title,
-			State: TaskState(t.State), Started: t.Started, Ended: t.Ended}
+			State: TaskState(t.State), Started: t.Started, Ended: t.Ended,
+			InputTokens: t.InputTokens, OutputTokens: t.OutputTokens, Tokens: tokens, UsageKnown: t.UsageKnown,
+			ReportURL: t.ReportURL}
 		for _, st := range steps {
 			v.Steps = append(v.Steps, StepView{Index: st.Index, Text: st.Text, Tool: st.Tool, Args: st.Args, Status: st.Status,
 				At: st.Started, Elapsed: st.Elapsed, Before: st.Before, After: st.After, Target: st.Target, Point: st.Point,

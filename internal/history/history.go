@@ -32,8 +32,9 @@ import (
 // recording_removals, version 7 traffic_devices, traffic_routes and
 // traffic_blocklist, version 8 nothing new but steps whose typed passwords
 // and codes are masked (scrubbedVersion), version 9 nothing new but a file
-// rebuilt without them (clearedVersion); all versions open the same way.
-const schemaVersion = 9
+// rebuilt without them (clearedVersion), version 10 task usage and report
+// URLs; all versions open the same way.
+const schemaVersion = 10
 
 const schema = `
 CREATE TABLE IF NOT EXISTS devices (
@@ -76,7 +77,12 @@ CREATE TABLE IF NOT EXISTS tasks (
 	started_at     INTEGER NOT NULL,
 	ended_at       INTEGER NOT NULL DEFAULT 0,
 	step_count     INTEGER NOT NULL DEFAULT 0,
-	approval_count INTEGER NOT NULL DEFAULT 0
+	approval_count INTEGER NOT NULL DEFAULT 0,
+	input_tokens   INTEGER NOT NULL DEFAULT 0,
+	output_tokens  INTEGER NOT NULL DEFAULT 0,
+	tokens         INTEGER NOT NULL DEFAULT 0,
+	usage_known    INTEGER NOT NULL DEFAULT 0,
+	report_url     TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS tasks_started ON tasks(started_at);
 CREATE TABLE IF NOT EXISTS steps (
@@ -224,6 +230,12 @@ func Open(dir string) (*Store, error) {
 		// No room for it, say: history opens all the same, and the next
 		// Open tries again.
 		opened = scrubbedVersion
+	}
+	if version < 10 {
+		if err := migrateTaskUsage(db); err != nil {
+			db.Close()
+			return nil, fmt.Errorf("history: task usage columns: %w", err)
+		}
 	}
 	if _, err := db.Exec(fmt.Sprintf("PRAGMA user_version = %d", opened)); err != nil {
 		db.Close()
@@ -381,6 +393,9 @@ type Task struct {
 	Outcome, Summary                                  string
 	Started, Ended                                    time.Time
 	StepCount, ApprovalCount                          int
+	InputTokens, OutputTokens, Tokens                 int64
+	UsageKnown                                        bool
+	ReportURL                                         string
 }
 
 // SaveTask inserts or updates a task.
@@ -388,15 +403,64 @@ func (s *Store) SaveTask(ctx context.Context, t Task) error {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	_, err := s.db.ExecContext(ctx, `INSERT INTO tasks (id, session_id, device_id, device_name, agent, title, state, outcome, summary,
-			started_at, ended_at, step_count, approval_count)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			started_at, ended_at, step_count, approval_count, input_tokens, output_tokens, tokens, usage_known, report_url)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET device_name=excluded.device_name, title=excluded.title, state=excluded.state,
 			outcome=excluded.outcome, summary=excluded.summary, ended_at=excluded.ended_at,
-			step_count=excluded.step_count, approval_count=excluded.approval_count`,
+			step_count=excluded.step_count, approval_count=excluded.approval_count,
+			input_tokens=excluded.input_tokens, output_tokens=excluded.output_tokens, tokens=excluded.tokens,
+			usage_known=excluded.usage_known, report_url=CASE WHEN excluded.report_url <> '' THEN excluded.report_url ELSE report_url END`,
 		t.ID, t.SessionID, t.DeviceID, t.DeviceName, t.Agent, t.Title, t.State, t.Outcome, t.Summary,
-		ms(t.Started), ms(t.Ended), t.StepCount, t.ApprovalCount)
+		ms(t.Started), ms(t.Ended), t.StepCount, t.ApprovalCount, t.InputTokens, t.OutputTokens, t.Tokens, boolInt(t.UsageKnown), t.ReportURL)
 	return err
 }
+
+// SetTaskReportURL stores the H5 report address for a finished task.
+func (s *Store) SetTaskReportURL(ctx context.Context, id, url string) error {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	_, err := s.db.ExecContext(ctx, `UPDATE tasks SET report_url = ? WHERE id = ?`, url, id)
+	return err
+}
+
+func boolInt(v bool) int {
+	if v {
+		return 1
+	}
+	return 0
+}
+
+func migrateTaskUsage(db *sql.DB) error {
+	for _, q := range []string{
+		`ALTER TABLE tasks ADD COLUMN input_tokens INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE tasks ADD COLUMN output_tokens INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE tasks ADD COLUMN tokens INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE tasks ADD COLUMN usage_known INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE tasks ADD COLUMN report_url TEXT NOT NULL DEFAULT ''`,
+	} {
+		if _, err := db.Exec(q); err != nil && !strings.Contains(err.Error(), "duplicate column") {
+			return err
+		}
+	}
+	return nil
+}
+
+func scanTask(rows interface {
+	Scan(dest ...any) error
+}, t *Task) error {
+	var started, ended int64
+	var usageKnown int
+	if err := rows.Scan(&t.ID, &t.SessionID, &t.DeviceID, &t.DeviceName, &t.Agent, &t.Title, &t.State, &t.Outcome, &t.Summary,
+		&started, &ended, &t.StepCount, &t.ApprovalCount, &t.InputTokens, &t.OutputTokens, &t.Tokens, &usageKnown, &t.ReportURL); err != nil {
+		return err
+	}
+	t.Started, t.Ended = fromMS(started), fromMS(ended)
+	t.UsageKnown = usageKnown != 0
+	return nil
+}
+
+const taskColumns = `id, session_id, device_id, device_name, agent, title, state, outcome, summary,
+			started_at, ended_at, step_count, approval_count, input_tokens, output_tokens, tokens, usage_known, report_url`
 
 // EndUnfinished ends the tasks and sessions that have no end: the ones
 // that ran when the Pinky before this one crashed or was killed, which the
@@ -564,8 +628,7 @@ func (s *Store) Tasks(ctx context.Context, q Query) ([]Task, error) {
 		args = append(args, like, like, like, like, like, like)
 	}
 	args = append(args, q.Limit)
-	rows, err := s.db.QueryContext(ctx, `SELECT id, session_id, device_id, device_name, agent, title, state, outcome, summary,
-			started_at, ended_at, step_count, approval_count FROM tasks WHERE `+where+` ORDER BY started_at DESC LIMIT ?`, args...)
+	rows, err := s.db.QueryContext(ctx, `SELECT `+taskColumns+` FROM tasks WHERE `+where+` ORDER BY started_at DESC LIMIT ?`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -573,12 +636,9 @@ func (s *Store) Tasks(ctx context.Context, q Query) ([]Task, error) {
 	var out []Task
 	for rows.Next() {
 		var t Task
-		var started, ended int64
-		if err := rows.Scan(&t.ID, &t.SessionID, &t.DeviceID, &t.DeviceName, &t.Agent, &t.Title, &t.State, &t.Outcome, &t.Summary,
-			&started, &ended, &t.StepCount, &t.ApprovalCount); err != nil {
+		if err := scanTask(rows, &t); err != nil {
 			return nil, err
 		}
-		t.Started, t.Ended = fromMS(started), fromMS(ended)
 		out = append(out, t)
 	}
 	return out, rows.Err()
