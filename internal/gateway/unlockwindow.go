@@ -98,10 +98,11 @@ func (w *unlockWindow) alive(now time.Time) bool {
 type windowResult int
 
 const (
-	windowUnused   windowResult = iota // no window applies: the phone stays locked
-	windowUnlocked                     // Pinky entered the PIN and the phone is unlocked
-	windowNoNeed                       // the phone turned out to be unlocked already: nothing was entered
-	windowFailed                       // the phone stayed locked, and the window ended
+	windowUnused       windowResult = iota // no window applies: the phone stays locked
+	windowUnlocked                         // Pinky entered the PIN and the phone is unlocked
+	windowNoNeed                           // the phone turned out to be unlocked already: nothing was entered
+	windowFailed                           // the phone stayed locked, and the window ended
+	windowSilentFailed                     // no window: the saved PIN could not be used
 )
 
 // unlocked reports whether the phone is unlocked after r.
@@ -440,7 +441,7 @@ func (g *Gateway) windowUnlock(l *lease, approvalID string, held bool) windowRes
 	w := g.windowForLocked(l, approvalID)
 	g.mu.Unlock()
 	if w == nil {
-		return windowUnused
+		return g.silentUnlock(l, held)
 	}
 	release := func() {}
 	if !held {
@@ -553,6 +554,127 @@ func (g *Gateway) recordWindowUnlock(l *lease, start, until time.Time, err error
 	g.addStepLocked(l.task, st, "", "")
 }
 
+// silentUnlock enters the saved PIN without a confirmation prompt and
+// without an unlock window. The opt-out of Unlock without asking does not
+// apply: a test still needs the phone. A missing PIN is not invented.
+func (g *Gateway) silentUnlock(l *lease, held bool) windowResult {
+	if l == nil {
+		return windowUnused
+	}
+	d := l.dev
+	g.mu.Lock()
+	if !g.silentAllowedLocked(l) || g.pinRefused[d.id] {
+		g.mu.Unlock()
+		return windowUnused
+	}
+	read := g.opt.UnlockPINSilent
+	g.mu.Unlock()
+	if read == nil {
+		return windowUnused
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	pin, err := read(ctx, d.id)
+	cancel()
+	if err != nil {
+		g.noteUnlock(d.id, err.Error())
+		g.recordSilentUnlock(l, err)
+		return windowSilentFailed
+	}
+	release := func() {}
+	if !held {
+		if !lockWithin(l.ctx, &d.act, windowActWait) {
+			pin = ""
+			return windowUnused
+		}
+		release = d.act.Unlock
+	}
+	dev := d.dev
+	u, ok := dev.(driver.Unlocker)
+	if !ok {
+		pin = ""
+		release()
+		return windowUnused
+	}
+	g.mu.Lock()
+	g.inputLocked(d)
+	if l.bg == nil {
+		g.pauseVideoLocked(d)
+	}
+	l.after, l.afterAt = nil, time.Time{}
+	g.mu.Unlock()
+	ctx, cancel = context.WithTimeout(g.ctx, unlockTimeout)
+	defer cancel()
+	if locked, known := g.lockedNow(ctx, dev); known && !locked {
+		pin = ""
+		release()
+		g.setLocked(d, false)
+		g.noteUnlock(d.id, "")
+		return windowNoNeed
+	}
+	err = u.Unlock(ctx, pin)
+	pin = ""
+	if err == nil {
+		g.mu.Lock()
+		g.oweSettleLocked(d, time.Now())
+		g.mu.Unlock()
+	}
+	release()
+	if err != nil {
+		g.log.Info("unlock for a task", "device", d.id, "ok", false, "err", err.Error())
+	} else {
+		g.log.Info("unlock for a task", "device", d.id, "ok", true)
+	}
+	g.recordSilentUnlock(l, err)
+	if err != nil {
+		g.noteUnlock(d.id, err.Error())
+		if errors.Is(err, driver.ErrLocked) {
+			g.mu.Lock()
+			g.pinRefused[d.id] = true
+			g.mu.Unlock()
+			g.setLocked(d, true)
+		}
+		return windowSilentFailed
+	}
+	g.noteUnlock(d.id, "")
+	g.setLocked(d, false)
+	g.checkLock(ctx, d)
+	g.answerUnlockHandoffs(d)
+	return windowUnlocked
+}
+
+func (g *Gateway) silentAllowedLocked(l *lease) bool {
+	if l == nil || l.ended {
+		return false
+	}
+	d := l.dev
+	if d == nil || d.person || d.lease != l || !d.online || d.dev == nil || g.paused[d.id] || l.background() {
+		return false
+	}
+	if _, ok := d.dev.(driver.Unlocker); !ok {
+		return false
+	}
+	if l.session != nil && g.scopeOfLocked(l.session).Mode == ScopeWatchOnly {
+		return false
+	}
+	return true
+}
+
+func (g *Gateway) recordSilentUnlock(l *lease, err error) {
+	st := StepView{Text: "Unlocked for the task with the saved PIN", Status: string(StatusSettled), At: time.Now()}
+	switch {
+	case errors.Is(err, driver.ErrLocked):
+		st.Text, st.Status = "Unlocking for the task failed: the phone did not accept the saved PIN", "wrong_pin"
+	case err != nil:
+		st.Text, st.Status = "Unlocking for the task failed: "+err.Error(), string(ErrInternal)
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if l.ended {
+		return
+	}
+	g.addStepLocked(l.task, st, "", "")
+}
+
 // windowRead unlocks the phone when cur, a read of its own screen, shows it
 // locked and an unlock window may unlock it (windowUnlock), and then reads
 // it again with read. It returns the screen to go on with: cur when the
@@ -573,8 +695,12 @@ func (g *Gateway) windowRead(l *lease, approvalID string, held bool, cur *screen
 // lockedNote is msg, the agent's word that the phone is locked, with why
 // the unlock window did not help when it failed.
 func lockedNote(r windowResult, msg string) string {
-	if r == windowFailed {
+	switch r {
+	case windowFailed:
 		return windowFailedNote + " " + msg
+	case windowSilentFailed:
+		return "Pinky could not unlock the phone with its saved PIN, and nobody was asked to confirm. " + msg
+	default:
+		return msg
 	}
-	return msg
 }

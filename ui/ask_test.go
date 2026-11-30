@@ -986,3 +986,22 @@ func TestAskPinkyModelLineFits(t *testing.T) {
 		})
 	}
 }
+
+func TestSessionTokenText(t *testing.T) {
+	if got := sessionTokenText(pilot.Status{}, Settings{}); !strings.Contains(got, "not reported") {
+		t.Fatalf("missing usage: %q", got)
+	}
+	amount, ok := SessionCost(2, 8, 1_000_000, 500_000)
+	if !ok || amount != 6 {
+		t.Fatalf("cost %v ok=%v", amount, ok)
+	}
+	if _, ok := SessionCost(0, 0, 100, 100); ok {
+		t.Fatal("an empty price invented a cost")
+	}
+	got := sessionTokenText(pilot.Status{UsageKnown: true, InputTokens: 1_000_000, OutputTokens: 500_000, Tokens: 1_500_000}, Settings{TokenInputPrice: 2, TokenOutputPrice: 8, TokenCurrency: "CNY"})
+	for _, want := range []string{"Input", "Output", "Total", "CNY", "6.00"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("line %q missing %q", got, want)
+		}
+	}
+}

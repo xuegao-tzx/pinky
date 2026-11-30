@@ -330,6 +330,14 @@ func (s *Store) Agents(ctx context.Context) ([]Agent, error) {
 	return out, rows.Err()
 }
 
+// DeleteAgent removes a saved agent. A name that is not saved is not an error.
+func (s *Store) DeleteAgent(ctx context.Context, name string) error {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	_, err := s.db.ExecContext(ctx, `DELETE FROM agents WHERE name = ?`, name)
+	return err
+}
+
 // SaveAgent inserts or updates an agent.
 func (s *Store) SaveAgent(ctx context.Context, a Agent) error {
 	s.mu.RLock()

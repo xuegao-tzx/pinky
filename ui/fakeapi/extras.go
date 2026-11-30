@@ -22,14 +22,15 @@ import (
 
 // agent is one agent the fake knows.
 type agent struct {
-	name     string
-	approved bool
-	scope    gateway.Scope
+	name      string
+	approved  bool
+	scope     gateway.Scope
+	connected bool
 }
 
 func defaultAgents() map[string]*agent {
 	return map[string]*agent{
-		agentName: {name: agentName, approved: true,
+		agentName: {name: agentName, approved: true, connected: true,
 			scope: gateway.Scope{Mode: gateway.ScopeApps, Apps: []string{"Dinely", "Chatter", "Calendar", "Tally"}}},
 	}
 }
@@ -129,7 +130,7 @@ func (a *API) Agents(ctx context.Context) ([]gateway.AgentView, error) {
 	defer a.mu.Unlock()
 	out := make([]gateway.AgentView, 0, len(a.agents))
 	for _, ag := range a.agents {
-		out = append(out, gateway.AgentView{Name: ag.name, Approved: ag.approved, Scope: cloneScope(ag.scope)})
+		out = append(out, gateway.AgentView{Name: ag.name, Approved: ag.approved, Scope: cloneScope(ag.scope), Connected: ag.connected})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out, nil
@@ -146,6 +147,29 @@ func (a *API) SetAgentScope(name string, scope gateway.Scope) {
 	}
 	ag.approved, ag.scope = true, cloneScope(scope)
 	a.mu.Unlock()
+}
+
+// DisconnectAgent drops the live connection and keeps the saved agent.
+func (a *API) DisconnectAgent(name string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	ag := a.agents[name]
+	if ag == nil {
+		return fmt.Errorf("fakeapi: no agent %q", name)
+	}
+	ag.connected = false
+	return nil
+}
+
+// DeleteAgent disconnects an agent and forgets it.
+func (a *API) DeleteAgent(ctx context.Context, name string) error {
+	if err := a.DisconnectAgent(name); err != nil {
+		return err
+	}
+	a.mu.Lock()
+	delete(a.agents, name)
+	a.mu.Unlock()
+	return nil
 }
 
 func cloneScope(s gateway.Scope) gateway.Scope {

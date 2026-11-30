@@ -163,10 +163,16 @@ type Status struct {
 	End     End
 	Summary string
 	Steps   int
-	// Cost is in US dollars, zero when the model's prices are unknown;
-	// Tokens counts every token sent and received.
-	Cost   float64
-	Tokens int64
+	// Cost is in US dollars, zero when the model's prices are unknown.
+	// InputTokens and OutputTokens are what the service reported.
+	// Cached input counts as input. Tokens is the total.
+	// UsageKnown is false when no response included usage: the counts
+	// stay zero and are not a guess.
+	Cost         float64
+	InputTokens  int64
+	OutputTokens int64
+	Tokens       int64
+	UsageKnown   bool
 	// Priced says Cost is known; without it the cost limit is in tokens.
 	Priced bool
 
@@ -1277,8 +1283,15 @@ const tokensPerDollar = 1_000_000
 
 func (ru *run) count(u usage, cfg Config) {
 	ru.r.opt.Usage.add(time.Now(), cfg, u)
+	if u == (usage{}) {
+		return
+	}
 	ru.update(func(s *Status) {
-		s.Tokens += u.input + u.output + u.cacheRead + u.cacheWrite
+		in := u.input + u.cacheRead + u.cacheWrite
+		s.InputTokens += in
+		s.OutputTokens += u.output
+		s.Tokens += in + u.output
+		s.UsageKnown = true
 		if p, ok := priceOf(cfg); ok {
 			s.Cost += p.at(time.Now()).cost(u)
 		}

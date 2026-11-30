@@ -86,13 +86,13 @@ func openAutomation(rg *runningGateway, log *slog.Logger) *automation {
 }
 
 // useAgent runs GitLab merge requests on the in-app model.
-func (a *automation) useAgent(tasks mcp.Tasks, phone func() string, origin func() string) {
+func (a *automation) useAgent(tasks mcp.Tasks, phone func() string, phones func() []gitlabhook.Handset, origin func() string) {
 	if a == nil || a.Hook == nil {
 		return
 	}
 	a.Runner = &gitlabhook.Runner{
 		Tasks: tasks, Skills: a.Skills, Routes: a.Routes, Reports: a.Reports, Projects: a.Projects,
-		Phone: phone, Origin: origin, Log: slog.Default(),
+		Phone: phone, Phones: phones, Origin: origin, Log: slog.Default(),
 	}
 	a.Hook.Process = a.Runner.Handle
 }
@@ -126,7 +126,7 @@ func startDaemonPilot(rg *runningGateway, auto *automation, s ui.Settings) *pilo
 		return cfg.PilotConfig(), cfg.AskPinky
 	})
 	rg.MCP.SetTasks(tasks)
-	auto.useAgent(tasks, func() string { return onePhone(rg.G) }, func() string {
+	auto.useAgent(tasks, func() string { return onePhone(rg.G) }, func() []gitlabhook.Handset { return handsets(rg.G) }, func() string {
 		base := ""
 		if auto != nil && auto.Projects != nil {
 			base = auto.Projects.PublicBase()
@@ -134,6 +134,25 @@ func startDaemonPilot(rg *runningGateway, auto *automation, s ui.Settings) *pilo
 		return gitlabhook.Origin(base, remoteAddr(s))
 	})
 	return ask
+}
+
+// handsets lists every phone, online when a task can use it. A locked
+// phone still counts: Pinky can unlock it with the saved PIN.
+func handsets(g *gateway.Gateway) []gitlabhook.Handset {
+	if g == nil {
+		return nil
+	}
+	var out []gitlabhook.Handset
+	for _, d := range g.Devices() {
+		h := gitlabhook.Handset{ID: d.Info.ID, Name: d.Info.Name}
+		switch d.Status {
+		case gateway.DeviceOffline, gateway.DeviceConnecting, gateway.DeviceNeedsSetup:
+		default:
+			h.Online = true
+		}
+		out = append(out, h)
+	}
+	return out
 }
 
 // onePhone is a connected phone's id, or "" when none or several are online.

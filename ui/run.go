@@ -240,6 +240,12 @@ type Settings struct {
 	// AskPinky shows the box at the top of Tasks that gives Pinky's own
 	// agent a task (Options.Pilot).
 	AskPinky bool
+	// TokenInputPrice and TokenOutputPrice are what one million tokens
+	// cost, in TokenCurrency. Zero means that side is not priced. The
+	// conversation shows an estimate only when at least one is set.
+	TokenInputPrice  float64
+	TokenOutputPrice float64
+	TokenCurrency    string
 	// PilotService is the service Pinky's own agent reaches its model
 	// through (pilot.Services, by ID). Each service keeps its own model
 	// and address in PilotModels and PilotURLs, so switching back finds

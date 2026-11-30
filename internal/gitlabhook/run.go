@@ -22,8 +22,11 @@ type Runner struct {
 	Routes   *approutes.Catalog
 	Reports  *reports.Store
 	Projects *Projects
-	// Phone is the device id to run on. Empty means no phone is connected.
+	// Phone is a connected phone for code review when the project names
+	// none. Empty means no phone is connected.
 	Phone func() string
+	// Phones lists phones Pinky knows, including ones that are offline.
+	Phones func() []Handset
 	// Origin is the report link GitLab can open, such as http://10.0.0.8:7465.
 	Origin func() string
 	Log    *slog.Logger
@@ -53,10 +56,20 @@ func (r *Runner) Handle(ctx context.Context, proj Project, ev Event) {
 		shots = append(shots, sh...)
 	}
 	if proj.AutoTest {
-		sum, st, sh := r.one(ctx, proj, ev, snap, false)
-		parts = append(parts, "自动化测试\n"+sum)
-		steps = append(steps, st...)
-		shots = append(shots, sh...)
+		phones, problem := r.testPhones(proj)
+		if problem != "" {
+			log.Warn("automation cr phones", "project", proj.Project, "mr", ev.IID, "err", problem)
+			parts = append(parts, "自动化测试\n"+problem)
+		} else {
+			var sums []string
+			for _, id := range phones {
+				sum, st, sh := r.oneOn(ctx, proj, ev, snap, false, id)
+				sums = append(sums, id+": "+sum)
+				steps = append(steps, st...)
+				shots = append(shots, sh...)
+			}
+			parts = append(parts, "自动化测试\n"+strings.Join(sums, "\n\n"))
+		}
 	}
 	if len(parts) == 0 {
 		parts = append(parts, "这个项目没有打开代码 CR，也没有打开自动化测试。")
@@ -101,13 +114,55 @@ func (r *Runner) Handle(ctx context.Context, proj Project, ev Event) {
 	}
 }
 
-func (r *Runner) one(ctx context.Context, proj Project, ev Event, snap Snapshot, review bool) (string, []reports.Step, []string) {
-	if r.Tasks == nil {
-		return "没有接到应用内的模型。", nil, nil
+// Handset is a phone the Automation CR page can assign to a project.
+type Handset struct {
+	ID, Name string
+	Online   bool
+}
+
+// testPhones are the selected phones that are online. A problem is a
+// sentence for the merge request comment: no phone was chosen, or every
+// chosen phone is offline. It does not pick some other phone.
+func (r *Runner) testPhones(proj Project) (online []string, problem string) {
+	if len(proj.Devices) == 0 {
+		return nil, "这个项目没有选择跑自动化测试的手机。"
 	}
+	known := map[string]Handset{}
+	if r.Phones != nil {
+		for _, h := range r.Phones() {
+			known[h.ID] = h
+		}
+	}
+	var off []string
+	for _, id := range proj.Devices {
+		h, ok := known[id]
+		if !ok || !h.Online {
+			name := id
+			if ok && h.Name != "" {
+				name = h.Name
+			}
+			off = append(off, name)
+			continue
+		}
+		online = append(online, h.ID)
+	}
+	if len(online) == 0 {
+		return nil, "选择的手机都不在线：" + strings.Join(off, "、")
+	}
+	return online, ""
+}
+
+func (r *Runner) one(ctx context.Context, proj Project, ev Event, snap Snapshot, review bool) (string, []reports.Step, []string) {
 	phone := ""
 	if r.Phone != nil {
 		phone = r.Phone()
+	}
+	return r.oneOn(ctx, proj, ev, snap, review, phone)
+}
+
+func (r *Runner) oneOn(ctx context.Context, proj Project, ev Event, snap Snapshot, review bool, phone string) (string, []reports.Step, []string) {
+	if r.Tasks == nil {
+		return "没有接到应用内的模型。", nil, nil
 	}
 	if phone == "" {
 		return "没有连接的手机，这次没有跑模型。", nil, nil

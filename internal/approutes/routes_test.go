@@ -7,6 +7,34 @@ import (
 	"testing"
 )
 
+func TestAddAppThenProtocol(t *testing.T) {
+	c, err := Open("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Add(App{Name: "HelloBike", AndroidPackage: "com.jingyao.easybike", IOSBundleID: "com.jingyao.easybike"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.AddProtocol("HelloBike", Route{Name: "ride", Path: "hellobike://hellobike.com/ride"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.UpdateProtocol("HelloBike", "ride", Route{Name: "ride", Path: "hellobike://hellobike.com/ride?bike={bikeId}"}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := c.Resolve("HelloBike", "ride", "", map[string]string{"bikeId": "7"})
+	if err != nil || got.URI != "hellobike://hellobike.com/ride?bike=7" || got.AndroidPackage != "com.jingyao.easybike" {
+		t.Fatalf("%+v %v", got, err)
+	}
+	prompt := c.Prompt()
+	if !strings.Contains(prompt, "<apps>") || !strings.Contains(prompt, "package: com.jingyao.easybike") || !strings.Contains(prompt, "ride: hellobike://hellobike.com/ride?bike={bikeId}") {
+		t.Fatalf("prompt:\n%s", prompt)
+	}
+	apps := c.List()
+	if apps[0].AndroidPackage != "com.jingyao.easybike" || len(apps[0].Routes) != 1 {
+		t.Fatalf("%+v", apps)
+	}
+}
+
 func TestResolveHelloBike(t *testing.T) {
 	c, err := Open("")
 	if err != nil {

@@ -185,7 +185,7 @@ func runApp(args []string) error {
 		return s.PilotConfig(), s.AskPinky
 	})
 	rg.MCP.SetTasks(agentTasks)
-	auto.useAgent(agentTasks, func() string { return onePhone(rg.G) }, func() string {
+	auto.useAgent(agentTasks, func() string { return onePhone(rg.G) }, func() []gitlabhook.Handset { return handsets(rg.G) }, func() string {
 		if base := auto.Projects.PublicBase(); base != "" {
 			return base
 		}
