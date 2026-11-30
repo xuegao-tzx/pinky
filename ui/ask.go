@@ -76,7 +76,8 @@ type askState struct {
 	// Token price drafts. priceReady loads them from Settings once.
 	priceIn, priceOut, priceCur string
 	priceReady                  bool
-	priceErr                    string
+	priceErr, priceNote         string
+	priceBad                    bool
 }
 
 // askQuoted is what the person quoted of Pinky's reply on a phone's ended
@@ -773,12 +774,13 @@ func (a *app) askTokenPrice(c *mg.Context) {
 				if button(c, locales.SettingsTokenPriceSave(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
 					in, out, cur, err := parsePrices(st.priceIn, st.priceOut, st.priceCur)
 					if err != "" {
-						st.priceErr = err
+						st.priceErr, st.priceNote, st.priceBad = err, "", true
 						return
 					}
 					s.TokenInputPrice, s.TokenOutputPrice, s.TokenCurrency = in, out, cur
-					st.priceErr = ""
+					st.priceErr, st.priceNote, st.priceBad = "", locales.SettingsTokenPriceSaved(), false
 					a.changed()
+					c.Toast(locales.SettingsTokenPriceSaved())
 				}
 			})
 		})
@@ -786,6 +788,19 @@ func (a *app) askTokenPrice(c *mg.Context) {
 	if st.priceErr != "" {
 		mg.Text(c, st.priceErr).FontSize(fsSmall).TextColor(p.red)
 	}
+	if st.priceNote != "" {
+		color := p.green
+		if st.priceBad {
+			color = p.red
+		}
+		mg.Text(c, st.priceNote).FontSize(fsSmall).TextColor(color)
+	}
+}
+
+// taskTokenText is a finished task's token line in Activity, like
+// sessionTokenText on the live Ask card.
+func taskTokenText(t gateway.TaskView, set Settings) string {
+	return sessionTokenText(pilot.Status{UsageKnown: t.UsageKnown, InputTokens: t.InputTokens, OutputTokens: t.OutputTokens, Tokens: t.Tokens}, set)
 }
 
 func formatPrice(v float64) string {

@@ -42,6 +42,12 @@ func TestStoreRoundTrip(t *testing.T) {
 	if err := s.SaveTask(ctx, task); err != nil {
 		t.Fatal(err)
 	}
+	task.State, task.Outcome, task.Ended = "done", "done", now.Add(time.Minute)
+	task.InputTokens, task.OutputTokens, task.Tokens, task.UsageKnown = 100, 50, 150, true
+	task.ReportURL = "http://127.0.0.1:1/reports/t1/?t=abc"
+	if err := s.SaveTask(ctx, task); err != nil {
+		t.Fatal(err)
+	}
 	img := image.NewRGBA(image.Rect(0, 0, 1080, 2400))
 	for i := range img.Pix {
 		img.Pix[i] = 0x80
@@ -119,6 +125,9 @@ func TestStoreRoundTrip(t *testing.T) {
 	defer s.Close()
 	if got, _ := s.Tasks(ctx, Query{}); len(got) != 1 || got[0].Title != task.Title {
 		t.Fatalf("after reopen: %+v", got)
+	}
+	if got, _ := s.Tasks(ctx, Query{}); !got[0].UsageKnown || got[0].Tokens != 150 || got[0].ReportURL != task.ReportURL {
+		t.Fatalf("usage after reopen: %+v", got[0])
 	}
 
 	if err := s.Wipe(ctx); err != nil {

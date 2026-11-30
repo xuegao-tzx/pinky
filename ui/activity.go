@@ -33,6 +33,9 @@ type activityState struct {
 	asking   bool
 	ask      gateway.TaskView
 	deleting string
+	// reportFor is the task whose H5 report is being looked up or written.
+	reportFor string
+	reportSeq int
 }
 
 func (s *activityState) init() {}
@@ -289,6 +292,9 @@ func (a *app) activityRow(c *mg.Context, t gateway.TaskView) {
 			mg.Text(c, t.Title).FontSize(fsBody).FontWeight(fwSemibold).SingleLine()
 			sub := strings.Join(nonBlank(t.Agent, t.DeviceName, t.Started.Format("15:04")), " · ")
 			mg.Text(c, sub).FontSize(fsCaption).TextColor(p.ink2).SingleLine()
+			if line := taskTokenText(t, a.settings); line != "" {
+				mg.Text(c, line).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum").SingleLine()
+			}
 		})
 		mg.Column(c).AlignItems(mg.End).Gap(2).Shrink(0).Children(func() {
 			mg.Row(c).Gap(6).AlignItems(mg.Center).Children(func() {
@@ -330,6 +336,9 @@ func summaryOf(t gateway.TaskView) string {
 }
 
 func (a *app) activityDetail(c *mg.Context, t gateway.TaskView) {
+	if !t.Ended.IsZero() {
+		a.maybeEnsureReport(t.ID)
+	}
 	p := pal(c)
 	app := appOf(t)
 	col := appColor(nonEmpty(app, t.Title))
@@ -340,8 +349,19 @@ func (a *app) activityDetail(c *mg.Context, t gateway.TaskView) {
 			when := dayLabel(t.Started, c.Now()) + " " + t.Started.Format("15:04")
 			meta := nonBlank(t.Agent, t.DeviceName, when, elapsed(taskDuration(t, c.Now())))
 			mg.Text(c, strings.Join(meta, " · ")).FontSize(fsSmall).TextColor(p.ink2)
+			if line := taskTokenText(t, a.settings); line != "" {
+				mg.Text(c, line).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum")
+			}
 		})
 		mg.Row(c).Gap(sp2).Children(func() {
+			if !t.Ended.IsZero() {
+				if button(c, locales.ActivityReportOpen(), btnOpt{icon: icWindow}).Clicked() {
+					a.openActivityReport(c, t)
+				}
+				if button(c, locales.ActivityReportCopy(), btnOpt{icon: icCopy}).Clicked() {
+					a.copyActivityReport(c, t)
+				}
+			}
 			rec := a.recordingOf(t.ID)
 			switch {
 			case rec != nil:
@@ -603,6 +623,81 @@ func (a *app) replayView(c *mg.Context, t gateway.TaskView) {
 			mg.Text(c, clock(taskDuration(t, c.Now()))).FontSize(fsCaption).TextColor(p.ink2)
 		})
 	})
+}
+
+// taskReporter can write or find an H5 report for a finished task.
+type taskReporter interface {
+	TaskReportURL(context.Context, string) (string, error)
+}
+
+func (a *app) maybeEnsureReport(id string) {
+	s := &a.act
+	if s.reportFor == id {
+		return
+	}
+	tr, ok := a.api.(taskReporter)
+	if !ok {
+		return
+	}
+	s.reportFor = id
+	s.reportSeq++
+	seq := s.reportSeq
+	go func() {
+		url, err := tr.TaskReportURL(a.ctx, id)
+		a.post(func() {
+			if seq != s.reportSeq || s.reportFor != id {
+				return
+			}
+			if err != nil || url == "" {
+				return
+			}
+			a.patchActivityReportURL(id, url)
+		})
+	}()
+}
+
+func (a *app) patchActivityReportURL(id, url string) {
+	for i := range a.act.tasks {
+		if a.act.tasks[i].ID == id {
+			a.act.tasks[i].ReportURL = url
+		}
+	}
+}
+
+func (a *app) resolveActivityReportURL(t gateway.TaskView) (string, error) {
+	if u := strings.TrimSpace(t.ReportURL); u != "" {
+		return u, nil
+	}
+	tr, ok := a.api.(taskReporter)
+	if !ok {
+		return "", fmt.Errorf("reports are not available")
+	}
+	url, err := tr.TaskReportURL(a.ctx, t.ID)
+	if err != nil {
+		return "", err
+	}
+	if url != "" {
+		a.patchActivityReportURL(t.ID, url)
+	}
+	return url, nil
+}
+
+func (a *app) openActivityReport(c *mg.Context, t gateway.TaskView) {
+	url, err := a.resolveActivityReportURL(t)
+	if err != nil || url == "" {
+		c.Toast(locales.ActivityReportFailed())
+		return
+	}
+	openURL(c, url, func(error) {})
+}
+
+func (a *app) copyActivityReport(c *mg.Context, t gateway.TaskView) {
+	url, err := a.resolveActivityReportURL(t)
+	if err != nil || url == "" {
+		c.Toast(locales.ActivityReportFailed())
+		return
+	}
+	a.copy(c, url, locales.ActivityReportCopied())
 }
 
 // reportHTML is a small, self-contained report of tasks, for a gateway

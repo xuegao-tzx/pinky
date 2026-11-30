@@ -987,6 +987,42 @@ func TestAskPinkyModelLineFits(t *testing.T) {
 	}
 }
 
+func TestAskTokenPriceSaveFeedback(t *testing.T) {
+	ta := newTestApp(t, fakeapi.OnePhone)
+	ta.settings.AskPinky = true
+	var saved Settings
+	ta.opt.OnSettings = func(_, s Settings) { saved = s }
+	ta.ask.priceIn, ta.ask.priceOut, ta.ask.priceCur = "0.02", "0.03", "CNY"
+	ta.ask.priceReady = true
+	in, out, cur, err := parsePrices(ta.ask.priceIn, ta.ask.priceOut, ta.ask.priceCur)
+	if err != "" {
+		t.Fatalf("parse: %q", err)
+	}
+	ta.settings.TokenInputPrice, ta.settings.TokenOutputPrice, ta.settings.TokenCurrency = in, out, cur
+	ta.ask.priceErr, ta.ask.priceNote, ta.ask.priceBad = "", locales.SettingsTokenPriceSaved(), false
+	ta.changed()
+	if saved.TokenInputPrice != 0.02 || saved.TokenOutputPrice != 0.03 || saved.TokenCurrency != "CNY" {
+		t.Fatalf("saved %+v", saved)
+	}
+	if ta.ask.priceNote != locales.SettingsTokenPriceSaved() {
+		t.Fatalf("note %q", ta.ask.priceNote)
+	}
+	if _, _, _, err := parsePrices("nope", "0.03", "CNY"); err != locales.SettingsTokenPriceBad() {
+		t.Fatalf("bad input: %q", err)
+	}
+}
+
+func TestTaskTokenText(t *testing.T) {
+	if got := taskTokenText(gateway.TaskView{}, Settings{}); !strings.Contains(got, "not reported") {
+		t.Fatalf("missing usage: %q", got)
+	}
+	got := taskTokenText(gateway.TaskView{UsageKnown: true, InputTokens: 10, OutputTokens: 5, Tokens: 15},
+		Settings{TokenInputPrice: 2, TokenOutputPrice: 4, TokenCurrency: "CNY"})
+	if !strings.Contains(got, "CNY") {
+		t.Fatalf("line %q", got)
+	}
+}
+
 func TestSessionTokenText(t *testing.T) {
 	if got := sessionTokenText(pilot.Status{}, Settings{}); !strings.Contains(got, "not reported") {
 		t.Fatalf("missing usage: %q", got)

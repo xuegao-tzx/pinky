@@ -428,6 +428,22 @@
   "@activityMoreActions": {
     "description": "The accessibility label of the ⋯ button in a task's detail, whose menu has Export…, Step-by-step replay and Delete."
   },
+  "activityReportOpen": "Open report",
+  "@activityReportOpen": {
+    "description": "Activity › a finished task: opens its HTML report page in the system browser."
+  },
+  "activityReportCopy": "Copy report link",
+  "@activityReportCopy": {
+    "description": "Activity › a finished task: copies the URL of its HTML report page."
+  },
+  "activityReportCopied": "Report link copied",
+  "@activityReportCopied": {
+    "description": "Toast when Activity copied a task's HTML report URL to the clipboard."
+  },
+  "activityReportFailed": "Could not open the report link",
+  "@activityReportFailed": {
+    "description": "Toast when Activity cannot find or write the HTML report for a task."
+  },
   "activityNoMatch": "No tasks match “{query}”.",
   "@activityNoMatch": {
     "description": "Activity's list when the search finds nothing. query is what the person typed.",
@@ -9835,6 +9851,10 @@
   "settingsTokenPriceBad": "Enter a price as a number, or leave it empty.",
   "@settingsTokenPriceBad": {
     "description": "Settings › Agents › Ask Pinky: the price fields were not numbers."
+  },
+  "settingsTokenPriceSaved": "Prices saved.",
+  "@settingsTokenPriceSaved": {
+    "description": "Settings › Agents › Ask Pinky: the token prices and currency were saved."
   },
   "settingsAskUsage": "Usage",
   "@settingsAskUsage": {

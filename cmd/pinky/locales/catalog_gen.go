@@ -1271,6 +1271,64 @@ func (msgs Messages) ActivityMoreActions() string {
 	return Catalog.Format(msgs.locale, "activityMoreActions", nil)
 }
 
+// ActivityReportOpen says "Open report"
+// in the language the app shows.
+//
+// Activity › a finished task: opens its HTML report page in the system
+// browser.
+func ActivityReportOpen() string { return In(i18n.Locale()).ActivityReportOpen() }
+
+// ActivityReportOpen says "Open report"
+// in the language of msgs.
+//
+// Activity › a finished task: opens its HTML report page in the system
+// browser.
+func (msgs Messages) ActivityReportOpen() string {
+	return Catalog.Format(msgs.locale, "activityReportOpen", nil)
+}
+
+// ActivityReportCopy says "Copy report link"
+// in the language the app shows.
+//
+// Activity › a finished task: copies the URL of its HTML report page.
+func ActivityReportCopy() string { return In(i18n.Locale()).ActivityReportCopy() }
+
+// ActivityReportCopy says "Copy report link"
+// in the language of msgs.
+//
+// Activity › a finished task: copies the URL of its HTML report page.
+func (msgs Messages) ActivityReportCopy() string {
+	return Catalog.Format(msgs.locale, "activityReportCopy", nil)
+}
+
+// ActivityReportCopied says "Report link copied"
+// in the language the app shows.
+//
+// Toast when Activity copied a task's HTML report URL to the clipboard.
+func ActivityReportCopied() string { return In(i18n.Locale()).ActivityReportCopied() }
+
+// ActivityReportCopied says "Report link copied"
+// in the language of msgs.
+//
+// Toast when Activity copied a task's HTML report URL to the clipboard.
+func (msgs Messages) ActivityReportCopied() string {
+	return Catalog.Format(msgs.locale, "activityReportCopied", nil)
+}
+
+// ActivityReportFailed says "Could not open the report link"
+// in the language the app shows.
+//
+// Toast when Activity cannot find or write the HTML report for a task.
+func ActivityReportFailed() string { return In(i18n.Locale()).ActivityReportFailed() }
+
+// ActivityReportFailed says "Could not open the report link"
+// in the language of msgs.
+//
+// Toast when Activity cannot find or write the HTML report for a task.
+func (msgs Messages) ActivityReportFailed() string {
+	return Catalog.Format(msgs.locale, "activityReportFailed", nil)
+}
+
 // ActivityNoMatch says "No tasks match “{query}”."
 // in the language the app shows.
 //
@@ -26445,6 +26503,22 @@ func SettingsTokenPriceBad() string { return In(i18n.Locale()).SettingsTokenPric
 // Settings › Agents › Ask Pinky: the price fields were not numbers.
 func (msgs Messages) SettingsTokenPriceBad() string {
 	return Catalog.Format(msgs.locale, "settingsTokenPriceBad", nil)
+}
+
+// SettingsTokenPriceSaved says "Prices saved."
+// in the language the app shows.
+//
+// Settings › Agents › Ask Pinky: the token prices and currency were
+// saved.
+func SettingsTokenPriceSaved() string { return In(i18n.Locale()).SettingsTokenPriceSaved() }
+
+// SettingsTokenPriceSaved says "Prices saved."
+// in the language of msgs.
+//
+// Settings › Agents › Ask Pinky: the token prices and currency were
+// saved.
+func (msgs Messages) SettingsTokenPriceSaved() string {
+	return Catalog.Format(msgs.locale, "settingsTokenPriceSaved", nil)
 }
 
 // SettingsAskUsage says "Usage"
