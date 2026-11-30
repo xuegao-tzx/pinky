@@ -2,6 +2,7 @@ package skills
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -55,5 +56,142 @@ func TestImportEnableReadRun(t *testing.T) {
 	again, err := Open(lib.path)
 	if err != nil || len(again.List()) != 1 {
 		t.Fatalf("%v %+v", err, again)
+	}
+	if again.List()[0].Dir == dir {
+		t.Fatal("skill_read still uses the source folder")
+	}
+}
+
+// The installed app stores absolute roots. Upgrade copies each one into
+// the workspace, keeps the disabled set, and a second launch does not
+// copy them again.
+func TestMigrateInstalledRootsOnce(t *testing.T) {
+	base := t.TempDir()
+	vols := filepath.Join(base, "Volumes", "Work", "HellobikeAndroidAtlasApp", ".kiro", "skills")
+	agents := filepath.Join(base, "Users", "hb28335", ".agents", "skills")
+	names := []string{
+		"riding-tools", "test-case-rag-plan", "h5-ai-auto-test",
+		"code-review-client", "code-review-client-sentinel", "code-review-sentinel", "code-review-tool",
+		"code-scanner-backend",
+		"cr-correctness-checker", "cr-perf-security-checker", "cr-quality-checker", "cr-redline-checker", "cr-report-generator",
+		"cr-spec-android", "cr-spec-flutter", "cr-spec-frontend-backend", "cr-spec-ios", "cr-spec-miniprogram-js", "cr-spec-taro-h5",
+	}
+	var roots []string
+	for _, name := range names {
+		parent := agents
+		if name == "riding-tools" || name == "test-case-rag-plan" || name == "h5-ai-auto-test" {
+			parent = vols
+		}
+		dir := filepath.Join(parent, name)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		body := "---\nname: " + name + "\ndescription: " + name + "\n---\n\nDo " + name + ".\n"
+		if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if name == "code-review-client" {
+			nested := filepath.Join(dir, "extra")
+			if err := os.MkdirAll(nested, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(nested, "SKILL.md"), []byte("---\nname: should-not-import\ndescription: nested\n---\n\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		roots = append(roots, dir)
+	}
+	data := filepath.Join(base, "Application Support", "OhoPinky")
+	if err := os.MkdirAll(data, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(map[string]any{
+		"roots":    roots,
+		"disabled": map[string]bool{"test-case-rag-plan": true},
+	})
+	path := filepath.Join(data, "skills.json")
+	if err := os.WriteFile(path, append(raw, '\n'), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	lib, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	list := lib.List()
+	if len(list) != len(names) {
+		t.Fatalf("skills: %d %+v", len(list), list)
+	}
+	byID := map[string]Skill{}
+	for _, s := range list {
+		byID[s.ID] = s
+		if !strings.HasPrefix(s.Dir, filepath.Join(data, "skills")+string(os.PathSeparator)) {
+			t.Errorf("%s dir %s is not in the workspace", s.ID, s.Dir)
+		}
+		if s.Source == "" || s.Source == s.Dir {
+			t.Errorf("%s source %s", s.ID, s.Source)
+		}
+		if _, err := os.Stat(filepath.Join(s.Dir, "SKILL.md")); err != nil {
+			t.Errorf("%s copy: %v", s.ID, err)
+		}
+	}
+	if _, ok := byID["should-not-import"]; ok {
+		t.Fatal("a nested SKILL.md became its own skill")
+	}
+	if byID["test-case-rag-plan"].Enabled {
+		t.Fatal("test-case-rag-plan was disabled and must stay disabled")
+	}
+	for _, name := range names {
+		if name == "test-case-rag-plan" {
+			continue
+		}
+		if !byID[name].Enabled {
+			t.Errorf("%s was disabled", name)
+		}
+	}
+	for _, id := range []string{"code-review-tool", "code-review-client", "cr-spec-android", "cr-report-generator"} {
+		if !byID[id].ForCodeReview {
+			t.Errorf("%s should be marked for code review", id)
+		}
+	}
+	if byID["riding-tools"].ForCodeReview || byID["h5-ai-auto-test"].ForCodeReview || byID["code-scanner-backend"].ForCodeReview || byID["test-case-rag-plan"].ForCodeReview {
+		t.Fatal("a skill outside the code-review names was marked for code review")
+	}
+	marker := filepath.Join(byID["riding-tools"].Dir, "MARKER")
+	if err := os.WriteFile(marker, []byte("keep"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	again, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(again.List()) != len(names) {
+		t.Fatalf("second launch: %d skills", len(again.List()))
+	}
+	got := map[string]Skill{}
+	for _, s := range again.List() {
+		got[s.ID] = s
+	}
+	if got["riding-tools"].Dir != byID["riding-tools"].Dir || got["code-review-tool"].Dir != byID["code-review-tool"].Dir {
+		t.Fatalf("restart changed the copy: %+v", got["riding-tools"])
+	}
+	if b, err := os.ReadFile(marker); err != nil || string(b) != "keep" {
+		t.Fatalf("restart recopied over the workspace: %v %q", err, b)
+	}
+	if got["test-case-rag-plan"].Enabled {
+		t.Fatal("disabled flag lost on restart")
+	}
+	saved, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(saved), `"roots"`) {
+		t.Fatalf("skills.json still depends on roots:\n%s", saved)
+	}
+	ents, err := os.ReadDir(filepath.Join(data, "skills"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ents) != len(names) {
+		t.Fatalf("workspace folders: %d", len(ents))
 	}
 }
