@@ -148,13 +148,11 @@ func TestMigrateInstalledRootsOnce(t *testing.T) {
 			t.Errorf("%s was disabled", name)
 		}
 	}
-	for _, id := range []string{"code-review-tool", "code-review-client", "cr-spec-android", "cr-report-generator"} {
-		if !byID[id].ForCodeReview {
-			t.Errorf("%s should be marked for code review", id)
-		}
+	if strings.Contains(lib.Prompt(), "code-review-tool") && strings.Contains(lib.Prompt(), "riding-tools") && strings.Contains(lib.Prompt(), "test-case-rag-plan") {
+		t.Fatal("a disabled skill was offered to the model")
 	}
-	if byID["riding-tools"].ForCodeReview || byID["h5-ai-auto-test"].ForCodeReview || byID["code-scanner-backend"].ForCodeReview || byID["test-case-rag-plan"].ForCodeReview {
-		t.Fatal("a skill outside the code-review names was marked for code review")
+	if !strings.Contains(lib.Prompt(), "id: riding-tools") || !strings.Contains(lib.Prompt(), "id: code-review-tool") {
+		t.Fatalf("enabled skills missing from the prompt:\n%s", lib.Prompt())
 	}
 	marker := filepath.Join(byID["riding-tools"].Dir, "MARKER")
 	if err := os.WriteFile(marker, []byte("keep"), 0o644); err != nil {
@@ -193,5 +191,26 @@ func TestMigrateInstalledRootsOnce(t *testing.T) {
 	}
 	if len(ents) != len(names) {
 		t.Fatalf("workspace folders: %d", len(ents))
+	}
+}
+
+func TestDropCodeReviewTags(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "skills.json")
+	raw := []byte("{\n  \"disabled\": {\"riding-tools\": true},\n  \"code_review\": {\"code-review-tool\": true},\n  \"code_review_set\": {\"code-review-tool\": true}\n}\n")
+	if err := os.WriteFile(path, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(path); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(saved), "code_review") {
+		t.Fatalf("tags kept:\n%s", saved)
+	}
+	if !strings.Contains(string(saved), "riding-tools") {
+		t.Fatalf("disabled flag lost:\n%s", saved)
 	}
 }

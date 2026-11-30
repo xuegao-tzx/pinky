@@ -12900,7 +12900,7 @@
   "@webMirrorFailed": {
     "description": "Settings › Phones › Web mirror: in red under the switch when the mirror could not start, as when another program uses its port. error is the system's own words, in English."
   },
-  "webMirrorIntro": "Watch a phone's screen in a web browser, on this computer or on your other devices through Tailscale, and use the phone there if you allow it below.",
+  "webMirrorIntro": "Watch a phone's screen in a web browser on this computer, and use the phone there if you allow it below.",
   "@webMirrorIntro": {
     "description": "Settings › Phones › Web mirror: under the heading webMirrorTitle, what the web mirror is. Tailscale is a product name: keep it."
   },
@@ -13212,7 +13212,7 @@
   "@settingsSkillsHeading": {
     "description": "Settings › Automation: the skills group heading."
   },
-  "settingsSkillsDesc": "Import a folder that contains SKILL.md, or a folder of skill folders. OhoPinky copies them into its own folder and runs the copy. Enabled skills are given to Ask Pinky. Mark one for code review to use it from Automation CR. Skills named code-review or cr- are marked on import.",
+  "settingsSkillsDesc": "Import a folder that contains SKILL.md, or a folder of skill folders. OhoPinky copies them into its own folder and runs the copy. Every enabled skill is available to Ask Pinky, Automation CR, and automated tests.",
   "@settingsSkillsDesc": {
     "description": "Settings › Automation: what the skills group is for."
   },
@@ -13247,6 +13247,14 @@
   "settingsSkillsOff": "Off",
   "@settingsSkillsOff": {
     "description": "Settings › Automation: a skill that stays imported but is not given to Ask Pinky."
+  },
+  "switchOn": "Turn on",
+  "@switchOn": {
+    "description": "A button that turns a setting on. Shown beside Turn off. The current side is the filled button. 开启 in Chinese."
+  },
+  "switchOff": "Turn off",
+  "@switchOff": {
+    "description": "A button that turns a setting off. Shown beside Turn on. The current side is the filled button. 关闭 in Chinese."
   },
   "settingsRoutesHeading": "App routes",
   "@settingsRoutesHeading": {
@@ -13472,11 +13480,11 @@
   "@crEdit": {
     "description": "Automation CR: loads a project into the form without the GitLab address or token."
   },
-  "crCodeReview": "Review the code",
+  "crCodeReview": "Code review",
   "@crCodeReview": {
-    "description": "Automation CR: run skills marked for code review."
+    "description": "Automation CR: the code review switch for a project. Noun, not a question."
   },
-  "crAutoTest": "Automated test flow",
+  "crAutoTest": "Automated test",
   "@crAutoTest": {
     "description": "Automation CR: run the in-app model against the app."
   },

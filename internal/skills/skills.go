@@ -5,6 +5,7 @@
 package skills
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -29,28 +30,25 @@ const maxFile = 32 << 20
 
 // Skill is one imported skill.
 type Skill struct {
-	ID            string `json:"id"`
-	Name          string `json:"name"`
-	Description   string `json:"description"`
-	Dir           string `json:"dir"`
-	Root          string `json:"root"`
-	Source        string `json:"source,omitempty"`
-	Enabled       bool   `json:"enabled"`
-	ForCodeReview bool   `json:"for_code_review"`
-	Missing       string `json:"missing,omitempty"`
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Dir         string `json:"dir"`
+	Root        string `json:"root"`
+	Source      string `json:"source,omitempty"`
+	Enabled     bool   `json:"enabled"`
+	Missing     string `json:"missing,omitempty"`
 }
 
 // Library is the imported skill folders, remembered in a JSON file.
 // Workspace copies live in a skills directory beside that file.
 type Library struct {
-	mu            sync.Mutex
-	path          string
-	workspace     string
-	imports       []importRec
-	disabled      map[string]bool
-	codeReview    map[string]bool
-	codeReviewSet map[string]bool
-	skills        []Skill
+	mu        sync.Mutex
+	path      string
+	workspace string
+	imports   []importRec
+	disabled  map[string]bool
+	skills    []Skill
 }
 
 type importRec struct {
@@ -60,11 +58,9 @@ type importRec struct {
 }
 
 type fileState struct {
-	Roots         []string        `json:"roots,omitempty"`
-	Imports       []importRec     `json:"imports,omitempty"`
-	Disabled      map[string]bool `json:"disabled,omitempty"`
-	CodeReview    map[string]bool `json:"code_review,omitempty"`
-	CodeReviewSet map[string]bool `json:"code_review_set,omitempty"`
+	Roots    []string        `json:"roots,omitempty"`
+	Imports  []importRec     `json:"imports,omitempty"`
+	Disabled map[string]bool `json:"disabled,omitempty"`
 }
 
 // Open reads the library at path. A missing file is an empty library.
@@ -73,10 +69,7 @@ type fileState struct {
 // and the file is rewritten. A root whose folder is gone is kept, with an
 // error, and is not deleted.
 func Open(path string) (*Library, error) {
-	l := &Library{
-		path: path, disabled: map[string]bool{},
-		codeReview: map[string]bool{}, codeReviewSet: map[string]bool{},
-	}
+	l := &Library{path: path, disabled: map[string]bool{}}
 	if path == "" {
 		return l, nil
 	}
@@ -94,13 +87,9 @@ func Open(path string) (*Library, error) {
 	if st.Disabled != nil {
 		l.disabled = st.Disabled
 	}
-	if st.CodeReview != nil {
-		l.codeReview = st.CodeReview
-	}
-	if st.CodeReviewSet != nil {
-		l.codeReviewSet = st.CodeReviewSet
-	}
-	migrated := false
+	// code_review and code_review_set are ignored. A save drops them.
+	dropTags := bytes.Contains(data, []byte(`"code_review"`))
+	migrated := dropTags
 	if len(st.Imports) > 0 {
 		// Already copied. A restart only reads the copies. A missing
 		// copy is filled again into the same folder, not added twice.
@@ -187,21 +176,6 @@ func (l *Library) SetEnabled(id string, on bool) error {
 	} else {
 		l.disabled[id] = true
 	}
-	l.rescan()
-	return l.save()
-}
-
-// SetCodeReview marks a skill for Automation CR. The person's choice is
-// kept across a later import of the same skill.
-func (l *Library) SetCodeReview(id string, on bool) error {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	id = strings.TrimSpace(id)
-	if !l.has(id) {
-		return fmt.Errorf("skills: no skill %q", id)
-	}
-	l.codeReview[id] = on
-	l.codeReviewSet[id] = true
 	l.rescan()
 	return l.save()
 }
@@ -304,38 +278,6 @@ func (l *Library) List() []Skill {
 	defer l.mu.Unlock()
 	out := append([]Skill(nil), l.skills...)
 	return out
-}
-
-// CodeReviewRun is the enabled skills marked for code review that a CR
-// run should hand to the model: code-review orchestrators when any are
-// present, otherwise other non-atomic flagged skills, otherwise the
-// atomic cr-* helpers. Atomic helpers stay on disk either way so the
-// orchestrator can skill_run them.
-func (l *Library) CodeReviewRun() []Skill {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	var primary, other, atoms []Skill
-	for _, s := range l.skills {
-		if !s.Enabled || !s.ForCodeReview {
-			continue
-		}
-		switch {
-		case strings.Contains(s.ID, "code-review"):
-			primary = append(primary, s)
-		case crAtom(s.ID):
-			atoms = append(atoms, s)
-		default:
-			other = append(other, s)
-		}
-	}
-	switch {
-	case len(primary) > 0:
-		return primary
-	case len(other) > 0:
-		return other
-	default:
-		return atoms
-	}
 }
 
 // Prompt is the catalog of enabled skills for a model's first message.
@@ -677,12 +619,6 @@ func (l *Library) rescan() {
 		}
 		seen[s.ID] = true
 		s.Enabled = !l.disabled[s.ID]
-		if l.codeReviewSet[s.ID] {
-			s.ForCodeReview = l.codeReview[s.ID]
-		} else if autoCodeReview(s.ID, s.Name) {
-			s.ForCodeReview = true
-			l.codeReview[s.ID] = true
-		}
 		out = append(out, s)
 	}
 	sort.Slice(out, func(i, j int) bool {
@@ -708,18 +644,9 @@ func (l *Library) save() error {
 	if l.path == "" {
 		return nil
 	}
-	st := fileState{
-		Imports: l.imports, Disabled: l.disabled,
-		CodeReview: l.codeReview, CodeReviewSet: l.codeReviewSet,
-	}
+	st := fileState{Imports: l.imports, Disabled: l.disabled}
 	if len(st.Disabled) == 0 {
 		st.Disabled = nil
-	}
-	if len(st.CodeReview) == 0 {
-		st.CodeReview = nil
-	}
-	if len(st.CodeReviewSet) == 0 {
-		st.CodeReviewSet = nil
 	}
 	data, err := json.MarshalIndent(st, "", "  ")
 	if err != nil {
@@ -892,43 +819,4 @@ func copyFile(src, dst string, mode os.FileMode) error {
 	defer out.Close()
 	_, err = io.Copy(out, in)
 	return err
-}
-
-// autoCodeReview reports whether a skill's id or name is one the CR
-// module marks on import. Description text is ignored.
-func autoCodeReview(id, name string) bool {
-	for _, s := range []string{id, slug(name), strings.ToLower(strings.TrimSpace(name))} {
-		if matchCR(s) {
-			return true
-		}
-	}
-	return false
-}
-
-func matchCR(s string) bool {
-	s = strings.ToLower(strings.TrimSpace(s))
-	if s == "" {
-		return false
-	}
-	switch {
-	case strings.Contains(s, "code-review"):
-		return true
-	case strings.HasPrefix(s, "cr-"):
-		return true
-	case strings.HasSuffix(s, "-cr"):
-		return true
-	case strings.HasPrefix(s, "wf-cr-"):
-		return true
-	case strings.HasPrefix(s, "wf-") && strings.HasSuffix(s, "-cr"):
-		return true
-	default:
-		return false
-	}
-}
-
-// crAtom is a helper the code-review orchestrators call, not a run of its own
-// while an orchestrator is imported.
-func crAtom(id string) bool {
-	id = strings.ToLower(id)
-	return strings.HasPrefix(id, "cr-") && !strings.Contains(id, "code-review")
 }

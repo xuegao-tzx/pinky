@@ -8,4 +8,4 @@ Automation CR is in the sidebar between Browser and Settings. A project has the 
 
 Settings › Automation › App routes can add, edit, and delete in-app links on a package that is already saved. Those apps and links are in the in-app model's first message, the same way notes are.
 
-Code-review skills are the enabled ones marked 用于代码 CR. Import marks `code-review*`, `*code-review*`, `cr-*`, `*-cr`, `wf-*-cr`, and `wf-cr-*`. A run calls orchestrators (`code-review*`) and leaves atomic `cr-*` helpers for those skills to call.
+Every enabled skill is available to Ask Pinky, Automation CR, and automated tests. There is no per-skill scenario tag. An older `skills.json` may still contain `code_review` or `code_review_set`; those keys are ignored and left out the next time the file is saved.

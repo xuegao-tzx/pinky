@@ -4,6 +4,9 @@ What changed for people in each release of Pinky, newest first. A version is the
 
 ## Unreleased
 
+- In Settings › Automation and Automation CR, On and Off are two buttons. The filled one is the current setting. Clicking it again does nothing.
+- Every enabled skill is available to Ask Pinky, Automation CR, and automated tests. Skills are no longer marked for code review.
+- The web mirror introduction no longer mentions Tailscale.
 - Pinky no longer connects a phone, the web mirror, or remote agents through Tailscale. A phone on a cable or on the same Wi-Fi still connects, and remote agents still use the address on this computer.
 - The first time a phone connects, Pinky tries to turn on Unlock without asking, without asking you to confirm. If the phone or this computer refuses, the phone stays connected and Settings › Phones says why. Turning it off yourself keeps it off the next time the phone connects.
 - Settings › Automation › App routes: add an app once, then add, edit, or delete its links under that app.

@@ -81,22 +81,10 @@ func (a *app) reviewPage(c *mg.Context) {
 						mg.TextInput(c.Key("cr-project"), &st.project).Width(280)
 					})
 					settingRow(c, locales.CrCodeReview(), "", false, func() {
-						word := locales.SettingsSkillsOff()
-						if st.codeReview {
-							word = locales.SettingsSkillsOn()
-						}
-						if button(c, word, btnOpt{small: true}).Clicked() {
-							st.codeReview = !st.codeReview
-						}
+						onOffButtons(c, "cr-review", st.codeReview, func(on bool) { st.codeReview = on })
 					})
 					settingRow(c, locales.CrAutoTest(), locales.CrAutoTestDesc(), false, func() {
-						word := locales.SettingsSkillsOff()
-						if st.autoTest {
-							word = locales.SettingsSkillsOn()
-						}
-						if button(c, word, btnOpt{small: true}).Clicked() {
-							st.autoTest = !st.autoTest
-						}
+						onOffButtons(c, "cr-test", st.autoTest, func(on bool) { st.autoTest = on })
 					})
 					if st.autoTest {
 						settingRow(c, locales.CrApp(), "", false, func() {

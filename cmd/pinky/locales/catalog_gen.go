@@ -35151,14 +35151,14 @@ func (msgs Messages) WebMirrorFailed(error string) string {
 	return Catalog.Format(msgs.locale, "webMirrorFailed", map[string]any{"error": error})
 }
 
-// WebMirrorIntro says "Watch a phone's screen in a web browser, on this computer or on your other devices through Tailscale, and use the pho…"
+// WebMirrorIntro says "Watch a phone's screen in a web browser on this computer, and use the phone there if you allow it below."
 // in the language the app shows.
 //
 // Settings › Phones › Web mirror: under the heading webMirrorTitle,
 // what the web mirror is. Tailscale is a product name: keep it.
 func WebMirrorIntro() string { return In(i18n.Locale()).WebMirrorIntro() }
 
-// WebMirrorIntro says "Watch a phone's screen in a web browser, on this computer or on your other devices through Tailscale, and use the pho…"
+// WebMirrorIntro says "Watch a phone's screen in a web browser on this computer, and use the phone there if you allow it below."
 // in the language of msgs.
 //
 // Settings › Phones › Web mirror: under the heading webMirrorTitle,
@@ -36221,6 +36221,38 @@ func (msgs Messages) SettingsSkillsOff() string {
 	return Catalog.Format(msgs.locale, "settingsSkillsOff", nil)
 }
 
+// SwitchOn says "Turn on"
+// in the language the app shows.
+//
+// A button that turns a setting on. Shown beside Turn off. The current side
+// is the filled button. 开启 in Chinese.
+func SwitchOn() string { return In(i18n.Locale()).SwitchOn() }
+
+// SwitchOn says "Turn on"
+// in the language of msgs.
+//
+// A button that turns a setting on. Shown beside Turn off. The current side
+// is the filled button. 开启 in Chinese.
+func (msgs Messages) SwitchOn() string {
+	return Catalog.Format(msgs.locale, "switchOn", nil)
+}
+
+// SwitchOff says "Turn off"
+// in the language the app shows.
+//
+// A button that turns a setting off. Shown beside Turn on. The current side
+// is the filled button. 关闭 in Chinese.
+func SwitchOff() string { return In(i18n.Locale()).SwitchOff() }
+
+// SwitchOff says "Turn off"
+// in the language of msgs.
+//
+// A button that turns a setting off. Shown beside Turn on. The current side
+// is the filled button. 关闭 in Chinese.
+func (msgs Messages) SwitchOff() string {
+	return Catalog.Format(msgs.locale, "switchOff", nil)
+}
+
 // SettingsRoutesHeading says "App routes"
 // in the language the app shows.
 //
@@ -37025,27 +37057,29 @@ func (msgs Messages) CrEdit() string {
 	return Catalog.Format(msgs.locale, "crEdit", nil)
 }
 
-// CrCodeReview says "Review the code"
+// CrCodeReview says "Code review"
 // in the language the app shows.
 //
-// Automation CR: run skills marked for code review.
+// Automation CR: the code review switch for a project. Noun, not a
+// question.
 func CrCodeReview() string { return In(i18n.Locale()).CrCodeReview() }
 
-// CrCodeReview says "Review the code"
+// CrCodeReview says "Code review"
 // in the language of msgs.
 //
-// Automation CR: run skills marked for code review.
+// Automation CR: the code review switch for a project. Noun, not a
+// question.
 func (msgs Messages) CrCodeReview() string {
 	return Catalog.Format(msgs.locale, "crCodeReview", nil)
 }
 
-// CrAutoTest says "Automated test flow"
+// CrAutoTest says "Automated test"
 // in the language the app shows.
 //
 // Automation CR: run the in-app model against the app.
 func CrAutoTest() string { return In(i18n.Locale()).CrAutoTest() }
 
-// CrAutoTest says "Automated test flow"
+// CrAutoTest says "Automated test"
 // in the language of msgs.
 //
 // Automation CR: run the in-app model against the app.
