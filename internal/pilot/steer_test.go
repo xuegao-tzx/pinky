@@ -350,39 +350,28 @@ func TestContinueQuoting(t *testing.T) {
 	}
 }
 
-func TestContinueLimits(t *testing.T) {
-	// The limits count anew: one step a stretch here. The model asks for
-	// two steps at once; the limit stops the task before the second.
+func TestContinueWithoutALimit(t *testing.T) {
+	// A one-step cap does not cut the first stretch short, and Continue
+	// runs the rest of the task.
 	h := newHarness(t)
 	h.api.turns = []func(string, *http.Request) any{
 		func(string, *http.Request) any {
-			return message("tool_use", 100, use("t1", "phone_observe", nil), use("t2", "phone_observe", nil))
+			return message("tool_use", 100, use("t1", "phone_observe", nil), use("t2", finishName, map[string]any{"outcome": "done", "summary": "First look."}))
 		},
-		func(string, *http.Request) any { return message("tool_use", 100, use("t3", "phone_observe", nil)) },
+		func(string, *http.Request) any {
+			return message("tool_use", 100, use("t3", finishName, map[string]any{"outcome": "done", "summary": "Looked again."}))
+		},
 	}
-	st := h.run(t, Config{MaxSteps: 1}, "Look around")
-	if st.End != StepLimit || st.Steps != 1 || !st.Continuable {
+	st := h.run(t, Config{MaxSteps: 1, MaxTime: time.Millisecond, MaxCost: 0.001}, "Look around")
+	if st.End != Done || st.Steps != 1 || !st.Continuable {
 		t.Fatalf("status: %+v", st)
 	}
 	if err := h.r.Continue("pixel", "Look once more"); err != nil {
 		t.Fatal(err)
 	}
 	st = h.wait(t)
-	if st.End != StepLimit || st.Steps != 2 || st.Continues != 1 {
+	if st.End != Done || st.Summary != "Looked again." || st.Continues != 1 {
 		t.Fatalf("status: %+v", st)
-	}
-	// Both calls are answered before the message: the first with its
-	// result, the one the limit cut off as not run.
-	reqs := h.api.requests()
-	if len(reqs) != 2 {
-		t.Fatalf("%d requests", len(reqs))
-	}
-	r := reqs[1]
-	alternates(t, r)
-	blocks := lastUser(t, r)
-	if len(blocks) != 3 || blocks[0]["tool_use_id"] != "t1" || blocks[1]["tool_use_id"] != "t2" || blocks[2]["type"] != "text" ||
-		!strings.Contains(r.raw, "error: not_run") || blocks[1]["is_error"] != true {
-		t.Fatalf("blocks: %v", blocks)
 	}
 }
 

@@ -132,16 +132,16 @@ func TestUpdateEndToEnd(t *testing.T) {
 // the e2e build of cmd/pinky, and signs it.
 func buildBundle(t *testing.T, app, version, sign string) {
 	t.Helper()
-	exe := filepath.Join(app, "Contents", "MacOS", "Pinky")
+	exe := filepath.Join(app, "Contents", "MacOS", "OhoPinky")
 	if err := os.MkdirAll(filepath.Dir(exe), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	ldflags := strings.Join([]string{
 		"-X main.version=" + version,
 		"-X github.com/egoist/mygo.production=1",
-		"-X github.com/egoist/mygo.packageName=Pinky",
+		"-X github.com/egoist/mygo.packageName=OhoPinky",
 		"-X github.com/egoist/mygo.packageVersion=" + version,
-		"-X github.com/egoist/mygo.packageIdentifier=app.pinky.desktop",
+		"-X github.com/egoist/mygo.packageIdentifier=ink.xcl.ohopinky",
 	}, " ")
 	b := exec.Command("go", "build", "-tags", "e2e", "-ldflags", ldflags, "-o", exe, ".")
 	b.Env = append(os.Environ(), "CGO_ENABLED=0")
@@ -151,10 +151,10 @@ func buildBundle(t *testing.T, app, version, sign string) {
 	plist := `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleName</key><string>Pinky</string>
-<key>CFBundleDisplayName</key><string>Pinky</string>
-<key>CFBundleIdentifier</key><string>app.pinky.desktop</string>
-<key>CFBundleExecutable</key><string>Pinky</string>
+<key>CFBundleName</key><string>OhoPinky</string>
+<key>CFBundleDisplayName</key><string>OhoPinky</string>
+<key>CFBundleIdentifier</key><string>ink.xcl.ohopinky</string>
+<key>CFBundleExecutable</key><string>OhoPinky</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>` + version + `</string>
 <key>CFBundleVersion</key><string>` + version + `</string>

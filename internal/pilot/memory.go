@@ -9,11 +9,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/DIYgod/pinky/internal/screen"
@@ -26,10 +24,9 @@ import (
 // an app Pinky can tell with the first screen of that app, the others in
 // the task's first message (knowledge.go).
 //
-// What a note never holds (Sensitive): secrets (passwords, PINs, codes),
-// numbers that identify the person or their money (card, account, ID and
-// phone numbers), email addresses and street addresses. Everything else
-// is kept only after the person said yes to it, and they can change or
+// A note may hold a password, a code, a card or account number, a phone
+// number, an email or an address when the person writes one. Notes are
+// kept only after the person said yes to them, and they can change or
 // delete every note. Notes stay on the device that keeps them: the
 // computer's and each phone's are their own.
 type Memory struct {
@@ -78,7 +75,6 @@ var (
 	ErrMemoryEmpty = errors.New("pilot: the note is empty")
 	ErrMemoryLong  = fmt.Errorf("pilot: a note has at most %d characters", MaxMemoryChars)
 	ErrMemoryFull  = fmt.Errorf("pilot: Pinky keeps at most %d notes", MaxMemories)
-	ErrSensitive   = errors.New("pilot: notes never hold passwords, codes, card, account, ID or phone numbers, email or street addresses")
 	ErrMemoryGone  = errors.New("pilot: no such note")
 )
 
@@ -294,8 +290,6 @@ func CheckMemory(text string) (string, error) {
 		return "", ErrMemoryEmpty
 	case utf8.RuneCountInString(text) > MaxMemoryChars:
 		return "", ErrMemoryLong
-	case Sensitive(text):
-		return "", ErrSensitive
 	}
 	return text, nil
 }
@@ -304,53 +298,6 @@ func CheckMemory(text string) (string, error) {
 func oneLineAll(s string) string { return strings.Join(strings.Fields(s), " ") }
 
 func sameNote(a, b string) bool { return strings.EqualFold(oneLineAll(a), oneLineAll(b)) }
-
-// The words of what a note never holds, in the languages Pinky speaks.
-var sensitiveWords = regexp.MustCompile(`(?i)` +
-	`\b(pass ?words?|passcodes?|passwd|pass ?phrases?|pin codes?|one[- ]time (pass)?codes?|otp|2fa|verification codes?|security codes?|cvv|cvc|card numbers?|account numbers?|iban|routing numbers?|ssn|social security|passport numbers?|id numbers?|private keys?|seed phrases?|recovery (codes?|phrases?)|api keys?|tokens?)\b` +
-	`|密码|密碼|口令|验证码|驗證碼|校验码|动态码|安全码|卡号|卡號|银行卡号|账号是|帳號是|身份证|身份證|护照号|護照號|社保号|助记词|私钥` +
-	`|パスワード|暗証番号|認証コード|確認コード|ワンタイム|セキュリティコード|カード番号|口座番号|マイナンバー|パスポート番号`)
-
-// PIN in capitals: "pin" is also what one does to a chat.
-var pinWord = regexp.MustCompile(`\bPINs?\b`)
-
-// Six or more digits in a row, spaces and dashes aside: card, account, ID
-// and phone numbers, and codes.
-var longNumber = regexp.MustCompile(`\d(?:[ \-]?\d){5,}`)
-
-var email = regexp.MustCompile(`[^\s@]+@[^\s@]+\.[A-Za-z]{2,}`)
-
-// A house number with its street, in the address forms of China, Japan
-// and English-speaking countries.
-var streetAddress = regexp.MustCompile(`(?i)` +
-	`\d+\s*(号|號|弄|栋|棟|幢|单元|單元|室|号楼|號樓|丁目|番地|番|号室)` +
-	`|\b\d+[a-z]?\s+(\w+\s+){0,3}(street|st|road|rd|avenue|ave|lane|ln|drive|dr|boulevard|blvd|way|court|ct|place|pl|terrace)\b`)
-
-// Sensitive reports whether text holds what a note never does: a secret,
-// a number that identifies the person or their money, an email address
-// or a street address.
-func Sensitive(text string) bool {
-	t := normalizeDigits(text) // fullwidth digits read as digits
-	return sensitiveWords.MatchString(t) || pinWord.MatchString(t) || longNumber.MatchString(t) ||
-		email.MatchString(t) || streetAddress.MatchString(t)
-}
-
-// normalizeDigits turns the digits of other scripts into ASCII ones.
-func normalizeDigits(s string) string {
-	return strings.Map(func(r rune) rune {
-		if r >= '0' && r <= '9' {
-			return r
-		}
-		if unicode.Is(unicode.Nd, r) {
-			for base := r; base > 0; base-- {
-				if !unicode.Is(unicode.Nd, base-1) {
-					return '0' + (r-base)%10
-				}
-			}
-		}
-		return r
-	}, s)
-}
 
 // notes is the person's notes as the first message gives them, newest
 // first, at most MaxNotesChars; "" when there are none.

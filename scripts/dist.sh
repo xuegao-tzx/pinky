@@ -11,8 +11,8 @@
 #                                     scripts/androidcore.sh builds with the
 #                                     Android NDK, and checked for all three
 #   scripts/dist.sh darwin <out>      Pinky.app for Apple silicon and Intel Macs,
-#                                     signed with the Developer ID, notarized and
-#                                     stapled: pinky-<version>-darwin-<arch>.zip
+#                                     signed with SIGN (or PINKY_SIGN_IDENTITY),
+#                                     notarized and stapled: pinky-<version>-darwin-<arch>.zip
 #                                     (the updater's and Homebrew's) and
 #                                     pinky-<version>-<arch>.dmg
 #   scripts/dist.sh windows <out>     pinky-setup-<version>-amd64.exe (the installer,
@@ -36,8 +36,10 @@
 # on the Mac and in a Docker container for Windows and Linux.
 #
 # Environment:
-#   SIGN             the identity that signs Pinky.app (default: the Developer ID
-#                    of NATURAL SELECTION LABS); "-" signs ad hoc
+#   SIGN             the identity that signs Pinky.app. PINKY_SIGN_IDENTITY
+#                    and CODESIGN_IDENTITY are used when SIGN is unset.
+#                    None of them means "-", an ad-hoc signature. The
+#                    certificate name is never hardcoded.
 #   NOTARIZE         0 skips notarization, for a dry run (default 1)
 #   NOTARY_PROFILE   the notarytool keychain profile (default pinky-notary)
 #   NOTARY_KEYCHAIN  the keychain that holds it (default: the login keychain)
@@ -77,11 +79,17 @@ cd "$(dirname "$0")/.."
 root=$(pwd)
 [ -z "$out" ] || mkdir -p "$out"
 
-DEVELOPER_ID="Developer ID Application: NATURAL SELECTION LABS PTE. LTD. (492J8Q67PF)"
 strict=${STRICT:-0}
 stage=$root/build/dist
 resources=$root/cmd/pinky/resources
-version=$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' cmd/pinky/mygo.json | head -1)
+src_version=$(sed -n 's/^[[:space:]]*"version": *"\([^"]*\)".*/\1/p' cmd/pinky/mygo.json | head -1)
+app_name=$(sed -n 's/^[[:space:]]*"name": *"\([^"]*\)".*/\1/p' cmd/pinky/mygo.json | head -1)
+version=$src_version
+if [ -z "$version" ] || [ "$version" = 0.0.0-dev ]; then
+	version=$(TZ=Asia/Taipei date +%Y.%m%d.%H%M)
+	printf '==> version is the pack time in Asia/Taipei: %s\n' "$version" >&2
+fi
+[ -n "$app_name" ] || die "cmd/pinky/mygo.json has no name"
 
 say() { printf '==> %s\n' "$*" >&2; }
 die() {
@@ -103,7 +111,7 @@ sha256() {
 	fi
 }
 
-[ -n "$version" ] || die "cmd/pinky/mygo.json has no version"
+[ -n "$src_version" ] || die "cmd/pinky/mygo.json has no version"
 
 # The companion APK goes into every app through MyGo's resources, and
 # FFmpeg into the Windows and Linux apps through their platform folders
@@ -340,7 +348,7 @@ notarize() {
 		wait "$pid" || true
 	done
 	for arch in arm64 amd64; do
-		app=$stage/darwin-$arch/Pinky.app
+		app=$stage/darwin-$arch/$app_name.app
 		dmg=$stage/darwin-$arch/pinky-$version-$arch.dmg
 		json=$stage/notary-$arch.json
 		status=$(plutil -extract status raw -o - "$json" 2>/dev/null || echo "no answer")
@@ -362,7 +370,7 @@ notarize() {
 
 darwin() {
 	[ "$(uname -s)" = Darwin ] || die "Pinky.app is built on macOS"
-	sign=${SIGN:-$DEVELOPER_ID}
+	sign=${SIGN:-${PINKY_SIGN_IDENTITY:-${CODESIGN_IDENTITY:--}}}
 	notarize=${NOTARIZE:-1}
 	if [ "$sign" = - ] && [ "$notarize" = 1 ]; then
 		die "an app signed ad hoc cannot be notarized: set SIGN to a Developer ID, or NOTARIZE=0"
@@ -390,8 +398,16 @@ darwin() {
 	fi
 	build darwin/arm64,darwin/amd64 -sign "$sign" -skip-notarize
 	for arch in arm64 amd64; do
-		app=$stage/darwin-$arch/Pinky.app
+		app=$stage/darwin-$arch/$app_name.app
+		src_dmg=$stage/darwin-$arch/pinky-$src_version-$arch.dmg
 		dmg=$stage/darwin-$arch/pinky-$version-$arch.dmg
+		if [ -f "$app/Contents/Info.plist" ]; then
+			/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $version" "$app/Contents/Info.plist"
+			/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $version" "$app/Contents/Info.plist"
+		fi
+		if [ "$src_dmg" != "$dmg" ] && [ -f "$src_dmg" ]; then
+			mv -f "$src_dmg" "$dmg"
+		fi
 		if [ "$arch" = arm64 ]; then
 			ff=$ff_arm64 adb=$adb_arm64
 		else
@@ -399,7 +415,7 @@ darwin() {
 		fi
 		ADB="$adb" SIGN="$sign" scripts/macapp.sh "$app" "$ff" "$dmg"
 		want=$(machine "$arch")
-		set -- "$app/Contents/MacOS/Pinky" "$app"/Contents/Frameworks/*.dylib
+		set -- "$app/Contents/MacOS/$app_name" "$app"/Contents/Frameworks/*.dylib
 		if [ -n "$adb" ]; then
 			[ -f "$app/Contents/Helpers/adb" ] || die "$app lacks adb"
 			set -- "$@" "$app/Contents/Helpers/adb"
@@ -417,7 +433,7 @@ darwin() {
 		lacking "not notarized (NOTARIZE=0): Gatekeeper refuses these apps on other Macs"
 	fi
 	for arch in arm64 amd64; do
-		app=$stage/darwin-$arch/Pinky.app
+		app=$stage/darwin-$arch/$app_name.app
 		zip=$out/pinky-$version-darwin-$arch.zip
 		rm -f "$zip"
 		ditto -c -k --keepParent "$app" "$zip"
@@ -426,9 +442,9 @@ darwin() {
 		check=$stage/check-$arch
 		rm -rf "$check"
 		ditto -x -k "$zip" "$check"
-		codesign --verify --deep --strict "$check/Pinky.app"
+		codesign --verify --deep --strict "$check/$app_name.app"
 		if [ "$notarize" = 1 ]; then
-			xcrun stapler validate "$check/Pinky.app" >/dev/null
+			xcrun stapler validate "$check/$app_name.app" >/dev/null
 		fi
 		rm -rf "$check"
 		cp "$stage/darwin-$arch/pinky-$version-$arch.dmg" "$out/"
@@ -462,12 +478,16 @@ windows() {
 		*) cp -R "$f" "$files/" ;;
 		esac
 	done
-	[ -f "$files/Pinky.exe" ] || die "mygo build made no Pinky.exe"
+	[ -f "$files/$app_name.exe" ] || die "mygo build made no $app_name.exe"
 	zip=$out/pinky-$version-windows-amd64.zip
 	rm -f "$zip"
 	go run ./scripts/release zip "$zip" "$files"
 	say "$zip"
-	installer=$dir/pinky-setup-$version-amd64.exe
+	installer=$dir/pinky-setup-$src_version-amd64.exe
+	if [ "$src_version" != "$version" ] && [ -f "$installer" ]; then
+		mv -f "$installer" "$dir/pinky-setup-$version-amd64.exe"
+		installer=$dir/pinky-setup-$version-amd64.exe
+	fi
 	if [ -f "$installer" ]; then
 		cp "$installer" "$out/"
 		say "$out/${installer##*/}"
@@ -481,9 +501,13 @@ linux() {
 	adbs=$(stage_adb linux-amd64)
 	build linux/amd64
 	dir=$stage/linux-amd64
-	for f in "pinky-$version-linux-amd64.tar.gz" "pinky_${version}_amd64.deb"; do
+	for f in "pinky-$src_version-linux-amd64.tar.gz" "pinky_${src_version}_amd64.deb"; do
 		[ -f "$dir/$f" ] || die "mygo build made no $f"
 	done
+	if [ "$src_version" != "$version" ]; then
+		mv -f "$dir/pinky-$src_version-linux-amd64.tar.gz" "$dir/pinky-$version-linux-amd64.tar.gz"
+		mv -f "$dir/pinky_${src_version}_amd64.deb" "$dir/pinky_${version}_amd64.deb"
+	fi
 	# FFmpeg and adb must be next to the executable in both packages: at
 	# the archive's top, and in /opt/pinky in the Debian package; adb
 	# executable.

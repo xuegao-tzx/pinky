@@ -46,7 +46,7 @@ func TestMemories(t *testing.T) {
 	if err := m.Edit(a.ID, "Likes soy milk in coffee"); err != nil {
 		t.Fatal(err)
 	}
-	if err := m.Edit(a.ID, "Card 4111 1111 1111 1111"); !errors.Is(err, ErrSensitive) {
+	if err := m.Edit(a.ID, "Card 4111 1111 1111 1111"); err != nil {
 		t.Fatalf("Edit with a card number = %v", err)
 	}
 	if err := m.Edit("nope", "x"); !errors.Is(err, ErrMemoryGone) {
@@ -63,7 +63,7 @@ func TestMemories(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if l := m2.List(); len(l) != 2 || l[1].Text != "Likes soy milk in coffee" || l[1].Updated.IsZero() {
+	if l := m2.List(); len(l) != 2 || l[1].Text != "Card 4111 1111 1111 1111" || l[1].Updated.IsZero() {
 		t.Fatalf("reopened: %+v", l)
 	}
 	if err := m2.Delete(b.ID); err != nil {
@@ -93,36 +93,22 @@ func TestMemories(t *testing.T) {
 	}
 }
 
-// The rule: notes keep how the person likes things done and how to do
-// things, never secrets, numbers that identify them or their money,
-// email or street addresses.
-func TestSensitive(t *testing.T) {
-	for text, want := range map[string]bool{
-		"Likes oat milk in coffee":                     false,
-		"Pins the work group in WeChat":                false,
-		"Wakes up at 7:00 on weekdays":                 false,
-		"Orders lunch from 老乡鸡 under ¥40":              false,
-		"Delivers to the saved 「家」 address in Meituan": false,
-		"My WeChat password is hunter2":                true,
-		"PIN 4321":                                     true,
-		"支付密码是 1234":                                   true,
-		"验证码发到我手机":                                     true,
-		"Card 4111-1111-1111-1111":                     true,
-		"Phone 138 0013 8000":                          true,
-		"Ｍｙ number is １３８００１３８０００":                     true,
-		"Email me at someone@example.com":              true,
-		"Lives at 221B Baker Street":                   true,
-		"家住北京市朝阳区建国路88号":                               true,
-		"住所は渋谷区神南1丁目":                                  true,
-		"身份证号见相册":                                      true,
-		"パスワードはメモにある":                                  true,
-		"Use the recovery code from the drawer":        true,
-		"The API key is in the notes app":              true,
-		"Ask before paying more than 200 yuan":         false,
-		"Calls Mom on Sundays":                         false,
+// A note may hold a test password, a phone number, an account or an email.
+func TestMemoryKeepsATestPassword(t *testing.T) {
+	m, err := OpenMemories(filepath.Join(t.TempDir(), "memory.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []string{
+		"测试环境密码是1234，可以点击悬浮球来看app环境信息和切换环境",
+		"Phone 138 0013 8000",
+		"Email me at someone@example.com",
+		"Card 4111-1111-1111-1111",
+		"Lives at 221B Baker Street",
 	} {
-		if got := Sensitive(text); got != want {
-			t.Errorf("Sensitive(%q) = %v, want %v", text, got, want)
+		got, err := m.Add(Said, text, "")
+		if err != nil || got.Text != text {
+			t.Fatalf("Add %q = %+v, %v", text, got, err)
 		}
 	}
 }
@@ -221,7 +207,7 @@ func TestTaskNotes(t *testing.T) {
 	for id, want := range map[string]string{
 		"r1": "settled\nSuggested.",
 		"r2": "error: refused\nA said note needs the person's own words",
-		"r3": "error: refused\nNotes never hold secrets",
+		"r3": "error: refused\nA said note needs the person's own words",
 		"r4": "error: refused\nThe note has numbers",
 		"r5": "settled\nSuggested.",
 		"r6": "settled\nAlready suggested.",

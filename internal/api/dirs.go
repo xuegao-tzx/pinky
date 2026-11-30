@@ -56,8 +56,10 @@ func DefaultDirs() (Dirs, error) {
 	}
 	switch runtime.GOOS {
 	case "darwin":
-		base := filepath.Join(userHome, "Library", "Application Support", "Pinky")
-		return Dirs{Config: base, Data: base, Run: base}, nil
+		base := filepath.Join(userHome, "Library", "Application Support", dataFolder)
+		d := Dirs{Config: base, Data: base, Run: base}
+		migrateDir(base, filepath.Join(userHome, "Library", "Application Support", legacyFolder))
+		return d, nil
 	case "windows":
 		cfg, err := os.UserConfigDir()
 		if err != nil {
@@ -67,7 +69,10 @@ func DefaultDirs() (Dirs, error) {
 		if local == "" {
 			local = cfg
 		}
-		return Dirs{Config: filepath.Join(cfg, "Pinky"), Data: filepath.Join(local, "Pinky"), Run: filepath.Join(local, "Pinky")}, nil
+		d := Dirs{Config: filepath.Join(cfg, dataFolder), Data: filepath.Join(local, dataFolder), Run: filepath.Join(local, dataFolder)}
+		migrateDir(d.Config, filepath.Join(cfg, legacyFolder))
+		migrateDir(d.Data, filepath.Join(local, legacyFolder))
+		return d, nil
 	}
 	cfg := os.Getenv("XDG_CONFIG_HOME")
 	if cfg == "" {
@@ -81,8 +86,20 @@ func DefaultDirs() (Dirs, error) {
 	if run == "" {
 		run = runtimeDir(userHome)
 	}
-	return Dirs{Config: filepath.Join(cfg, "pinky"), Data: filepath.Join(data, "pinky"), Run: filepath.Join(run, "pinky")}, nil
+	d := Dirs{Config: filepath.Join(cfg, dataFolder), Data: filepath.Join(data, dataFolder), Run: filepath.Join(run, dataFolder)}
+	migrateDir(d.Config, filepath.Join(cfg, legacyUnixFolder))
+	migrateDir(d.Data, filepath.Join(data, legacyUnixFolder))
+	return d, nil
 }
+
+// dataFolder is the per-user folder. legacyFolder is the name it had before
+// the app was renamed, on macOS and Windows; legacyUnixFolder is the old
+// XDG name.
+const (
+	dataFolder       = "OhoPinky"
+	legacyFolder     = "Pinky"
+	legacyUnixFolder = "pinky"
+)
 
 // runtimeBase is where systemd-logind makes each logged-in user's runtime
 // folder, /run/user/<uid>; tests change it.

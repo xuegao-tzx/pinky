@@ -364,7 +364,7 @@ func TestManifestAndCask(t *testing.T) {
 		// Ventura or later, as the Go toolchain builds Pinky (macOS 13);
 		// Homebrew 7 deprecates the ">= :ventura" form.
 		"depends_on macos: :ventura\n",
-		`app "Pinky.app"`,
+		`app "OhoPinky.app"`,
 		`command_wrapper "pinkyctl",`,
 	} {
 		if !strings.Contains(cask, want) {

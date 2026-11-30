@@ -25,7 +25,7 @@ var rememberTool = tool{
 	description: "Suggest a note for Pinky to keep for later tasks. The person sees it after the task and decides; nothing is kept without their yes. " +
 		"Suggest only what will matter again: something the person's task says about them or how they like things done (kind said, with their words from the task or their messages as quote), " +
 		"or a way of doing something in an app that you found and that will save steps next time (kind learned). At most 3 a task. " +
-		"Never secrets, codes, card, account, ID or phone numbers, email or street addresses, or what the screen says about other people.",
+		"A note may include a password, a code, a card or account number, a phone number, an email or an address when the person wrote it. Do not keep what the screen says about other people.",
 	schema: map[string]any{
 		"type": "object",
 		"properties": map[string]any{
@@ -66,10 +66,7 @@ func (ru *run) remember(c call) string {
 	app, _ := c.args["app"].(string)
 	refuse := func(why string) string { return "error: refused\n" + why + " Do not suggest it again." }
 	text, err := CheckMemory(text)
-	switch {
-	case err == ErrSensitive:
-		return refuse("Notes never hold secrets, codes, card, account, ID or phone numbers, email or street addresses.")
-	case err != nil:
+	if err != nil {
 		return "error: invalid_argument\n" + strings.TrimPrefix(err.Error(), "pilot: ") + "."
 	}
 	if blocked := ru.r.opt.Blocked; blocked != nil && (blocked(ru.app) || app != "" && blocked(screen.App{Name: app})) {

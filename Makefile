@@ -1,7 +1,19 @@
 # The version of cmd/pinky/mygo.json: 0.0.0-dev in the source, and the
 # release's version in the checkout a release builds, which writes it there
-# (docs/RELEASING.md).
-VERSION := $(shell sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' cmd/pinky/mygo.json)
+# (docs/RELEASING.md). A source version of 0.0.0-dev, or none, becomes the
+# pack time in Asia/Taipei, YYYY.MMDD.HHMM, for the app that make app builds.
+# The source file is not rewritten.
+SRC_VERSION := $(shell sed -n 's/^[[:space:]]*"version": *"\([^"]*\)".*/\1/p' cmd/pinky/mygo.json)
+VERSION := $(SRC_VERSION)
+ifeq ($(strip $(VERSION)),)
+VERSION := $(shell TZ=Asia/Taipei date +%Y.%m%d.%H%M)
+endif
+ifeq ($(VERSION),0.0.0-dev)
+VERSION := $(shell TZ=Asia/Taipei date +%Y.%m%d.%H%M)
+endif
+# name in mygo.json is the .app and the executable (OhoPinky.app).
+APP_NAME := $(shell sed -n 's/^[[:space:]]*"name": *"\([^"]*\)".*/\1/p' cmd/pinky/mygo.json)
+APP := build/pinky/darwin-$(GOARCH)/$(APP_NAME).app
 UNAME := $(shell uname -s)
 GOARCH := $(shell go env GOARCH)
 
@@ -12,16 +24,20 @@ FFMPEG := build/ffmpeg
 ADB := build/adb
 # The companion APK that make app puts in the app (make companion).
 COMPANION_APK ?= android/companion/app/build/outputs/apk/debug/app-debug.apk
-# The identity that signs Pinky.app: macos.signingIdentity in
-# cmd/pinky/mygo.json, else "-", ad hoc, for this Mac only. A Developer ID
-# ("Developer ID Application: …") signs for other Macs.
-MACOS_SIGN ?= $(or $(shell sed -n 's/.*"signingIdentity": *"\([^"]*\)".*/\1/p' cmd/pinky/mygo.json),-)
-# A release: Pinky.app signed with this Developer ID and notarized with the
-# notarytool profile NOTARY_PROFILE, which `xcrun notarytool
-# store-credentials` keeps in the login keychain.
-RELEASE_SIGN ?= Developer ID Application: NATURAL SELECTION LABS PTE. LTD. (492J8Q67PF)
+# The identity that signs Pinky.app. Nothing is hardcoded: set
+# PINKY_SIGN_IDENTITY or CODESIGN_IDENTITY, or pass MACOS_SIGN, or put
+# macos.signingIdentity in cmd/pinky/mygo.json. "-" is an ad-hoc signature
+# for this Mac only. A Developer ID ("Developer ID Application: …") or an
+# Apple Development certificate signs for other Macs.
+#   make app MACOS_SIGN="Apple Development: Your Name (TEAMID)"
+#   PINKY_SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" make release
+MACOS_SIGN ?= $(or $(PINKY_SIGN_IDENTITY),$(CODESIGN_IDENTITY),$(shell sed -n 's/.*"signingIdentity": *"\([^"]*\)".*/\1/p' cmd/pinky/mygo.json),-)
+# make release signs with MACOS_SIGN_IDENTITY when that is set, otherwise
+# with MACOS_SIGN, then notarizes with NOTARY_PROFILE.
+RELEASE_SIGN ?= $(or $(MACOS_SIGN_IDENTITY),$(MACOS_SIGN))
 NOTARY_PROFILE ?= pinky-notary
 DMG := build/pinky/darwin-$(GOARCH)/pinky-$(VERSION)-$(GOARCH).dmg
+SRC_DMG := build/pinky/darwin-$(GOARCH)/pinky-$(SRC_VERSION)-$(GOARCH).dmg
 
 .PHONY: build test vet check app windows-dev e2e companion companion-release ffmpeg adb release notarize dist
 
@@ -74,7 +90,9 @@ app:
 	@rm -f cmd/pinky/resources/pinky-android.apk
 	@rmdir cmd/pinky/resources 2>/dev/null || true
 ifeq ($(UNAME),Darwin)
-	ADB="$(if $(wildcard $(ADB)/BUILD.txt),$(ADB))" SIGN="$(MACOS_SIGN)" scripts/macapp.sh build/pinky/darwin-$(GOARCH)/Pinky.app $(FFMPEG) build/pinky/darwin-$(GOARCH)/pinky-$(VERSION)-$(GOARCH).dmg
+	/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(VERSION)" -c "Set :CFBundleVersion $(VERSION)" "$(APP)/Contents/Info.plist"
+	ADB="$(if $(wildcard $(ADB)/BUILD.txt),$(ADB))" SIGN="$(MACOS_SIGN)" scripts/macapp.sh "$(APP)" $(FFMPEG) "$(SRC_DMG)"
+	@if [ "$(SRC_DMG)" != "$(DMG)" ]; then mv -f "$(SRC_DMG)" "$(DMG)"; fi
 endif
 
 # Local Windows development: build Pinky.exe with MyGo. When
@@ -90,6 +108,7 @@ windows-dev:
 # Developer ID and notarized, to try on other Macs. Releases are made by
 # scripts/release.sh and the release workflow instead (docs/RELEASING.md).
 release:
+	@test "$(RELEASE_SIGN)" != "-" || { echo "set PINKY_SIGN_IDENTITY or MACOS_SIGN to your Apple Developer certificate"; exit 1; }
 	$(MAKE) app MACOS_SIGN="$(RELEASE_SIGN)"
 	$(MAKE) notarize
 

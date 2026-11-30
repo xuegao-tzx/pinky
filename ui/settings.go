@@ -24,11 +24,14 @@ import (
 type settingsSection int
 
 const (
-	secSafety settingsSection = iota
-	secPhones
+	// secPhones is the zero value, so opening Settings shows Phones.
+	// secSafety stays only so tests can still build that hidden page.
+	secPhones settingsSection = iota
 	secAgents
 	secPrivacy
 	secAdvanced
+	secAutomation
+	secSafety
 )
 
 type settingsState struct {
@@ -109,10 +112,9 @@ func (a *app) settingsPage(c *mg.Context) {
 				agentsWait = agentsWait || newAgentNeed(n)
 			}
 			tab(secAgents, icPlug, icPlugOn, locales.SettingsSectionAgents(), agentsWait)
-			tab(secSafety, icShield, icShieldOn, locales.SettingsSectionSafety(), len(a.files.list) > 0)
 			tab(secPrivacy, icPrivacy, icPrivacyOn, locales.SettingsSectionPrivacy(), false)
-			tab(secAdvanced, icSliders, icSlidersOn, locales.SettingsSectionAdvanced(), false)
-			a.feedbackLink(c)
+			tab(secAdvanced, icSliders, icSlidersOn, locales.SettingsSectionAdvanced(), len(a.files.list) > 0)
+			tab(secAutomation, icMonitor, icMonitor, locales.SettingsSectionAutomation(), false)
 		})
 		a.watchFileProblems(c)
 		a.watchGatewaySettings(c)
@@ -127,8 +129,13 @@ func (a *app) settingsPage(c *mg.Context) {
 					a.settingsPrivacy(c)
 				case secAdvanced:
 					a.settingsAdvanced(c)
-				default:
+				case secAutomation:
+					a.settingsAutomation(c)
+				case secSafety:
+					// Kept so tests that open it still build. The tab is gone.
 					a.settingsSafety(c)
+				default:
+					a.settingsPhones(c)
 				}
 			})
 		})
@@ -927,7 +934,6 @@ func (a *app) settingsPrivacy(c *mg.Context) {
 			}
 		})
 	})
-	a.privacyTelemetry(c)
 	if a.set.confirm {
 		switch mg.AlertDialog(c, &a.set.confirm, locales.SettingsPrivacyDeleteTitle(),
 			locales.SettingsPrivacyDeleteMessage(),
@@ -993,21 +999,12 @@ func (a *app) settingsAdvanced(c *mg.Context) {
 				settingRow(c, locales.SettingsAdvancedVideo(), v, false, nil)
 			}
 		}
-		settingRow(c, locales.SettingsAdvancedRulesFile(), locales.SettingsAdvancedRulesFileDesc(), true, func() {
-			b := button(c, locales.SettingsAdvancedEditRules(), btnOpt{})
-			if a.opt.RulesFile == "" {
-				b.Disabled(true).Tooltip(locales.SettingsAdvancedNoRulesFile())
-			} else if b.Clicked() {
-				path := a.opt.RulesFile
-				go func() {
-					if err := mygo.Shell.OpenPath(path); err != nil {
-						a.post(func() { a.toasts = append(a.toasts, locales.SettingsAdvancedRulesOpenFailed(err.Error())) })
-					}
-				}()
-			}
-		})
 	})
 	a.fileProblemNotes(c)
-	a.settingsUpdates(c)
+	ver := strings.TrimSpace(a.opt.Version)
+	if ver == "" {
+		ver = "0.0.0-dev"
+	}
+	settingRow(c, locales.SettingsAdvancedVersion(), ver, false, nil)
 	_ = p
 }

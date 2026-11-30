@@ -358,8 +358,11 @@ func TestAutomaticUpdateDoesNotRetryAFailure(t *testing.T) {
 	tt := mg.NewTester(ut.view, 1280, 820)
 	ut.page, ut.set.sec = pageSettings, secAdvanced
 	tt.Frame()
-	if !hasText(tt, "The last try failed: the new version did not start") {
-		t.Errorf("Settings does not say why: %q", tt.Texts())
+	if hasText(tt, "The last try failed: the new version did not start") || hasText(tt, "Update automatically") {
+		t.Errorf("Settings still offers updates: %q", tt.Texts())
+	}
+	if !hasText(tt, "Version") || !hasText(tt, "2026.1107.1") {
+		t.Errorf("Settings does not show the version: %q", tt.Texts())
 	}
 }
 
@@ -470,15 +473,11 @@ func TestWhatsNewAfterAnUpdate(t *testing.T) {
 	if st := ut.u.State(); st.NotesFrom != "" {
 		t.Errorf("state %+v", st)
 	}
-	// Settings › Advanced shows this version's notes again.
+	// Settings › Advanced no longer has What's new.
 	ut.page, ut.set.sec = pageSettings, secAdvanced
 	tt.Frame()
-	if err := tt.Click("Show what's new"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if !hasText(tt, "Pinky updates itself") {
-		t.Errorf("Settings' What's new: %q", tt.Texts())
+	if hasText(tt, "Show what's new") {
+		t.Fatalf("Settings still has What's new: %q", tt.Texts())
 	}
 }
 
@@ -842,42 +841,13 @@ func TestCompanionWaitsWhileAnAgentWorks(t *testing.T) {
 
 func TestSettingsCheckNow(t *testing.T) {
 	ut := newUpdateTest(t, fakeapi.Companion)
-	var saved []Settings
-	ut.opt.OnSettings = func(_, s Settings) { saved = append(saved, s) }
 	ut.page, ut.set.sec = pageSettings, secAdvanced
 	tt := mg.NewTester(ut.view, 1280, 820)
-	if !hasText(tt, "Update automatically") || !hasText(tt, "Pinky 2026.1107.1") {
+	if hasText(tt, "Update automatically") || hasText(tt, "Check now") || hasText(tt, "What's new") {
+		t.Fatalf("Settings › Advanced still has updates: %q", tt.Texts())
+	}
+	if !hasText(tt, "Version") || !hasText(tt, ut.opt.Version) {
 		t.Fatalf("Settings › Advanced: %q", tt.Texts())
-	}
-	if err := tt.Click("Check now"); err != nil {
-		t.Fatal(err)
-	}
-	ut.waitFor(t, "the check", func() bool { return !ut.upd.checking })
-	tt.Frame()
-	if !hasText(tt, "Pinky 2026.1107.2 is available.") {
-		t.Errorf("after Check now: %q", tt.Texts())
-	}
-	if err := tt.Click("Update automatically"); err != nil {
-		t.Fatal(err)
-	}
-	if len(saved) != 1 || saved[0].AutoUpdate {
-		t.Errorf("turning automatic updates off saved %+v", saved)
-	}
-
-	// The same version: up to date, said once.
-	ut.u.Version = "2026.1107.2"
-	ut.upd.rel = nil
-	ut.checkUpdate(true)
-	ut.waitFor(t, "the check", func() bool { return !ut.upd.checking })
-	tt.Frame()
-	if !hasText(tt, "Pinky is up to date") || !hasText(tt, "Up to date. Checked just now.") {
-		t.Errorf("up to date: %q", tt.Texts())
-	}
-	// A development build.
-	ut.u.Version, ut.opt.Version = update.DevVersion, update.DevVersion
-	tt.Frame()
-	if !hasText(tt, "Development builds don't update themselves.") {
-		t.Errorf("a development build: %q", tt.Texts())
 	}
 }
 

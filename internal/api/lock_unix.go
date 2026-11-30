@@ -34,6 +34,22 @@ func lock(path string) (*os.File, error) {
 	return f, nil
 }
 
+// legacyLocked reports whether another process holds the data lock at path.
+// A missing lock is not held.
+func legacyLocked(path string) bool {
+	f, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	err = syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+	if err != nil {
+		return true
+	}
+	_ = syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
+	return false
+}
+
 // ownPrivateDir reports whether dir is a folder of this user's that only
 // they can reach (mode 0700), as /run/user/<uid> is.
 func ownPrivateDir(dir string) bool {

@@ -24,7 +24,7 @@ var caskTemplate = template.Must(template.New("cask").Parse(`cask "pinky" do
          intel: "{{.Intel}}"
 
   url "https://github.com/{{.Repo}}/releases/download/v#{version}/pinky-#{version}-darwin-#{arch}.zip"
-  name "Pinky"
+  name "OhoPinky"
   desc "Let AI agents use your phone, with you in the loop"
   homepage "https://github.com/{{.Repo}}"
 
@@ -36,19 +36,19 @@ var caskTemplate = template.Must(template.New("cask").Parse(`cask "pinky" do
   auto_updates true
   depends_on macos: :ventura
 
-  app "Pinky.app"
+  app "OhoPinky.app"
   command_wrapper "pinkyctl",
-                  executable: "#{appdir}/Pinky.app/Contents/MacOS/Pinky"
+                  executable: "#{appdir}/OhoPinky.app/Contents/MacOS/OhoPinky"
 
-  uninstall quit: "app.pinky.desktop"
+  uninstall quit: "ink.xcl.ohopinky"
 
   zap trash: [
-    "~/Library/Application Support/Pinky",
-    "~/Library/Caches/app.pinky.desktop",
-    "~/Library/HTTPStorages/app.pinky.desktop",
-    "~/Library/Logs/Pinky",
-    "~/Library/Preferences/app.pinky.desktop.plist",
-    "~/Library/Saved Application State/app.pinky.desktop.savedState",
+    "~/Library/Application Support/OhoPinky",
+    "~/Library/Caches/ink.xcl.ohopinky",
+    "~/Library/HTTPStorages/ink.xcl.ohopinky",
+    "~/Library/Logs/OhoPinky",
+    "~/Library/Preferences/ink.xcl.ohopinky.plist",
+    "~/Library/Saved Application State/ink.xcl.ohopinky.savedState",
   ]
 
   caveats <<~EOS

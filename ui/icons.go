@@ -109,4 +109,14 @@ var (
 	icSlidersOn  = mingcute("settings_6_fill")
 
 	logo = mg.MustParseSVG(assets.Logo)
+
+	// brandMark is the Dock art at 256 px, shown beside the name. The SVG
+	// logo remains the fallback if that PNG cannot be decoded.
+	brandMark mg.ImageSource = logo
 )
+
+func init() {
+	if src, err := mg.DecodeImage(assets.Icon256); err == nil {
+		brandMark = src
+	}
+}

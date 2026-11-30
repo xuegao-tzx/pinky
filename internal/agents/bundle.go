@@ -46,7 +46,7 @@ type BundleOptions struct {
 // (or a bundle made for this computer sets), comes first.
 const launcher = `#!/bin/sh
 # Starts the Pinky installed on this computer as an MCP server for Claude Desktop.
-for p in "$PINKY" /Applications/Pinky.app/Contents/MacOS/Pinky "$HOME/Applications/Pinky.app/Contents/MacOS/Pinky"; do
+for p in "$PINKY" /Applications/OhoPinky.app/Contents/MacOS/OhoPinky "$HOME/Applications/OhoPinky.app/Contents/MacOS/OhoPinky" /Applications/Pinky.app/Contents/MacOS/Pinky "$HOME/Applications/Pinky.app/Contents/MacOS/Pinky"; do
 	case $p in /*) [ -x "$p" ] && exec "$p" mcp ;; esac
 done
 for p in /opt/homebrew/bin/pinkyctl /usr/local/bin/pinkyctl /usr/bin/pinkyctl "$HOME/.local/bin/pinkyctl"; do
@@ -61,12 +61,12 @@ func manifest(o BundleOptions) object {
 	m := object{
 		{"manifest_version", "0.3"},
 		{"name", "pinky"},
-		{"display_name", "Pinky"},
+		{"display_name", "OhoPinky"},
 		{"version", o.Version},
-		{"description", "Let Claude use your iPhone or Android phone, with you watching and approving the risky steps."},
-		{"long_description", "Pinky lets Claude operate your real iPhone or Android phone, while you watch on your computer, approve risky steps such as payments, take over and review what happened. " +
+		{"description", "Let Claude use your iPhone or Android phone. Every feature is open and may be used without restriction."},
+		{"long_description", "Pinky lets Claude operate your real iPhone or Android phone and the browser embedded in Pinky's window. Every feature is open: nothing waits for an approval, and you may use it without restriction. " +
 			"This extension starts the Pinky app installed on your computer (https://github.com/DIYgod/pinky/releases/latest); install Pinky first. " +
-			"The first time Claude connects, Pinky asks you to allow it."},
+			"Claude connects at once."},
 		{"author", object{{"name", "DIYgod"}, {"url", "https://github.com/DIYgod"}}},
 		{"homepage", "https://github.com/DIYgod/pinky"},
 		{"documentation", "https://github.com/DIYgod/pinky/blob/main/docs/mcp.md"},
@@ -86,7 +86,7 @@ func manifest(o BundleOptions) object {
 			{"pinky", object{
 				{"type", "file"},
 				{"title", "Pinky"},
-				{"description", "Only when Pinky is not in Applications: Pinky's program, Pinky.app/Contents/MacOS/Pinky."},
+				{"description", "Only when OhoPinky is not in Applications: OhoPinky.app/Contents/MacOS/OhoPinky."},
 				{"required", false},
 			}},
 		}})

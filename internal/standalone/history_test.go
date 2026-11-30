@@ -86,12 +86,13 @@ func TestHistory(t *testing.T) {
 		recorded(1)
 		h.core.Dismiss()
 
-		// One that reaches its step limit: the gateway calls it failed, the
-		// screens stopped.
-		turns(func(string, *http.Request) map[string]any { return call("t1", "phone_observe", nil) })
+		// One the model cannot finish. A step cap does not end it.
+		turns(func(string, *http.Request) map[string]any {
+			return call("t2", "finish", map[string]any{"outcome": "failed", "summary": "Could not count."})
+		})
 		start("Count to one", map[string]any{"max_steps": 1})
 		st = sub.until("the second task's end", ended)
-		if st.Agent.End != string(pilot.StepLimit) {
+		if st.Agent.End != string(pilot.Failed) {
 			t.Fatalf("second task: %+v", st.Agent)
 		}
 		second := st.Task.ID
@@ -123,7 +124,7 @@ func TestHistory(t *testing.T) {
 			id, state, outcome, end string
 		}{
 			{third, "stopped", OutcomeStopped, "stopped"},
-			{second, "failed", OutcomeStopped, "steps"},
+			{second, "failed", OutcomeFailed, "failed"},
 			{first, "done", OutcomeDone, "done"},
 		}
 		for i, w := range want {
@@ -184,7 +185,7 @@ func TestHistory(t *testing.T) {
 
 	// The history and the agent's records stay.
 	c := open()
-	if got, agents := outcomes(c); len(got) != 3 || agents != 3 || got[0] != OutcomeStopped || got[1] != OutcomeStopped ||
+	if got, agents := outcomes(c); len(got) != 3 || agents != 3 || got[0] != OutcomeStopped || got[1] != OutcomeFailed ||
 		got[2] != OutcomeDone {
 		t.Fatalf("after a restart: %v, %d with the agent's end", got, agents)
 	}

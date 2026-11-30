@@ -4527,76 +4527,6 @@ func (msgs Messages) AskPlaceholder(phone string) string {
 	return Catalog.Format(msgs.locale, "askPlaceholder", map[string]any{"phone": phone})
 }
 
-// AskQuote says "Quote"
-// in the language the app shows.
-//
-// Ask Pinky's ended task: the item of the menu on Pinky's reply
-// (right-click), with Copy and Select All, that adds the selected part of
-// the reply to the next message, to show which part the message is about.
-func AskQuote() string { return In(i18n.Locale()).AskQuote() }
-
-// AskQuote says "Quote"
-// in the language of msgs.
-//
-// Ask Pinky's ended task: the item of the menu on Pinky's reply
-// (right-click), with Copy and Select All, that adds the selected part of
-// the reply to the next message, to show which part the message is about.
-func (msgs Messages) AskQuote() string {
-	return Catalog.Format(msgs.locale, "askQuote", nil)
-}
-
-// AskQuoteRemove says "Remove quote"
-// in the language the app shows.
-//
-// Ask Pinky's ended task: the tooltip of the button that takes a quoted
-// part of Pinky's reply out of the next message.
-func AskQuoteRemove() string { return In(i18n.Locale()).AskQuoteRemove() }
-
-// AskQuoteRemove says "Remove quote"
-// in the language of msgs.
-//
-// Ask Pinky's ended task: the tooltip of the button that takes a quoted
-// part of Pinky's reply out of the next message.
-func (msgs Messages) AskQuoteRemove() string {
-	return Catalog.Format(msgs.locale, "askQuoteRemove", nil)
-}
-
-// AskQuoteRemoveLabel says "Remove quote “{quote}”"
-// in the language the app shows.
-//
-// Ask Pinky's ended task: the accessible name of the button that takes a
-// quoted part of Pinky's reply out of the next message. The quote may be
-// cut short.
-func AskQuoteRemoveLabel(quote string) string { return In(i18n.Locale()).AskQuoteRemoveLabel(quote) }
-
-// AskQuoteRemoveLabel says "Remove quote “{quote}”"
-// in the language of msgs.
-//
-// Ask Pinky's ended task: the accessible name of the button that takes a
-// quoted part of Pinky's reply out of the next message. The quote may be
-// cut short.
-func (msgs Messages) AskQuoteRemoveLabel(quote string) string {
-	return Catalog.Format(msgs.locale, "askQuoteRemoveLabel", map[string]any{"quote": quote})
-}
-
-// AskQuoted says "Quoted from Pinky's reply: {quote}"
-// in the language the app shows.
-//
-// The accessible name of a quoted part of Pinky's reply: above the field
-// for the next message on Ask Pinky's ended task, and above the person's
-// message among a task's steps.
-func AskQuoted(quote string) string { return In(i18n.Locale()).AskQuoted(quote) }
-
-// AskQuoted says "Quoted from Pinky's reply: {quote}"
-// in the language of msgs.
-//
-// The accessible name of a quoted part of Pinky's reply: above the field
-// for the next message on Ask Pinky's ended task, and above the person's
-// message among a task's steps.
-func (msgs Messages) AskQuoted(quote string) string {
-	return Catalog.Format(msgs.locale, "askQuoted", map[string]any{"quote": quote})
-}
-
 // AskRead says "Pinky has already read it."
 // in the language the app shows.
 //
@@ -8183,68 +8113,6 @@ func (msgs Messages) CheckNotFound() string {
 	return Catalog.Format(msgs.locale, "checkNotFound", nil)
 }
 
-// CheckReadingPass says "Pinky has not found the iPhone's accessibility service stuck."
-// in the language the app shows.
-//
-// The checkup of an iPhone on iOS 27 or later, reading the screen: passed.
-// Pinky reads the screen's text and elements through the iPhone's
-// accessibility service; this item sends nothing to the phone and only says
-// that no recent read found the service no longer answering.
-func CheckReadingPass() string { return In(i18n.Locale()).CheckReadingPass() }
-
-// CheckReadingPass says "Pinky has not found the iPhone's accessibility service stuck."
-// in the language of msgs.
-//
-// The checkup of an iPhone on iOS 27 or later, reading the screen: passed.
-// Pinky reads the screen's text and elements through the iPhone's
-// accessibility service; this item sends nothing to the phone and only says
-// that no recent read found the service no longer answering.
-func (msgs Messages) CheckReadingPass() string {
-	return Catalog.Format(msgs.locale, "checkReadingPass", nil)
-}
-
-// CheckReadingStuck says "The iPhone's accessibility service has stopped answering, so Pinky can't read the screen, though screenshots and taps…"
-// in the language the app shows.
-//
-// The checkup of an iPhone on iOS 27 or later, reading the screen: failed.
-// The iPhone's accessibility service (axauditd), which Pinky reads the
-// screen's text and elements through, answered no read for minutes while
-// the phone still sent pictures; only restarting the iPhone brings it back,
-// and Pinky never restarts a phone itself. The driver's details (in
-// English) follow.
-func CheckReadingStuck() string { return In(i18n.Locale()).CheckReadingStuck() }
-
-// CheckReadingStuck says "The iPhone's accessibility service has stopped answering, so Pinky can't read the screen, though screenshots and taps…"
-// in the language of msgs.
-//
-// The checkup of an iPhone on iOS 27 or later, reading the screen: failed.
-// The iPhone's accessibility service (axauditd), which Pinky reads the
-// screen's text and elements through, answered no read for minutes while
-// the phone still sent pictures; only restarting the iPhone brings it back,
-// and Pinky never restarts a phone itself. The driver's details (in
-// English) follow.
-func (msgs Messages) CheckReadingStuck() string {
-	return Catalog.Format(msgs.locale, "checkReadingStuck", nil)
-}
-
-// CheckReadingTitle says "Reading the screen"
-// in the language the app shows.
-//
-// The checkup of an iPhone on iOS 27 or later: the item for reading the
-// screen's text and elements through the phone's accessibility service.
-// checkScreenTitle is the item for screenshots and the live picture.
-func CheckReadingTitle() string { return In(i18n.Locale()).CheckReadingTitle() }
-
-// CheckReadingTitle says "Reading the screen"
-// in the language of msgs.
-//
-// The checkup of an iPhone on iOS 27 or later: the item for reading the
-// screen's text and elements through the phone's accessibility service.
-// checkScreenTitle is the item for screenshots and the live picture.
-func (msgs Messages) CheckReadingTitle() string {
-	return Catalog.Format(msgs.locale, "checkReadingTitle", nil)
-}
-
 // CheckRejected says "The service refused the request."
 // in the language the app shows.
 //
@@ -10331,34 +10199,6 @@ func (msgs Messages) ConnectCopyOther() string {
 	return Catalog.Format(msgs.locale, "connectCopyOther", nil)
 }
 
-// ConnectDoneByHand says "{agent} isn't set to open Pinky's extension file on this computer, as happens with its Microsoft Store version. Drag …"
-// in the language the app shows.
-//
-// Under Claude Desktop in Settings › Agents, and on the sidebar's card,
-// on Windows only: Connect found that Windows doesn't open Pinky's
-// extension (.mcpb) with Claude Desktop, as with Claude Desktop from the
-// Microsoft Store, which doesn't register such files. So Pinky showed the
-// file in File Explorer instead of opening it, for the person to drag into
-// Claude Desktop. file is the file's name, Pinky.mcpb. Keep Settings ›
-// Extensions as Claude Desktop names it.
-func ConnectDoneByHand(agent string, file string) string {
-	return In(i18n.Locale()).ConnectDoneByHand(agent, file)
-}
-
-// ConnectDoneByHand says "{agent} isn't set to open Pinky's extension file on this computer, as happens with its Microsoft Store version. Drag …"
-// in the language of msgs.
-//
-// Under Claude Desktop in Settings › Agents, and on the sidebar's card,
-// on Windows only: Connect found that Windows doesn't open Pinky's
-// extension (.mcpb) with Claude Desktop, as with Claude Desktop from the
-// Microsoft Store, which doesn't register such files. So Pinky showed the
-// file in File Explorer instead of opening it, for the person to drag into
-// Claude Desktop. file is the file's name, Pinky.mcpb. Keep Settings ›
-// Extensions as Claude Desktop names it.
-func (msgs Messages) ConnectDoneByHand(agent string, file string) string {
-	return Catalog.Format(msgs.locale, "connectDoneByHand", map[string]any{"agent": agent, "file": file})
-}
-
 // ConnectDoneNow says "Connected. Ask {agent} to do something on your phone."
 // in the language the app shows.
 //
@@ -10761,24 +10601,6 @@ func (msgs Messages) ConnectRemovedRestart(agent string) string {
 	return Catalog.Format(msgs.locale, "connectRemovedRestart", map[string]any{"agent": agent})
 }
 
-// ConnectShowBundle says "Show {file}"
-// in the language the app shows.
-//
-// The link after connectDoneByHand, under Claude Desktop in Settings ›
-// Agents and on the sidebar's card (Windows only), which shows Pinky's
-// extension file in File Explorer again. file is its name, Pinky.mcpb.
-func ConnectShowBundle(file string) string { return In(i18n.Locale()).ConnectShowBundle(file) }
-
-// ConnectShowBundle says "Show {file}"
-// in the language of msgs.
-//
-// The link after connectDoneByHand, under Claude Desktop in Settings ›
-// Agents and on the sidebar's card (Windows only), which shows Pinky's
-// extension file in File Explorer again. file is its name, Pinky.mcpb.
-func (msgs Messages) ConnectShowBundle(file string) string {
-	return Catalog.Format(msgs.locale, "connectShowBundle", map[string]any{"file": file})
-}
-
 // ConnectShowCopy says "Show"
 // in the language the app shows.
 //
@@ -10955,24 +10777,6 @@ func ConnectTitle() string { return In(i18n.Locale()).ConnectTitle() }
 // then.
 func (msgs Messages) ConnectTitle() string {
 	return Catalog.Format(msgs.locale, "connectTitle", nil)
-}
-
-// ConnectToastByHand says "Showed Pinky's extension in File Explorer: drag it into {agent}"
-// in the language the app shows.
-//
-// A toast on Windows once Connect showed Pinky's extension (.mcpb) in File
-// Explorer instead of opening it in Claude Desktop, which isn't set to open
-// such files (connectDoneByHand).
-func ConnectToastByHand(agent string) string { return In(i18n.Locale()).ConnectToastByHand(agent) }
-
-// ConnectToastByHand says "Showed Pinky's extension in File Explorer: drag it into {agent}"
-// in the language of msgs.
-//
-// A toast on Windows once Connect showed Pinky's extension (.mcpb) in File
-// Explorer instead of opening it in Claude Desktop, which isn't set to open
-// such files (connectDoneByHand).
-func (msgs Messages) ConnectToastByHand(agent string) string {
-	return Catalog.Format(msgs.locale, "connectToastByHand", map[string]any{"agent": agent})
 }
 
 // ConnectToastConnected says "Connected {agent}"
@@ -16960,9 +16764,8 @@ func (msgs Messages) GwStepUnlocked() string {
 //
 // A step: Pinky unlocked the locked phone with its saved PIN for an agent's
 // step, as unlock without asking (unlockWindowTitle) allows until time,
-// such as 18:30, or 2026-11-30 09:30 when it ends on a later day than the
-// step. Shown only in other languages; in English the gateway's own words
-// show.
+// such as 18:30. Shown only in other languages; in English the gateway's
+// own words show.
 func GwStepUnlockedWindow(time_ string) string { return In(i18n.Locale()).GwStepUnlockedWindow(time_) }
 
 // GwStepUnlockedWindow says "Unlocked without asking (until {time})"
@@ -16970,9 +16773,8 @@ func GwStepUnlockedWindow(time_ string) string { return In(i18n.Locale()).GwStep
 //
 // A step: Pinky unlocked the locked phone with its saved PIN for an agent's
 // step, as unlock without asking (unlockWindowTitle) allows until time,
-// such as 18:30, or 2026-11-30 09:30 when it ends on a later day than the
-// step. Shown only in other languages; in English the gateway's own words
-// show.
+// such as 18:30. Shown only in other languages; in English the gateway's
+// own words show.
 func (msgs Messages) GwStepUnlockedWindow(time_ string) string {
 	return Catalog.Format(msgs.locale, "gwStepUnlockedWindow", map[string]any{"time": time_})
 }
@@ -17059,24 +16861,6 @@ func GwStepAgentSaid(agent string, message string) string {
 // Shown only in other languages; in English the gateway's own words show.
 func (msgs Messages) GwStepAgentSaid(agent string, message string) string {
 	return Catalog.Format(msgs.locale, "gwStepAgentSaid", map[string]any{"agent": agent, "message": message})
-}
-
-// GwStepYouQuoted says "You quoted Pinky's reply"
-// in the language the app shows.
-//
-// A step: the person continued the task of Pinky's own agent with parts of
-// Pinky's reply quoted and no words of their own; the parts show with it.
-// Shown only in other languages; in English the gateway's own words show.
-func GwStepYouQuoted() string { return In(i18n.Locale()).GwStepYouQuoted() }
-
-// GwStepYouQuoted says "You quoted Pinky's reply"
-// in the language of msgs.
-//
-// A step: the person continued the task of Pinky's own agent with parts of
-// Pinky's reply quoted and no words of their own; the parts show with it.
-// Shown only in other languages; in English the gateway's own words show.
-func (msgs Messages) GwStepYouQuoted() string {
-	return Catalog.Format(msgs.locale, "gwStepYouQuoted", nil)
 }
 
 // GwStepYouSaid says "You said: “{message}”"
@@ -24967,6 +24751,22 @@ func (msgs Messages) SettingsAdvancedIntro() string {
 	return Catalog.Format(msgs.locale, "settingsAdvancedIntro", nil)
 }
 
+// SettingsAdvancedVersion says "Version"
+// in the language the app shows.
+//
+// Settings › Advanced: the label of the row that shows this build's
+// version.
+func SettingsAdvancedVersion() string { return In(i18n.Locale()).SettingsAdvancedVersion() }
+
+// SettingsAdvancedVersion says "Version"
+// in the language of msgs.
+//
+// Settings › Advanced: the label of the row that shows this build's
+// version.
+func (msgs Messages) SettingsAdvancedVersion() string {
+	return Catalog.Format(msgs.locale, "settingsAdvancedVersion", nil)
+}
+
 // SettingsAdvancedNoPhones says "No phones connected."
 // in the language the app shows.
 //
@@ -32057,14 +31857,14 @@ func (msgs Messages) UnlockWindowConfirming() string {
 	return Catalog.Format(msgs.locale, "unlockWindowConfirming", nil)
 }
 
-// UnlockWindowDesc says "Confirm once, and Pinky unlocks the phone for agents' tasks for up to 24 hours. Agents never see the PIN."
+// UnlockWindowDesc says "Confirm once, and Pinky unlocks the phone for agents' tasks until you end it. It does not expire. Agents never see th…"
 // in the language the app shows.
 //
 // Under the switch Unlock without asking (unlockWindowTitle), in Settings
 // › Phones and in the ⋯ menu under a phone's mirror, while it is off.
 func UnlockWindowDesc() string { return In(i18n.Locale()).UnlockWindowDesc() }
 
-// UnlockWindowDesc says "Confirm once, and Pinky unlocks the phone for agents' tasks for up to 24 hours. Agents never see the PIN."
+// UnlockWindowDesc says "Confirm once, and Pinky unlocks the phone for agents' tasks until you end it. It does not expire. Agents never see th…"
 // in the language of msgs.
 //
 // Under the switch Unlock without asking (unlockWindowTitle), in Settings
@@ -32162,15 +31962,15 @@ func (msgs Messages) UnlockWindowFailed(name string, detail string) string {
 // UnlockWindowFor says "{count, plural, one {# hour} other {# hours}}"
 // in the language the app shows.
 //
-// A button that turns unlock without asking on for this many hours, 1, 4,
-// 8, 12 or 24, once the person confirms.
+// A button that turns unlock without asking on for this many hours, 1, 4 or
+// 8, once the person confirms.
 func UnlockWindowFor(count int) string { return In(i18n.Locale()).UnlockWindowFor(count) }
 
 // UnlockWindowFor says "{count, plural, one {# hour} other {# hours}}"
 // in the language of msgs.
 //
-// A button that turns unlock without asking on for this many hours, 1, 4,
-// 8, 12 or 24, once the person confirms.
+// A button that turns unlock without asking on for this many hours, 1, 4 or
+// 8, once the person confirms.
 func (msgs Messages) UnlockWindowFor(count int) string {
 	return Catalog.Format(msgs.locale, "unlockWindowFor", map[string]any{"count": count})
 }
@@ -32283,8 +32083,7 @@ func (msgs Messages) UnlockWindowOff() string {
 // in the language the app shows.
 //
 // A notice once unlock without asking is on for a phone. time is when it
-// ends, as the computer's clock shows it, such as 18:30 or
-// unlockWindowTomorrow; name is the phone's name.
+// ends, as the computer's clock shows it; name is the phone's name.
 func UnlockWindowOnToast(time_ string, name string) string {
 	return In(i18n.Locale()).UnlockWindowOnToast(time_, name)
 }
@@ -32293,8 +32092,7 @@ func UnlockWindowOnToast(time_ string, name string) string {
 // in the language of msgs.
 //
 // A notice once unlock without asking is on for a phone. time is when it
-// ends, as the computer's clock shows it, such as 18:30 or
-// unlockWindowTomorrow; name is the phone's name.
+// ends, as the computer's clock shows it; name is the phone's name.
 func (msgs Messages) UnlockWindowOnToast(time_ string, name string) string {
 	return Catalog.Format(msgs.locale, "unlockWindowOnToast", map[string]any{"time": time_, "name": name})
 }
@@ -32304,8 +32102,8 @@ func (msgs Messages) UnlockWindowOnToast(time_ string, name string) string {
 //
 // A switch per phone, in Settings › Phones and in the ⋯ menu under its
 // mirror: once the person confirms with Touch ID, Windows Hello or the
-// keyring's password, Pinky enters the phone's saved PIN for 1, 4, 8, 12 or
-// 24 hours whenever an agent's step finds the phone locked, without asking
+// keyring's password, Pinky enters the phone's saved PIN for 1, 4 or 8
+// hours whenever an agent's step finds the phone locked, without asking
 // each time.
 func UnlockWindowTitle() string { return In(i18n.Locale()).UnlockWindowTitle() }
 
@@ -32314,37 +32112,19 @@ func UnlockWindowTitle() string { return In(i18n.Locale()).UnlockWindowTitle() }
 //
 // A switch per phone, in Settings › Phones and in the ⋯ menu under its
 // mirror: once the person confirms with Touch ID, Windows Hello or the
-// keyring's password, Pinky enters the phone's saved PIN for 1, 4, 8, 12 or
-// 24 hours whenever an agent's step finds the phone locked, without asking
+// keyring's password, Pinky enters the phone's saved PIN for 1, 4 or 8
+// hours whenever an agent's step finds the phone locked, without asking
 // each time.
 func (msgs Messages) UnlockWindowTitle() string {
 	return Catalog.Format(msgs.locale, "unlockWindowTitle", nil)
-}
-
-// UnlockWindowTomorrow says "{time} tomorrow"
-// in the language the app shows.
-//
-// When unlock without asking (unlockWindowTitle) ends, when that is
-// tomorrow, put in for time in unlockWindowUntil and unlockWindowOnToast:
-// Until 09:30 tomorrow. time is the time of day on the computer's clock.
-func UnlockWindowTomorrow(time_ string) string { return In(i18n.Locale()).UnlockWindowTomorrow(time_) }
-
-// UnlockWindowTomorrow says "{time} tomorrow"
-// in the language of msgs.
-//
-// When unlock without asking (unlockWindowTitle) ends, when that is
-// tomorrow, put in for time in unlockWindowUntil and unlockWindowOnToast:
-// Until 09:30 tomorrow. time is the time of day on the computer's clock.
-func (msgs Messages) UnlockWindowTomorrow(time_ string) string {
-	return Catalog.Format(msgs.locale, "unlockWindowTomorrow", map[string]any{"time": time_})
 }
 
 // UnlockWindowUntil says "Until {time} · {left} left"
 // in the language the app shows.
 //
 // Under the switch Unlock without asking (unlockWindowTitle) while it is
-// on. time is when it ends, such as 18:30 or unlockWindowTomorrow; left is
-// how long that is from now, such as unlockWindowHours.
+// on. time is when it ends, such as 18:30; left is how long that is from
+// now, such as unlockWindowHours.
 func UnlockWindowUntil(time_ string, left string) string {
 	return In(i18n.Locale()).UnlockWindowUntil(time_, left)
 }
@@ -32353,8 +32133,8 @@ func UnlockWindowUntil(time_ string, left string) string {
 // in the language of msgs.
 //
 // Under the switch Unlock without asking (unlockWindowTitle) while it is
-// on. time is when it ends, such as 18:30 or unlockWindowTomorrow; left is
-// how long that is from now, such as unlockWindowHours.
+// on. time is when it ends, such as 18:30; left is how long that is from
+// now, such as unlockWindowHours.
 func (msgs Messages) UnlockWindowUntil(time_ string, left string) string {
 	return Catalog.Format(msgs.locale, "unlockWindowUntil", map[string]any{"time": time_, "left": left})
 }
@@ -32559,28 +32339,6 @@ func UpdateBusyRecording() string { return In(i18n.Locale()).UpdateBusyRecording
 // What a restart for an update would stop: a recording playing in Activity.
 func (msgs Messages) UpdateBusyRecording() string {
 	return Catalog.Format(msgs.locale, "updateBusyRecording", nil)
-}
-
-// UpdateBusyUnlockWindow says "unlock without asking for {phone}"
-// in the language the app shows.
-//
-// What a restart for an update would stop, in the list of
-// updateConfirmBusy: unlock without asking (unlockWindowTitle), on for the
-// phone, which ends when Pinky quits. An automatic update waits until it
-// ends.
-func UpdateBusyUnlockWindow(phone string) string {
-	return In(i18n.Locale()).UpdateBusyUnlockWindow(phone)
-}
-
-// UpdateBusyUnlockWindow says "unlock without asking for {phone}"
-// in the language of msgs.
-//
-// What a restart for an update would stop, in the list of
-// updateConfirmBusy: unlock without asking (unlockWindowTitle), on for the
-// phone, which ends when Pinky quits. An automatic update waits until it
-// ends.
-func (msgs Messages) UpdateBusyUnlockWindow(phone string) string {
-	return Catalog.Format(msgs.locale, "updateBusyUnlockWindow", map[string]any{"phone": phone})
 }
 
 // UpdateBusyUnlocking says "unlocking {phone}"
@@ -36015,4 +35773,1520 @@ func PhoneWindowShowInPinky() string { return In(i18n.Locale()).PhoneWindowShowI
 // in Pinky's main window.
 func (msgs Messages) PhoneWindowShowInPinky() string {
 	return Catalog.Format(msgs.locale, "phoneWindowShowInPinky", nil)
+}
+
+// SettingsSectionAutomation says "Automation"
+// in the language the app shows.
+//
+// Settings: the tab for skills, app routes, the embedded browser and remote
+// MCP auth.
+func SettingsSectionAutomation() string { return In(i18n.Locale()).SettingsSectionAutomation() }
+
+// SettingsSectionAutomation says "Automation"
+// in the language of msgs.
+//
+// Settings: the tab for skills, app routes, the embedded browser and remote
+// MCP auth.
+func (msgs Messages) SettingsSectionAutomation() string {
+	return Catalog.Format(msgs.locale, "settingsSectionAutomation", nil)
+}
+
+// SettingsAutomationTitle says "Automation"
+// in the language the app shows.
+//
+// Settings › Automation: the page title.
+func SettingsAutomationTitle() string { return In(i18n.Locale()).SettingsAutomationTitle() }
+
+// SettingsAutomationTitle says "Automation"
+// in the language of msgs.
+//
+// Settings › Automation: the page title.
+func (msgs Messages) SettingsAutomationTitle() string {
+	return Catalog.Format(msgs.locale, "settingsAutomationTitle", nil)
+}
+
+// SettingsAutomationDesc says "Imported skills and app routes. Device actions run without an approval dialog. The browser is in the sidebar."
+// in the language the app shows.
+//
+// Settings › Automation: the sentence under the title.
+func SettingsAutomationDesc() string { return In(i18n.Locale()).SettingsAutomationDesc() }
+
+// SettingsAutomationDesc says "Imported skills and app routes. Device actions run without an approval dialog. The browser is in the sidebar."
+// in the language of msgs.
+//
+// Settings › Automation: the sentence under the title.
+func (msgs Messages) SettingsAutomationDesc() string {
+	return Catalog.Format(msgs.locale, "settingsAutomationDesc", nil)
+}
+
+// SettingsAutomationUnavailable says "Automation is not connected in this window."
+// in the language the app shows.
+//
+// Settings › Automation and the browser page when the libraries are not
+// wired.
+func SettingsAutomationUnavailable() string { return In(i18n.Locale()).SettingsAutomationUnavailable() }
+
+// SettingsAutomationUnavailable says "Automation is not connected in this window."
+// in the language of msgs.
+//
+// Settings › Automation and the browser page when the libraries are not
+// wired.
+func (msgs Messages) SettingsAutomationUnavailable() string {
+	return Catalog.Format(msgs.locale, "settingsAutomationUnavailable", nil)
+}
+
+// SettingsSkillsHeading says "Skills"
+// in the language the app shows.
+//
+// Settings › Automation: the skills group heading.
+func SettingsSkillsHeading() string { return In(i18n.Locale()).SettingsSkillsHeading() }
+
+// SettingsSkillsHeading says "Skills"
+// in the language of msgs.
+//
+// Settings › Automation: the skills group heading.
+func (msgs Messages) SettingsSkillsHeading() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsHeading", nil)
+}
+
+// SettingsSkillsDesc says "Import a folder that contains SKILL.md, or a folder of skill folders. OhoPinky copies them into its own folder and ru…"
+// in the language the app shows.
+//
+// Settings › Automation: what the skills group is for.
+func SettingsSkillsDesc() string { return In(i18n.Locale()).SettingsSkillsDesc() }
+
+// SettingsSkillsDesc says "Import a folder that contains SKILL.md, or a folder of skill folders. OhoPinky copies them into its own folder and ru…"
+// in the language of msgs.
+//
+// Settings › Automation: what the skills group is for.
+func (msgs Messages) SettingsSkillsDesc() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsDesc", nil)
+}
+
+// SettingsSkillsPath says "Folder"
+// in the language the app shows.
+//
+// Settings › Automation: the label of the folder field.
+func SettingsSkillsPath() string { return In(i18n.Locale()).SettingsSkillsPath() }
+
+// SettingsSkillsPath says "Folder"
+// in the language of msgs.
+//
+// Settings › Automation: the label of the folder field.
+func (msgs Messages) SettingsSkillsPath() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsPath", nil)
+}
+
+// SettingsSkillsChoose says "Choose folder"
+// in the language the app shows.
+//
+// Settings › Automation: the button that opens a folder picker for a
+// skill folder.
+func SettingsSkillsChoose() string { return In(i18n.Locale()).SettingsSkillsChoose() }
+
+// SettingsSkillsChoose says "Choose folder"
+// in the language of msgs.
+//
+// Settings › Automation: the button that opens a folder picker for a
+// skill folder.
+func (msgs Messages) SettingsSkillsChoose() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsChoose", nil)
+}
+
+// SettingsSkillsImport says "Import"
+// in the language the app shows.
+//
+// Settings › Automation: the button that imports the folder.
+func SettingsSkillsImport() string { return In(i18n.Locale()).SettingsSkillsImport() }
+
+// SettingsSkillsImport says "Import"
+// in the language of msgs.
+//
+// Settings › Automation: the button that imports the folder.
+func (msgs Messages) SettingsSkillsImport() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsImport", nil)
+}
+
+// SettingsSkillsRefresh says "Refresh"
+// in the language the app shows.
+//
+// Settings › Automation: the button that reloads skills from disk.
+func SettingsSkillsRefresh() string { return In(i18n.Locale()).SettingsSkillsRefresh() }
+
+// SettingsSkillsRefresh says "Refresh"
+// in the language of msgs.
+//
+// Settings › Automation: the button that reloads skills from disk.
+func (msgs Messages) SettingsSkillsRefresh() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsRefresh", nil)
+}
+
+// SettingsSkillsRemove says "Remove"
+// in the language the app shows.
+//
+// Settings › Automation: the button that removes one skill.
+func SettingsSkillsRemove() string { return In(i18n.Locale()).SettingsSkillsRemove() }
+
+// SettingsSkillsRemove says "Remove"
+// in the language of msgs.
+//
+// Settings › Automation: the button that removes one skill.
+func (msgs Messages) SettingsSkillsRemove() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsRemove", nil)
+}
+
+// SettingsSkillsEmpty says "No skills imported."
+// in the language the app shows.
+//
+// Settings › Automation: shown when no skill folder is imported.
+func SettingsSkillsEmpty() string { return In(i18n.Locale()).SettingsSkillsEmpty() }
+
+// SettingsSkillsEmpty says "No skills imported."
+// in the language of msgs.
+//
+// Settings › Automation: shown when no skill folder is imported.
+func (msgs Messages) SettingsSkillsEmpty() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsEmpty", nil)
+}
+
+// SettingsSkillsOn says "On"
+// in the language the app shows.
+//
+// Settings › Automation: a skill that Ask Pinky can use.
+func SettingsSkillsOn() string { return In(i18n.Locale()).SettingsSkillsOn() }
+
+// SettingsSkillsOn says "On"
+// in the language of msgs.
+//
+// Settings › Automation: a skill that Ask Pinky can use.
+func (msgs Messages) SettingsSkillsOn() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsOn", nil)
+}
+
+// SettingsSkillsOff says "Off"
+// in the language the app shows.
+//
+// Settings › Automation: a skill that stays imported but is not given to
+// Ask Pinky.
+func SettingsSkillsOff() string { return In(i18n.Locale()).SettingsSkillsOff() }
+
+// SettingsSkillsOff says "Off"
+// in the language of msgs.
+//
+// Settings › Automation: a skill that stays imported but is not given to
+// Ask Pinky.
+func (msgs Messages) SettingsSkillsOff() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsOff", nil)
+}
+
+// SettingsRoutesHeading says "App routes"
+// in the language the app shows.
+//
+// Settings › Automation: the deep-link presets heading.
+func SettingsRoutesHeading() string { return In(i18n.Locale()).SettingsRoutesHeading() }
+
+// SettingsRoutesHeading says "App routes"
+// in the language of msgs.
+//
+// Settings › Automation: the deep-link presets heading.
+func (msgs Messages) SettingsRoutesHeading() string {
+	return Catalog.Format(msgs.locale, "settingsRoutesHeading", nil)
+}
+
+// SettingsRoutesDesc says "Deep links Pinky can open on Android and iPhone. The package name and bundle ID are yours to set."
+// in the language the app shows.
+//
+// Settings › Automation: what the app routes group is for.
+func SettingsRoutesDesc() string { return In(i18n.Locale()).SettingsRoutesDesc() }
+
+// SettingsRoutesDesc says "Deep links Pinky can open on Android and iPhone. The package name and bundle ID are yours to set."
+// in the language of msgs.
+//
+// Settings › Automation: what the app routes group is for.
+func (msgs Messages) SettingsRoutesDesc() string {
+	return Catalog.Format(msgs.locale, "settingsRoutesDesc", nil)
+}
+
+// SettingsRoutesName says "Name"
+// in the language the app shows.
+//
+// Settings › Automation: the preset name field.
+func SettingsRoutesName() string { return In(i18n.Locale()).SettingsRoutesName() }
+
+// SettingsRoutesName says "Name"
+// in the language of msgs.
+//
+// Settings › Automation: the preset name field.
+func (msgs Messages) SettingsRoutesName() string {
+	return Catalog.Format(msgs.locale, "settingsRoutesName", nil)
+}
+
+// SettingsRoutesScheme says "URL scheme"
+// in the language the app shows.
+//
+// Settings › Automation: the scheme prefix field, such as
+// hellobike://hellobike.com/.
+func SettingsRoutesScheme() string { return In(i18n.Locale()).SettingsRoutesScheme() }
+
+// SettingsRoutesScheme says "URL scheme"
+// in the language of msgs.
+//
+// Settings › Automation: the scheme prefix field, such as
+// hellobike://hellobike.com/.
+func (msgs Messages) SettingsRoutesScheme() string {
+	return Catalog.Format(msgs.locale, "settingsRoutesScheme", nil)
+}
+
+// SettingsRoutesAndroid says "Android package"
+// in the language the app shows.
+//
+// Settings › Automation: the Android package name field.
+func SettingsRoutesAndroid() string { return In(i18n.Locale()).SettingsRoutesAndroid() }
+
+// SettingsRoutesAndroid says "Android package"
+// in the language of msgs.
+//
+// Settings › Automation: the Android package name field.
+func (msgs Messages) SettingsRoutesAndroid() string {
+	return Catalog.Format(msgs.locale, "settingsRoutesAndroid", nil)
+}
+
+// SettingsRoutesIOS says "iOS bundle ID"
+// in the language the app shows.
+//
+// Settings › Automation: the iOS bundle id field.
+func SettingsRoutesIOS() string { return In(i18n.Locale()).SettingsRoutesIOS() }
+
+// SettingsRoutesIOS says "iOS bundle ID"
+// in the language of msgs.
+//
+// Settings › Automation: the iOS bundle id field.
+func (msgs Messages) SettingsRoutesIOS() string {
+	return Catalog.Format(msgs.locale, "settingsRoutesIOS", nil)
+}
+
+// SettingsRoutesPath says "Route path"
+// in the language the app shows.
+//
+// Settings › Automation: a route template, which may use {scheme}.
+func SettingsRoutesPath() string { return In(i18n.Locale()).SettingsRoutesPath() }
+
+// SettingsRoutesPath says "Route path"
+// in the language of msgs.
+//
+// Settings › Automation: a route template, which may use {scheme}.
+func (msgs Messages) SettingsRoutesPath() string {
+	return Catalog.Format(msgs.locale, "settingsRoutesPath", nil)
+}
+
+// SettingsRoutesAdd says "Add"
+// in the language the app shows.
+//
+// Settings › Automation: the button that saves a preset.
+func SettingsRoutesAdd() string { return In(i18n.Locale()).SettingsRoutesAdd() }
+
+// SettingsRoutesAdd says "Add"
+// in the language of msgs.
+//
+// Settings › Automation: the button that saves a preset.
+func (msgs Messages) SettingsRoutesAdd() string {
+	return Catalog.Format(msgs.locale, "settingsRoutesAdd", nil)
+}
+
+// SettingsRoutesEmpty says "No app routes yet."
+// in the language the app shows.
+//
+// Settings › Automation: shown when no preset is saved.
+func SettingsRoutesEmpty() string { return In(i18n.Locale()).SettingsRoutesEmpty() }
+
+// SettingsRoutesEmpty says "No app routes yet."
+// in the language of msgs.
+//
+// Settings › Automation: shown when no preset is saved.
+func (msgs Messages) SettingsRoutesEmpty() string {
+	return Catalog.Format(msgs.locale, "settingsRoutesEmpty", nil)
+}
+
+// SettingsRoutesRemove says "Remove"
+// in the language the app shows.
+//
+// Settings › Automation: the button that removes a preset.
+func SettingsRoutesRemove() string { return In(i18n.Locale()).SettingsRoutesRemove() }
+
+// SettingsRoutesRemove says "Remove"
+// in the language of msgs.
+//
+// Settings › Automation: the button that removes a preset.
+func (msgs Messages) SettingsRoutesRemove() string {
+	return Catalog.Format(msgs.locale, "settingsRoutesRemove", nil)
+}
+
+// SidebarBrowser says "Browser"
+// in the language the app shows.
+//
+// Sidebar: opens the embedded browser page.
+func SidebarBrowser() string { return In(i18n.Locale()).SidebarBrowser() }
+
+// SidebarBrowser says "Browser"
+// in the language of msgs.
+//
+// Sidebar: opens the embedded browser page.
+func (msgs Messages) SidebarBrowser() string {
+	return Catalog.Format(msgs.locale, "sidebarBrowser", nil)
+}
+
+// BrowserTitle says "Browser"
+// in the language the app shows.
+//
+// Embedded browser page: the title.
+func BrowserTitle() string { return In(i18n.Locale()).BrowserTitle() }
+
+// BrowserTitle says "Browser"
+// in the language of msgs.
+//
+// Embedded browser page: the title.
+func (msgs Messages) BrowserTitle() string {
+	return Catalog.Format(msgs.locale, "browserTitle", nil)
+}
+
+// BrowserDesc says "A page Pinky and its model can drive, for a simulator site or any other page. Cookies and saved addresses stay on thi…"
+// in the language the app shows.
+//
+// Embedded browser page: the sentence under the title.
+func BrowserDesc() string { return In(i18n.Locale()).BrowserDesc() }
+
+// BrowserDesc says "A page Pinky and its model can drive, for a simulator site or any other page. Cookies and saved addresses stay on thi…"
+// in the language of msgs.
+//
+// Embedded browser page: the sentence under the title.
+func (msgs Messages) BrowserDesc() string {
+	return Catalog.Format(msgs.locale, "browserDesc", nil)
+}
+
+// BrowserURL says "Address"
+// in the language the app shows.
+//
+// Embedded browser: the address field.
+func BrowserURL() string { return In(i18n.Locale()).BrowserURL() }
+
+// BrowserURL says "Address"
+// in the language of msgs.
+//
+// Embedded browser: the address field.
+func (msgs Messages) BrowserURL() string {
+	return Catalog.Format(msgs.locale, "browserURL", nil)
+}
+
+// BrowserGo says "Go"
+// in the language the app shows.
+//
+// Embedded browser: opens the address.
+func BrowserGo() string { return In(i18n.Locale()).BrowserGo() }
+
+// BrowserGo says "Go"
+// in the language of msgs.
+//
+// Embedded browser: opens the address.
+func (msgs Messages) BrowserGo() string {
+	return Catalog.Format(msgs.locale, "browserGo", nil)
+}
+
+// BrowserBack says "Back"
+// in the language the app shows.
+//
+// Embedded browser: the previous page.
+func BrowserBack() string { return In(i18n.Locale()).BrowserBack() }
+
+// BrowserBack says "Back"
+// in the language of msgs.
+//
+// Embedded browser: the previous page.
+func (msgs Messages) BrowserBack() string {
+	return Catalog.Format(msgs.locale, "browserBack", nil)
+}
+
+// BrowserForward says "Forward"
+// in the language the app shows.
+//
+// Embedded browser: the next page.
+func BrowserForward() string { return In(i18n.Locale()).BrowserForward() }
+
+// BrowserForward says "Forward"
+// in the language of msgs.
+//
+// Embedded browser: the next page.
+func (msgs Messages) BrowserForward() string {
+	return Catalog.Format(msgs.locale, "browserForward", nil)
+}
+
+// BrowserReload says "Reload"
+// in the language the app shows.
+//
+// Embedded browser: loads the page again.
+func BrowserReload() string { return In(i18n.Locale()).BrowserReload() }
+
+// BrowserReload says "Reload"
+// in the language of msgs.
+//
+// Embedded browser: loads the page again.
+func (msgs Messages) BrowserReload() string {
+	return Catalog.Format(msgs.locale, "browserReload", nil)
+}
+
+// BrowserRemove says "Remove"
+// in the language the app shows.
+//
+// Embedded browser: the button that deletes one saved address.
+func BrowserRemove() string { return In(i18n.Locale()).BrowserRemove() }
+
+// BrowserRemove says "Remove"
+// in the language of msgs.
+//
+// Embedded browser: the button that deletes one saved address.
+func (msgs Messages) BrowserRemove() string {
+	return Catalog.Format(msgs.locale, "browserRemove", nil)
+}
+
+// BrowserSave says "Save address"
+// in the language the app shows.
+//
+// Embedded browser: remembers the current address.
+func BrowserSave() string { return In(i18n.Locale()).BrowserSave() }
+
+// BrowserSave says "Save address"
+// in the language of msgs.
+//
+// Embedded browser: remembers the current address.
+func (msgs Messages) BrowserSave() string {
+	return Catalog.Format(msgs.locale, "browserSave", nil)
+}
+
+// BrowserSaved says "Saved addresses"
+// in the language the app shows.
+//
+// Embedded browser: the heading above saved addresses.
+func BrowserSaved() string { return In(i18n.Locale()).BrowserSaved() }
+
+// BrowserSaved says "Saved addresses"
+// in the language of msgs.
+//
+// Embedded browser: the heading above saved addresses.
+func (msgs Messages) BrowserSaved() string {
+	return Catalog.Format(msgs.locale, "browserSaved", nil)
+}
+
+// BrowserEmpty says "No page open."
+// in the language the app shows.
+//
+// Embedded browser: shown before an address is opened.
+func BrowserEmpty() string { return In(i18n.Locale()).BrowserEmpty() }
+
+// BrowserEmpty says "No page open."
+// in the language of msgs.
+//
+// Embedded browser: shown before an address is opened.
+func (msgs Messages) BrowserEmpty() string {
+	return Catalog.Format(msgs.locale, "browserEmpty", nil)
+}
+
+// BrowserWindow says "Open browser window"
+// in the language the app shows.
+//
+// Embedded browser: opens Chrome or Chromium on this page so a person can
+// sign in.
+func BrowserWindow() string { return In(i18n.Locale()).BrowserWindow() }
+
+// BrowserWindow says "Open browser window"
+// in the language of msgs.
+//
+// Embedded browser: opens Chrome or Chromium on this page so a person can
+// sign in.
+func (msgs Messages) BrowserWindow() string {
+	return Catalog.Format(msgs.locale, "browserWindow", nil)
+}
+
+// BrowserWindowOpen says "Pinky's browser window is open. Sign in there; the tools use the same page."
+// in the language the app shows.
+//
+// Embedded browser: shown after the Chrome window opens.
+func BrowserWindowOpen() string { return In(i18n.Locale()).BrowserWindowOpen() }
+
+// BrowserWindowOpen says "Pinky's browser window is open. Sign in there; the tools use the same page."
+// in the language of msgs.
+//
+// Embedded browser: shown after the Chrome window opens.
+func (msgs Messages) BrowserWindowOpen() string {
+	return Catalog.Format(msgs.locale, "browserWindowOpen", nil)
+}
+
+// RemoteAuthToggle says "Require the agent token"
+// in the language the app shows.
+//
+// Settings › Automation: when on, remote MCP needs the bearer token.
+func RemoteAuthToggle() string { return In(i18n.Locale()).RemoteAuthToggle() }
+
+// RemoteAuthToggle says "Require the agent token"
+// in the language of msgs.
+//
+// Settings › Automation: when on, remote MCP needs the bearer token.
+func (msgs Messages) RemoteAuthToggle() string {
+	return Catalog.Format(msgs.locale, "remoteAuthToggle", nil)
+}
+
+// RemoteAuthDesc says "Off lets any client that can reach the address call Pinky. Leave it on outside a network you trust."
+// in the language the app shows.
+//
+// Settings › Automation: the note under Require the agent token.
+func RemoteAuthDesc() string { return In(i18n.Locale()).RemoteAuthDesc() }
+
+// RemoteAuthDesc says "Off lets any client that can reach the address call Pinky. Leave it on outside a network you trust."
+// in the language of msgs.
+//
+// Settings › Automation: the note under Require the agent token.
+func (msgs Messages) RemoteAuthDesc() string {
+	return Catalog.Format(msgs.locale, "remoteAuthDesc", nil)
+}
+
+// UnlockWindowForeverLine says "On until you end it. It does not expire."
+// in the language the app shows.
+//
+// Unlock without asking, while it does not expire: the line under the
+// switch.
+func UnlockWindowForeverLine() string { return In(i18n.Locale()).UnlockWindowForeverLine() }
+
+// UnlockWindowForeverLine says "On until you end it. It does not expire."
+// in the language of msgs.
+//
+// Unlock without asking, while it does not expire: the line under the
+// switch.
+func (msgs Messages) UnlockWindowForeverLine() string {
+	return Catalog.Format(msgs.locale, "unlockWindowForeverLine", nil)
+}
+
+// UnlockWindowBannerForever says "Unlock without asking · on"
+// in the language the app shows.
+//
+// The strip under the phone while unlock without asking does not expire.
+func UnlockWindowBannerForever() string { return In(i18n.Locale()).UnlockWindowBannerForever() }
+
+// UnlockWindowBannerForever says "Unlock without asking · on"
+// in the language of msgs.
+//
+// The strip under the phone while unlock without asking does not expire.
+func (msgs Messages) UnlockWindowBannerForever() string {
+	return Catalog.Format(msgs.locale, "unlockWindowBannerForever", nil)
+}
+
+// UnlockWindowOnForeverToast says "Unlock without asking is on for {name}. It does not expire."
+// in the language the app shows.
+//
+// Toast after unlock without asking is turned on with no expiry. name is
+// the phone.
+func UnlockWindowOnForeverToast(name string) string {
+	return In(i18n.Locale()).UnlockWindowOnForeverToast(name)
+}
+
+// UnlockWindowOnForeverToast says "Unlock without asking is on for {name}. It does not expire."
+// in the language of msgs.
+//
+// Toast after unlock without asking is turned on with no expiry. name is
+// the phone.
+func (msgs Messages) UnlockWindowOnForeverToast(name string) string {
+	return Catalog.Format(msgs.locale, "unlockWindowOnForeverToast", map[string]any{"name": name})
+}
+
+// BrowserNewTab says "New tab"
+// in the language the app shows.
+//
+// Embedded browser: the button that opens another tab.
+func BrowserNewTab() string { return In(i18n.Locale()).BrowserNewTab() }
+
+// BrowserNewTab says "New tab"
+// in the language of msgs.
+//
+// Embedded browser: the button that opens another tab.
+func (msgs Messages) BrowserNewTab() string {
+	return Catalog.Format(msgs.locale, "browserNewTab", nil)
+}
+
+// BrowserCloseTab says "Close tab"
+// in the language the app shows.
+//
+// Embedded browser: the button that closes the current tab.
+func BrowserCloseTab() string { return In(i18n.Locale()).BrowserCloseTab() }
+
+// BrowserCloseTab says "Close tab"
+// in the language of msgs.
+//
+// Embedded browser: the button that closes the current tab.
+func (msgs Messages) BrowserCloseTab() string {
+	return Catalog.Format(msgs.locale, "browserCloseTab", nil)
+}
+
+// BrowserEmbedded says "The page is inside this window. Sign in here; Pinky keeps the login."
+// in the language the app shows.
+//
+// Embedded browser: the note that the page is inside Pinky's window and the
+// login is kept.
+func BrowserEmbedded() string { return In(i18n.Locale()).BrowserEmbedded() }
+
+// BrowserEmbedded says "The page is inside this window. Sign in here; Pinky keeps the login."
+// in the language of msgs.
+//
+// Embedded browser: the note that the page is inside Pinky's window and the
+// login is kept.
+func (msgs Messages) BrowserEmbedded() string {
+	return Catalog.Format(msgs.locale, "browserEmbedded", nil)
+}
+
+// BrowserNoWindow says "The browser is embedded in Pinky's window. Open Pinky to use it."
+// in the language the app shows.
+//
+// Embedded browser tools, when Pinky's window is not open.
+func BrowserNoWindow() string { return In(i18n.Locale()).BrowserNoWindow() }
+
+// BrowserNoWindow says "The browser is embedded in Pinky's window. Open Pinky to use it."
+// in the language of msgs.
+//
+// Embedded browser tools, when Pinky's window is not open.
+func (msgs Messages) BrowserNoWindow() string {
+	return Catalog.Format(msgs.locale, "browserNoWindow", nil)
+}
+
+// SidebarAutomationCR says "Automation CR"
+// in the language the app shows.
+//
+// Sidebar, between Browser and Settings: opens GitLab merge-request
+// automation.
+func SidebarAutomationCR() string { return In(i18n.Locale()).SidebarAutomationCR() }
+
+// SidebarAutomationCR says "Automation CR"
+// in the language of msgs.
+//
+// Sidebar, between Browser and Settings: opens GitLab merge-request
+// automation.
+func (msgs Messages) SidebarAutomationCR() string {
+	return Catalog.Format(msgs.locale, "sidebarAutomationCR", nil)
+}
+
+// CrTitle says "Automation CR"
+// in the language the app shows.
+//
+// Automation CR page title.
+func CrTitle() string { return In(i18n.Locale()).CrTitle() }
+
+// CrTitle says "Automation CR"
+// in the language of msgs.
+//
+// Automation CR page title.
+func (msgs Messages) CrTitle() string {
+	return Catalog.Format(msgs.locale, "crTitle", nil)
+}
+
+// CrDesc says "GitLab projects. A merge request can run code review and the automated test flow, then comment on the merge request."
+// in the language the app shows.
+//
+// Automation CR page, under the title.
+func CrDesc() string { return In(i18n.Locale()).CrDesc() }
+
+// CrDesc says "GitLab projects. A merge request can run code review and the automated test flow, then comment on the merge request."
+// in the language of msgs.
+//
+// Automation CR page, under the title.
+func (msgs Messages) CrDesc() string {
+	return Catalog.Format(msgs.locale, "crDesc", nil)
+}
+
+// CrRecommended says "For code review, import code-review-tool, code-review-client, code-review-sentinel and code-review-client-sentinel, p…"
+// in the language the app shows.
+//
+// Automation CR page: which skills to import.
+func CrRecommended() string { return In(i18n.Locale()).CrRecommended() }
+
+// CrRecommended says "For code review, import code-review-tool, code-review-client, code-review-sentinel and code-review-client-sentinel, p…"
+// in the language of msgs.
+//
+// Automation CR page: which skills to import.
+func (msgs Messages) CrRecommended() string {
+	return Catalog.Format(msgs.locale, "crRecommended", nil)
+}
+
+// CrSSL says "In GitLab: Settings, Integrations. POST the webhook. Header X-Gitlab-Token is the secret. Turn SSL verification off f…"
+// in the language the app shows.
+//
+// Automation CR page: how to add the webhook in GitLab.
+func CrSSL() string { return In(i18n.Locale()).CrSSL() }
+
+// CrSSL says "In GitLab: Settings, Integrations. POST the webhook. Header X-Gitlab-Token is the secret. Turn SSL verification off f…"
+// in the language of msgs.
+//
+// Automation CR page: how to add the webhook in GitLab.
+func (msgs Messages) CrSSL() string {
+	return Catalog.Format(msgs.locale, "crSSL", nil)
+}
+
+// CrEmpty says "No GitLab project yet."
+// in the language the app shows.
+//
+// Automation CR page when no project is saved.
+func CrEmpty() string { return In(i18n.Locale()).CrEmpty() }
+
+// CrEmpty says "No GitLab project yet."
+// in the language of msgs.
+//
+// Automation CR page when no project is saved.
+func (msgs Messages) CrEmpty() string {
+	return Catalog.Format(msgs.locale, "crEmpty", nil)
+}
+
+// CrAdd says "Add project"
+// in the language the app shows.
+//
+// Automation CR: saves a new project.
+func CrAdd() string { return In(i18n.Locale()).CrAdd() }
+
+// CrAdd says "Add project"
+// in the language of msgs.
+//
+// Automation CR: saves a new project.
+func (msgs Messages) CrAdd() string {
+	return Catalog.Format(msgs.locale, "crAdd", nil)
+}
+
+// CrSave says "Save"
+// in the language the app shows.
+//
+// Automation CR: saves changes to a project.
+func CrSave() string { return In(i18n.Locale()).CrSave() }
+
+// CrSave says "Save"
+// in the language of msgs.
+//
+// Automation CR: saves changes to a project.
+func (msgs Messages) CrSave() string {
+	return Catalog.Format(msgs.locale, "crSave", nil)
+}
+
+// CrRemove says "Remove"
+// in the language the app shows.
+//
+// Automation CR: removes a project.
+func CrRemove() string { return In(i18n.Locale()).CrRemove() }
+
+// CrRemove says "Remove"
+// in the language of msgs.
+//
+// Automation CR: removes a project.
+func (msgs Messages) CrRemove() string {
+	return Catalog.Format(msgs.locale, "crRemove", nil)
+}
+
+// CrBase says "GitLab"
+// in the language the app shows.
+//
+// Automation CR: the GitLab base URL.
+func CrBase() string { return In(i18n.Locale()).CrBase() }
+
+// CrBase says "GitLab"
+// in the language of msgs.
+//
+// Automation CR: the GitLab base URL.
+func (msgs Messages) CrBase() string {
+	return Catalog.Format(msgs.locale, "crBase", nil)
+}
+
+// CrProject says "Project"
+// in the language the app shows.
+//
+// Automation CR: the project URL or path.
+func CrProject() string { return In(i18n.Locale()).CrProject() }
+
+// CrProject says "Project"
+// in the language of msgs.
+//
+// Automation CR: the project URL or path.
+func (msgs Messages) CrProject() string {
+	return Catalog.Format(msgs.locale, "crProject", nil)
+}
+
+// CrProjectHint says "Project URL or path, such as group/app."
+// in the language the app shows.
+//
+// Automation CR: under the project field.
+func CrProjectHint() string { return In(i18n.Locale()).CrProjectHint() }
+
+// CrProjectHint says "Project URL or path, such as group/app."
+// in the language of msgs.
+//
+// Automation CR: under the project field.
+func (msgs Messages) CrProjectHint() string {
+	return Catalog.Format(msgs.locale, "crProjectHint", nil)
+}
+
+// CrToken says "API token"
+// in the language the app shows.
+//
+// Automation CR: the GitLab token used to read the merge request and post
+// comments.
+func CrToken() string { return In(i18n.Locale()).CrToken() }
+
+// CrToken says "API token"
+// in the language of msgs.
+//
+// Automation CR: the GitLab token used to read the merge request and post
+// comments.
+func (msgs Messages) CrToken() string {
+	return Catalog.Format(msgs.locale, "crToken", nil)
+}
+
+// CrTokenHint says "Private or project access token. It is not shown again. Leave it blank when saving to keep the current one."
+// in the language the app shows.
+//
+// Automation CR: under the token field.
+func CrTokenHint() string { return In(i18n.Locale()).CrTokenHint() }
+
+// CrTokenHint says "Private or project access token. It is not shown again. Leave it blank when saving to keep the current one."
+// in the language of msgs.
+//
+// Automation CR: under the token field.
+func (msgs Messages) CrTokenHint() string {
+	return Catalog.Format(msgs.locale, "crTokenHint", nil)
+}
+
+// CrCodeReview says "Review the code"
+// in the language the app shows.
+//
+// Automation CR: run skills marked for code review.
+func CrCodeReview() string { return In(i18n.Locale()).CrCodeReview() }
+
+// CrCodeReview says "Review the code"
+// in the language of msgs.
+//
+// Automation CR: run skills marked for code review.
+func (msgs Messages) CrCodeReview() string {
+	return Catalog.Format(msgs.locale, "crCodeReview", nil)
+}
+
+// CrAutoTest says "Automated test flow"
+// in the language the app shows.
+//
+// Automation CR: run the in-app model against the app.
+func CrAutoTest() string { return In(i18n.Locale()).CrAutoTest() }
+
+// CrAutoTest says "Automated test flow"
+// in the language of msgs.
+//
+// Automation CR: run the in-app model against the app.
+func (msgs Messages) CrAutoTest() string {
+	return Catalog.Format(msgs.locale, "crAutoTest", nil)
+}
+
+// CrAutoTestDesc says "test-case-rag-plan builds cases from the merge request. The model runs them on the app you pick."
+// in the language the app shows.
+//
+// Automation CR: under Automated test flow.
+func CrAutoTestDesc() string { return In(i18n.Locale()).CrAutoTestDesc() }
+
+// CrAutoTestDesc says "test-case-rag-plan builds cases from the merge request. The model runs them on the app you pick."
+// in the language of msgs.
+//
+// Automation CR: under Automated test flow.
+func (msgs Messages) CrAutoTestDesc() string {
+	return Catalog.Format(msgs.locale, "crAutoTestDesc", nil)
+}
+
+// CrApp says "App"
+// in the language the app shows.
+//
+// Automation CR: which configured app to test. Use the name from App
+// routes.
+func CrApp() string { return In(i18n.Locale()).CrApp() }
+
+// CrApp says "App"
+// in the language of msgs.
+//
+// Automation CR: which configured app to test. Use the name from App
+// routes.
+func (msgs Messages) CrApp() string {
+	return Catalog.Format(msgs.locale, "crApp", nil)
+}
+
+// CrFlows says "Required flows"
+// in the language the app shows.
+//
+// Automation CR: flows that must pass.
+func CrFlows() string { return In(i18n.Locale()).CrFlows() }
+
+// CrFlows says "Required flows"
+// in the language of msgs.
+//
+// Automation CR: flows that must pass.
+func (msgs Messages) CrFlows() string {
+	return Catalog.Format(msgs.locale, "crFlows", nil)
+}
+
+// CrFlowsHint says "One flow per line."
+// in the language the app shows.
+//
+// Automation CR: under Required flows.
+func CrFlowsHint() string { return In(i18n.Locale()).CrFlowsHint() }
+
+// CrFlowsHint says "One flow per line."
+// in the language of msgs.
+//
+// Automation CR: under Required flows.
+func (msgs Messages) CrFlowsHint() string {
+	return Catalog.Format(msgs.locale, "crFlowsHint", nil)
+}
+
+// CrSecret says "Secret token"
+// in the language the app shows.
+//
+// Automation CR: the X-Gitlab-Token value.
+func CrSecret() string { return In(i18n.Locale()).CrSecret() }
+
+// CrSecret says "Secret token"
+// in the language of msgs.
+//
+// Automation CR: the X-Gitlab-Token value.
+func (msgs Messages) CrSecret() string {
+	return Catalog.Format(msgs.locale, "crSecret", nil)
+}
+
+// CrSecretDesc says "GitLab sends this as X-Gitlab-Token."
+// in the language the app shows.
+//
+// Automation CR: under the secret.
+func CrSecretDesc() string { return In(i18n.Locale()).CrSecretDesc() }
+
+// CrSecretDesc says "GitLab sends this as X-Gitlab-Token."
+// in the language of msgs.
+//
+// Automation CR: under the secret.
+func (msgs Messages) CrSecretDesc() string {
+	return Catalog.Format(msgs.locale, "crSecretDesc", nil)
+}
+
+// CrCopy says "Copy"
+// in the language the app shows.
+//
+// Automation CR: copies the secret or the webhook URL.
+func CrCopy() string { return In(i18n.Locale()).CrCopy() }
+
+// CrCopy says "Copy"
+// in the language of msgs.
+//
+// Automation CR: copies the secret or the webhook URL.
+func (msgs Messages) CrCopy() string {
+	return Catalog.Format(msgs.locale, "crCopy", nil)
+}
+
+// CrCopied says "Copied"
+// in the language the app shows.
+//
+// Automation CR: toast after copying.
+func CrCopied() string { return In(i18n.Locale()).CrCopied() }
+
+// CrCopied says "Copied"
+// in the language of msgs.
+//
+// Automation CR: toast after copying.
+func (msgs Messages) CrCopied() string {
+	return Catalog.Format(msgs.locale, "crCopied", nil)
+}
+
+// CrRegenerate says "Regenerate"
+// in the language the app shows.
+//
+// Automation CR: makes a new webhook secret.
+func CrRegenerate() string { return In(i18n.Locale()).CrRegenerate() }
+
+// CrRegenerate says "Regenerate"
+// in the language of msgs.
+//
+// Automation CR: makes a new webhook secret.
+func (msgs Messages) CrRegenerate() string {
+	return Catalog.Format(msgs.locale, "crRegenerate", nil)
+}
+
+// CrWebhook says "Webhook URL"
+// in the language the app shows.
+//
+// Automation CR and Remote agents: the URL GitLab should POST.
+func CrWebhook() string { return In(i18n.Locale()).CrWebhook() }
+
+// CrWebhook says "Webhook URL"
+// in the language of msgs.
+//
+// Automation CR and Remote agents: the URL GitLab should POST.
+func (msgs Messages) CrWebhook() string {
+	return Catalog.Format(msgs.locale, "crWebhook", nil)
+}
+
+// CrPublicBase says "Public base URL"
+// in the language the app shows.
+//
+// Automation CR: optional origin GitLab can reach.
+func CrPublicBase() string { return In(i18n.Locale()).CrPublicBase() }
+
+// CrPublicBase says "Public base URL"
+// in the language of msgs.
+//
+// Automation CR: optional origin GitLab can reach.
+func (msgs Messages) CrPublicBase() string {
+	return Catalog.Format(msgs.locale, "crPublicBase", nil)
+}
+
+// CrPublicBaseDesc says "Leave empty to use this computer's LAN address."
+// in the language the app shows.
+//
+// Automation CR: under Public base URL.
+func CrPublicBaseDesc() string { return In(i18n.Locale()).CrPublicBaseDesc() }
+
+// CrPublicBaseDesc says "Leave empty to use this computer's LAN address."
+// in the language of msgs.
+//
+// Automation CR: under Public base URL.
+func (msgs Messages) CrPublicBaseDesc() string {
+	return Catalog.Format(msgs.locale, "crPublicBaseDesc", nil)
+}
+
+// CrRuns says "Recent runs"
+// in the language the app shows.
+//
+// Automation CR: heading above webhook history.
+func CrRuns() string { return In(i18n.Locale()).CrRuns() }
+
+// CrRuns says "Recent runs"
+// in the language of msgs.
+//
+// Automation CR: heading above webhook history.
+func (msgs Messages) CrRuns() string {
+	return Catalog.Format(msgs.locale, "crRuns", nil)
+}
+
+// CrNoRuns says "No runs yet."
+// in the language the app shows.
+//
+// Automation CR: when no merge request has been handled.
+func CrNoRuns() string { return In(i18n.Locale()).CrNoRuns() }
+
+// CrNoRuns says "No runs yet."
+// in the language of msgs.
+//
+// Automation CR: when no merge request has been handled.
+func (msgs Messages) CrNoRuns() string {
+	return Catalog.Format(msgs.locale, "crNoRuns", nil)
+}
+
+// SettingsSkillsCROn says "Code review"
+// in the language the app shows.
+//
+// Settings, Automation, a skill that is used for code review.
+func SettingsSkillsCROn() string { return In(i18n.Locale()).SettingsSkillsCROn() }
+
+// SettingsSkillsCROn says "Code review"
+// in the language of msgs.
+//
+// Settings, Automation, a skill that is used for code review.
+func (msgs Messages) SettingsSkillsCROn() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsCROn", nil)
+}
+
+// SettingsSkillsCROff says "Not for review"
+// in the language the app shows.
+//
+// Settings, Automation, a skill that is not used for code review.
+func SettingsSkillsCROff() string { return In(i18n.Locale()).SettingsSkillsCROff() }
+
+// SettingsSkillsCROff says "Not for review"
+// in the language of msgs.
+//
+// Settings, Automation, a skill that is not used for code review.
+func (msgs Messages) SettingsSkillsCROff() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsCROff", nil)
+}
+
+// SettingsSkillsSync says "Sync from source"
+// in the language the app shows.
+//
+// Settings, Automation: copies the skill again from the folder it was
+// imported from.
+func SettingsSkillsSync() string { return In(i18n.Locale()).SettingsSkillsSync() }
+
+// SettingsSkillsSync says "Sync from source"
+// in the language of msgs.
+//
+// Settings, Automation: copies the skill again from the folder it was
+// imported from.
+func (msgs Messages) SettingsSkillsSync() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsSync", nil)
+}
+
+// SettingsRoutesProtocols says "In-app links"
+// in the language the app shows.
+//
+// Settings, Automation, App routes: links for one package.
+func SettingsRoutesProtocols() string { return In(i18n.Locale()).SettingsRoutesProtocols() }
+
+// SettingsRoutesProtocols says "In-app links"
+// in the language of msgs.
+//
+// Settings, Automation, App routes: links for one package.
+func (msgs Messages) SettingsRoutesProtocols() string {
+	return Catalog.Format(msgs.locale, "settingsRoutesProtocols", nil)
+}
+
+// SettingsRoutesProtocolName says "Name"
+// in the language the app shows.
+//
+// Placeholder for a new in-app link's name.
+func SettingsRoutesProtocolName() string { return In(i18n.Locale()).SettingsRoutesProtocolName() }
+
+// SettingsRoutesProtocolName says "Name"
+// in the language of msgs.
+//
+// Placeholder for a new in-app link's name.
+func (msgs Messages) SettingsRoutesProtocolName() string {
+	return Catalog.Format(msgs.locale, "settingsRoutesProtocolName", nil)
+}
+
+// SettingsRoutesProtocolPath says "URL or path"
+// in the language the app shows.
+//
+// Placeholder for a new in-app link.
+func SettingsRoutesProtocolPath() string { return In(i18n.Locale()).SettingsRoutesProtocolPath() }
+
+// SettingsRoutesProtocolPath says "URL or path"
+// in the language of msgs.
+//
+// Placeholder for a new in-app link.
+func (msgs Messages) SettingsRoutesProtocolPath() string {
+	return Catalog.Format(msgs.locale, "settingsRoutesProtocolPath", nil)
+}
+
+// SettingsRoutesProtocolAdd says "Add link"
+// in the language the app shows.
+//
+// Adds an in-app link without re-entering the package.
+func SettingsRoutesProtocolAdd() string { return In(i18n.Locale()).SettingsRoutesProtocolAdd() }
+
+// SettingsRoutesProtocolAdd says "Add link"
+// in the language of msgs.
+//
+// Adds an in-app link without re-entering the package.
+func (msgs Messages) SettingsRoutesProtocolAdd() string {
+	return Catalog.Format(msgs.locale, "settingsRoutesProtocolAdd", nil)
+}
+
+// SettingsRoutesProtocolDelete says "Delete"
+// in the language the app shows.
+//
+// Deletes one in-app link.
+func SettingsRoutesProtocolDelete() string { return In(i18n.Locale()).SettingsRoutesProtocolDelete() }
+
+// SettingsRoutesProtocolDelete says "Delete"
+// in the language of msgs.
+//
+// Deletes one in-app link.
+func (msgs Messages) SettingsRoutesProtocolDelete() string {
+	return Catalog.Format(msgs.locale, "settingsRoutesProtocolDelete", nil)
+}
+
+// RemoteWebhook says "GitLab webhook"
+// in the language the app shows.
+//
+// Settings, Agents, Remote agents: the webhook URL.
+func RemoteWebhook() string { return In(i18n.Locale()).RemoteWebhook() }
+
+// RemoteWebhook says "GitLab webhook"
+// in the language of msgs.
+//
+// Settings, Agents, Remote agents: the webhook URL.
+func (msgs Messages) RemoteWebhook() string {
+	return Catalog.Format(msgs.locale, "remoteWebhook", nil)
+}
+
+// RemoteWebhookDesc says "Merge request hooks POST here. The secret is on Automation CR. Turn SSL verification off when the URL is HTTP."
+// in the language the app shows.
+//
+// Settings, Agents, Remote agents: under the webhook URL.
+func RemoteWebhookDesc() string { return In(i18n.Locale()).RemoteWebhookDesc() }
+
+// RemoteWebhookDesc says "Merge request hooks POST here. The secret is on Automation CR. Turn SSL verification off when the URL is HTTP."
+// in the language of msgs.
+//
+// Settings, Agents, Remote agents: under the webhook URL.
+func (msgs Messages) RemoteWebhookDesc() string {
+	return Catalog.Format(msgs.locale, "remoteWebhookDesc", nil)
+}
+
+// RemoteListenAll says "OhoPinky listens on every interface so GitLab can reach the webhook. MCP still needs the agent token."
+// in the language the app shows.
+//
+// Settings, Agents, Remote agents: shown when the address is loopback,
+// because the listener is widened.
+func RemoteListenAll() string { return In(i18n.Locale()).RemoteListenAll() }
+
+// RemoteListenAll says "OhoPinky listens on every interface so GitLab can reach the webhook. MCP still needs the agent token."
+// in the language of msgs.
+//
+// Settings, Agents, Remote agents: shown when the address is loopback,
+// because the listener is widened.
+func (msgs Messages) RemoteListenAll() string {
+	return Catalog.Format(msgs.locale, "remoteListenAll", nil)
+}
+
+// AskQuote says "Quote"
+// in the language the app shows.
+//
+// Ask Pinky's ended task: the item of the menu on Pinky's reply
+// (right-click), with Copy and Select All, that adds the selected part of
+// the reply to the next message, to show which part the message is about.
+func AskQuote() string { return In(i18n.Locale()).AskQuote() }
+
+// AskQuote says "Quote"
+// in the language of msgs.
+//
+// Ask Pinky's ended task: the item of the menu on Pinky's reply
+// (right-click), with Copy and Select All, that adds the selected part of
+// the reply to the next message, to show which part the message is about.
+func (msgs Messages) AskQuote() string {
+	return Catalog.Format(msgs.locale, "askQuote", nil)
+}
+
+// AskQuoteRemove says "Remove quote"
+// in the language the app shows.
+//
+// Ask Pinky's ended task: the tooltip of the button that takes a quoted
+// part of Pinky's reply out of the next message.
+func AskQuoteRemove() string { return In(i18n.Locale()).AskQuoteRemove() }
+
+// AskQuoteRemove says "Remove quote"
+// in the language of msgs.
+//
+// Ask Pinky's ended task: the tooltip of the button that takes a quoted
+// part of Pinky's reply out of the next message.
+func (msgs Messages) AskQuoteRemove() string {
+	return Catalog.Format(msgs.locale, "askQuoteRemove", nil)
+}
+
+// AskQuoteRemoveLabel says "Remove quote “{quote}”"
+// in the language the app shows.
+//
+// Ask Pinky's ended task: the accessible name of the button that takes a
+// quoted part of Pinky's reply out of the next message. The quote may be
+// cut short.
+func AskQuoteRemoveLabel(quote string) string { return In(i18n.Locale()).AskQuoteRemoveLabel(quote) }
+
+// AskQuoteRemoveLabel says "Remove quote “{quote}”"
+// in the language of msgs.
+//
+// Ask Pinky's ended task: the accessible name of the button that takes a
+// quoted part of Pinky's reply out of the next message. The quote may be
+// cut short.
+func (msgs Messages) AskQuoteRemoveLabel(quote string) string {
+	return Catalog.Format(msgs.locale, "askQuoteRemoveLabel", map[string]any{"quote": quote})
+}
+
+// AskQuoted says "Quoted from Pinky's reply: {quote}"
+// in the language the app shows.
+//
+// The accessible name of a quoted part of Pinky's reply: above the field
+// for the next message on Ask Pinky's ended task, and above the person's
+// message among a task's steps.
+func AskQuoted(quote string) string { return In(i18n.Locale()).AskQuoted(quote) }
+
+// AskQuoted says "Quoted from Pinky's reply: {quote}"
+// in the language of msgs.
+//
+// The accessible name of a quoted part of Pinky's reply: above the field
+// for the next message on Ask Pinky's ended task, and above the person's
+// message among a task's steps.
+func (msgs Messages) AskQuoted(quote string) string {
+	return Catalog.Format(msgs.locale, "askQuoted", map[string]any{"quote": quote})
+}
+
+// CheckReadingPass says "Pinky has not found the iPhone's accessibility service stuck."
+// in the language the app shows.
+//
+// The checkup of an iPhone on iOS 27 or later, reading the screen: passed.
+// Pinky reads the screen's text and elements through the iPhone's
+// accessibility service; this item sends nothing to the phone and only says
+// that no recent read found the service no longer answering.
+func CheckReadingPass() string { return In(i18n.Locale()).CheckReadingPass() }
+
+// CheckReadingPass says "Pinky has not found the iPhone's accessibility service stuck."
+// in the language of msgs.
+//
+// The checkup of an iPhone on iOS 27 or later, reading the screen: passed.
+// Pinky reads the screen's text and elements through the iPhone's
+// accessibility service; this item sends nothing to the phone and only says
+// that no recent read found the service no longer answering.
+func (msgs Messages) CheckReadingPass() string {
+	return Catalog.Format(msgs.locale, "checkReadingPass", nil)
+}
+
+// CheckReadingStuck says "The iPhone's accessibility service has stopped answering, so Pinky can't read the screen, though screenshots and taps…"
+// in the language the app shows.
+//
+// The checkup of an iPhone on iOS 27 or later, reading the screen: failed.
+// The iPhone's accessibility service (axauditd), which Pinky reads the
+// screen's text and elements through, answered no read for minutes while
+// the phone still sent pictures; only restarting the iPhone brings it back,
+// and Pinky never restarts a phone itself. The driver's details (in
+// English) follow.
+func CheckReadingStuck() string { return In(i18n.Locale()).CheckReadingStuck() }
+
+// CheckReadingStuck says "The iPhone's accessibility service has stopped answering, so Pinky can't read the screen, though screenshots and taps…"
+// in the language of msgs.
+//
+// The checkup of an iPhone on iOS 27 or later, reading the screen: failed.
+// The iPhone's accessibility service (axauditd), which Pinky reads the
+// screen's text and elements through, answered no read for minutes while
+// the phone still sent pictures; only restarting the iPhone brings it back,
+// and Pinky never restarts a phone itself. The driver's details (in
+// English) follow.
+func (msgs Messages) CheckReadingStuck() string {
+	return Catalog.Format(msgs.locale, "checkReadingStuck", nil)
+}
+
+// CheckReadingTitle says "Reading the screen"
+// in the language the app shows.
+//
+// The checkup of an iPhone on iOS 27 or later: the item for reading the
+// screen's text and elements through the phone's accessibility service.
+// checkScreenTitle is the item for screenshots and the live picture.
+func CheckReadingTitle() string { return In(i18n.Locale()).CheckReadingTitle() }
+
+// CheckReadingTitle says "Reading the screen"
+// in the language of msgs.
+//
+// The checkup of an iPhone on iOS 27 or later: the item for reading the
+// screen's text and elements through the phone's accessibility service.
+// checkScreenTitle is the item for screenshots and the live picture.
+func (msgs Messages) CheckReadingTitle() string {
+	return Catalog.Format(msgs.locale, "checkReadingTitle", nil)
+}
+
+// ConnectDoneByHand says "{agent} isn't set to open Pinky's extension file on this computer, as happens with its Microsoft Store version. Drag …"
+// in the language the app shows.
+//
+// Under Claude Desktop in Settings › Agents, and on the sidebar's card,
+// on Windows only: Connect found that Windows doesn't open Pinky's
+// extension (.mcpb) with Claude Desktop, as with Claude Desktop from the
+// Microsoft Store, which doesn't register such files. So Pinky showed the
+// file in File Explorer instead of opening it, for the person to drag into
+// Claude Desktop. file is the file's name, Pinky.mcpb. Keep Settings ›
+// Extensions as Claude Desktop names it.
+func ConnectDoneByHand(agent string, file string) string {
+	return In(i18n.Locale()).ConnectDoneByHand(agent, file)
+}
+
+// ConnectDoneByHand says "{agent} isn't set to open Pinky's extension file on this computer, as happens with its Microsoft Store version. Drag …"
+// in the language of msgs.
+//
+// Under Claude Desktop in Settings › Agents, and on the sidebar's card,
+// on Windows only: Connect found that Windows doesn't open Pinky's
+// extension (.mcpb) with Claude Desktop, as with Claude Desktop from the
+// Microsoft Store, which doesn't register such files. So Pinky showed the
+// file in File Explorer instead of opening it, for the person to drag into
+// Claude Desktop. file is the file's name, Pinky.mcpb. Keep Settings ›
+// Extensions as Claude Desktop names it.
+func (msgs Messages) ConnectDoneByHand(agent string, file string) string {
+	return Catalog.Format(msgs.locale, "connectDoneByHand", map[string]any{"agent": agent, "file": file})
+}
+
+// ConnectShowBundle says "Show {file}"
+// in the language the app shows.
+//
+// The link after connectDoneByHand, under Claude Desktop in Settings ›
+// Agents and on the sidebar's card (Windows only), which shows Pinky's
+// extension file in File Explorer again. file is its name, Pinky.mcpb.
+func ConnectShowBundle(file string) string { return In(i18n.Locale()).ConnectShowBundle(file) }
+
+// ConnectShowBundle says "Show {file}"
+// in the language of msgs.
+//
+// The link after connectDoneByHand, under Claude Desktop in Settings ›
+// Agents and on the sidebar's card (Windows only), which shows Pinky's
+// extension file in File Explorer again. file is its name, Pinky.mcpb.
+func (msgs Messages) ConnectShowBundle(file string) string {
+	return Catalog.Format(msgs.locale, "connectShowBundle", map[string]any{"file": file})
+}
+
+// ConnectToastByHand says "Showed Pinky's extension in File Explorer: drag it into {agent}"
+// in the language the app shows.
+//
+// A toast on Windows once Connect showed Pinky's extension (.mcpb) in File
+// Explorer instead of opening it in Claude Desktop, which isn't set to open
+// such files (connectDoneByHand).
+func ConnectToastByHand(agent string) string { return In(i18n.Locale()).ConnectToastByHand(agent) }
+
+// ConnectToastByHand says "Showed Pinky's extension in File Explorer: drag it into {agent}"
+// in the language of msgs.
+//
+// A toast on Windows once Connect showed Pinky's extension (.mcpb) in File
+// Explorer instead of opening it in Claude Desktop, which isn't set to open
+// such files (connectDoneByHand).
+func (msgs Messages) ConnectToastByHand(agent string) string {
+	return Catalog.Format(msgs.locale, "connectToastByHand", map[string]any{"agent": agent})
+}
+
+// GwStepYouQuoted says "You quoted Pinky's reply"
+// in the language the app shows.
+//
+// A step: the person continued the task of Pinky's own agent with parts of
+// Pinky's reply quoted and no words of their own; the parts show with it.
+// Shown only in other languages; in English the gateway's own words show.
+func GwStepYouQuoted() string { return In(i18n.Locale()).GwStepYouQuoted() }
+
+// GwStepYouQuoted says "You quoted Pinky's reply"
+// in the language of msgs.
+//
+// A step: the person continued the task of Pinky's own agent with parts of
+// Pinky's reply quoted and no words of their own; the parts show with it.
+// Shown only in other languages; in English the gateway's own words show.
+func (msgs Messages) GwStepYouQuoted() string {
+	return Catalog.Format(msgs.locale, "gwStepYouQuoted", nil)
+}
+
+// UnlockWindowTomorrow says "{time} tomorrow"
+// in the language the app shows.
+//
+// When unlock without asking (unlockWindowTitle) ends, when that is
+// tomorrow, put in for time in unlockWindowUntil and unlockWindowOnToast:
+// Until 09:30 tomorrow. time is the time of day on the computer's clock.
+func UnlockWindowTomorrow(time_ string) string { return In(i18n.Locale()).UnlockWindowTomorrow(time_) }
+
+// UnlockWindowTomorrow says "{time} tomorrow"
+// in the language of msgs.
+//
+// When unlock without asking (unlockWindowTitle) ends, when that is
+// tomorrow, put in for time in unlockWindowUntil and unlockWindowOnToast:
+// Until 09:30 tomorrow. time is the time of day on the computer's clock.
+func (msgs Messages) UnlockWindowTomorrow(time_ string) string {
+	return Catalog.Format(msgs.locale, "unlockWindowTomorrow", map[string]any{"time": time_})
+}
+
+// UpdateBusyUnlockWindow says "unlock without asking for {phone}"
+// in the language the app shows.
+//
+// What a restart for an update would stop, in the list of
+// updateConfirmBusy: unlock without asking (unlockWindowTitle), on for the
+// phone, which ends when Pinky quits. An automatic update waits until it
+// ends.
+func UpdateBusyUnlockWindow(phone string) string {
+	return In(i18n.Locale()).UpdateBusyUnlockWindow(phone)
+}
+
+// UpdateBusyUnlockWindow says "unlock without asking for {phone}"
+// in the language of msgs.
+//
+// What a restart for an update would stop, in the list of
+// updateConfirmBusy: unlock without asking (unlockWindowTitle), on for the
+// phone, which ends when Pinky quits. An automatic update waits until it
+// ends.
+func (msgs Messages) UpdateBusyUnlockWindow(phone string) string {
+	return Catalog.Format(msgs.locale, "updateBusyUnlockWindow", map[string]any{"phone": phone})
 }

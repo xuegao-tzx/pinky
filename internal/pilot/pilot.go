@@ -105,15 +105,9 @@ func (c Config) Normalize() Config {
 	if c.Model == "" && c.Provider == Anthropic {
 		c.Model = DefaultModel
 	}
-	if c.MaxSteps <= 0 {
-		c.MaxSteps = DefaultMaxSteps
-	}
-	if c.MaxTime <= 0 {
-		c.MaxTime = DefaultMaxTime
-	}
-	if c.MaxCost <= 0 {
-		c.MaxCost = DefaultMaxCost
-	}
+	// A missing cap stays missing. The old defaults (100 steps, 20 minutes,
+	// US$2) stopped tasks the person had not limited. limit never applies
+	// a cap either way.
 	return c
 }
 
@@ -248,6 +242,8 @@ type Step struct {
 	// From is, for a message, the agent that sent it; empty for the
 	// person's (Message.From).
 	From string
+	// Output is a short excerpt of the tool result.
+	Output string
 	// Quoted is, for a message, how many passages of Pinky's reply it
 	// quoted (Message.Quotes). The passages stay out of the log.
 	Quoted int
@@ -343,6 +339,13 @@ type Options struct {
 	// Blocked reports whether the person blocked an app (the gateway's
 	// policy.Engine.Blocked): a note about it is refused. nil blocks none.
 	Blocked func(screen.App) bool
+	// SkillPrompt is the catalog of imported skills, added to a task's
+	// first message when the task did not name skills of its own. nil
+	// adds none.
+	SkillPrompt func() string
+	// RoutePrompt is the configured apps and their in-app links, added to
+	// every task's first message the way notes are. nil adds none.
+	RoutePrompt func() string
 	// APIs remembers the OpenAI-compatible services and models that call
 	// tools only through the Responses API; nil remembers them while the
 	// Runner runs.
@@ -883,6 +886,8 @@ var leftOut = map[string]bool{
 	// Pinky's own agent hands no task to itself.
 	"phone_task_run": true, "phone_task_status": true, "phone_task_wait": true, "phone_task_cancel": true,
 	"phone_task_list": true, "phone_task_steer": true,
+	// The model does not hand a task to itself.
+	"run_agent_task": true, "agent_task_status": true, "agent_task_wait": true, "agent_task_cancel": true,
 }
 
 // waits are the tools that wait for the person: their time does not count
@@ -1048,10 +1053,20 @@ func (ru *run) work(ctx context.Context) (End, string) {
 		}
 		waiting := len(ru.later) > 0
 		text = firstMessage(task, device, res.text, time.Now().In(zone(sch)), kept, ru.guideFor(res.text))
+		if routes := routeText(ru.r.opt.RoutePrompt); routes != "" {
+			text += "\n\n" + routes
+		}
 		if extra := scheduledMessage(sch); extra != "" {
 			text = strings.Replace(text, "</task>\n\n", "</task>\n\n"+extra, 1)
 		}
 		text += ru.req.Extra.prompt()
+		if ru.req.SkillText != "" {
+			text += "\n\n" + ru.req.SkillText
+		} else if prompt := ru.r.opt.SkillPrompt; prompt != nil {
+			if s := strings.TrimSpace(prompt()); s != "" {
+				text += "\n\n" + s
+			}
+		}
 		if ru.req.Agent.Name != "" {
 			text += "\n\n" + fromAgent(ru.req.Agent.Name)
 			if kept != "" || waiting {
@@ -1246,29 +1261,14 @@ func (ru *run) end(cs *sdk.ClientSession, end End, summary string) (End, string)
 	return end, summary
 }
 
-// limit reports the limit the task has reached, if any.
-func (ru *run) limit() End {
-	ru.mu.Lock()
-	defer ru.mu.Unlock()
-	s, b := ru.st, ru.base
-	switch {
-	case s.Steps-b.Steps >= s.Config.MaxSteps:
-		return StepLimit
-	case time.Since(s.Resumed)-ru.waited >= s.Config.MaxTime:
-		return TimeLimit
-	case s.Priced && s.Cost-b.Cost >= s.Config.MaxCost,
-		!s.Priced && s.Tokens-b.Tokens >= s.Config.TokenLimit():
-		return CostLimit
-	}
-	return Running
-}
+// limit never stops a task. A task ends when it finishes, the person
+// stops it, or a call fails.
+func (ru *run) limit() End { return Running }
 
-// budget is ctx cut off when the task's time limit is reached.
+// budget is the task's context, with no time limit of its own. Cancelling
+// it cancels the model request; the person's stop cancels the parent.
 func (ru *run) budget(ctx context.Context) (context.Context, context.CancelFunc) {
-	ru.mu.Lock()
-	left := ru.st.Config.MaxTime - (time.Since(ru.st.Resumed) - ru.waited)
-	ru.mu.Unlock()
-	return context.WithTimeout(ctx, left)
+	return context.WithCancel(ctx)
 }
 
 // tokensPerDollar is the budget of a model whose prices Pinky does not

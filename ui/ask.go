@@ -247,14 +247,11 @@ func (a *app) askBox(c *mg.Context) {
 		if st.err != "" && st.errFor == id {
 			mg.Text(c, st.err).FontSize(fsSmall).LineHeight(1.4).TextColor(p.red).Role(mg.RoleStatus)
 		}
-		// The model and the limit, on a line each, beside the buttons when
-		// they fit there and above them when not: the buttons do not
-		// shrink, and the lines would else be squeezed to a letter each
-		// ("Up to 10,000,000 tokens a task" down the side of the box).
+		// The model, beside the buttons when it fits there and above them
+		// when not: the buttons do not shrink.
 		mg.Row(c).Gap(sp3).AlignItems(mg.Center).Justify(mg.End).Wrap().Children(func() {
 			mg.Column(c).Grow(1).Basis(askInfoWidth).MinWidth(0).Gap(2).Children(func() {
 				mg.Text(c, modelLine(cfg)).FontSize(fsCaption).FontWeight(fwMedium).TextColor(p.ink2).SingleLine()
-				mg.Text(c, locales.AskTaskLimit(limitText(cfg))).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum")
 				if today, ok := a.usageToday(); ok {
 					mg.Text(c, locales.AskToday(today)).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum")
 				}
@@ -696,15 +693,6 @@ func usageText(s pilot.Status, now time.Time) string {
 	return strings.Join(append(parts, elapsed(s.Elapsed(now))), " · ")
 }
 
-// limitText is a task's cost limit: in dollars, or in tokens for a model
-// whose prices Pinky does not know.
-func limitText(cfg pilot.Config) string {
-	if !cfg.Priced() {
-		return locales.AskTokens(int(cfg.TokenLimit()))
-	}
-	return dollars(cfg.MaxCost)
-}
-
 func dollars(v float64) string { return locales.AskDollars(strconv.FormatFloat(v, 'f', 2, 64)) }
 
 // pilotEnd is how a task of Pinky's own agent ended, in the language
@@ -795,7 +783,6 @@ func (a *app) askSettings(c *mg.Context) {
 			a.askModelRow(c, cfg, svc)
 			a.askURLRow(c, cfg, svc)
 			a.askCheckRow(c, cfg)
-			a.askLimitRows(c, cfg)
 		})
 		a.askUsage(c)
 	})
@@ -1303,56 +1290,6 @@ func (a *app) askEditor(c *mg.Context, title, desc string, password bool, placeh
 		})
 		if st.verr != "" {
 			mg.Text(c, st.verr).FontSize(fsSmall).TextColor(p.red).Role(mg.RoleStatus)
-		}
-	})
-}
-
-// The limits Settings offers; one from the settings file that is not
-// among them is offered too.
-var (
-	stepChoices   = []int{25, 50, 100, 200, 500}
-	minuteChoices = []int{5, 10, 20, 30, 60}
-	costChoices   = []float64{0.5, 1, 2, 5, 10}
-)
-
-func (a *app) askLimitRows(c *mg.Context, cfg pilot.Config) {
-	s := &a.settings
-	limitRow(c, "ask-steps", locales.SettingsAskSteps(), locales.SettingsAskStepsDesc(), false,
-		stepChoices, cfg.MaxSteps, func(v int) string { return locales.AskSteps(v) },
-		func(v int) { s.PilotMaxSteps = v; a.changed() })
-	limitRow(c, "ask-time", locales.SettingsAskTime(), locales.SettingsAskTimeDesc(), false,
-		minuteChoices, int(cfg.MaxTime/time.Minute), func(v int) string { return locales.AskMinutes(v) },
-		func(v int) { s.PilotMaxMinutes = v; a.changed() })
-	desc := locales.SettingsAskCostDesc()
-	if !cfg.Priced() {
-		desc = locales.SettingsAskCostDescTokens()
-	}
-	limitRow(c, "ask-cost", locales.SettingsAskCost(), desc, true,
-		costChoices, cfg.MaxCost, dollars,
-		func(v float64) { s.PilotMaxCost = v; a.changed() })
-}
-
-// limitRow is a limit chosen from choices.
-func limitRow[T comparable](c *mg.Context, key, title, desc string, last bool, choices []T, cur T, label func(T) string, set func(T)) {
-	settingRow(c, title, desc, last, func() {
-		found := false
-		for _, v := range choices {
-			found = found || v == cur
-		}
-		if !found {
-			choices = append([]T{cur}, choices...)
-		}
-		labels := make([]string, len(choices))
-		for i, v := range choices {
-			labels[i] = label(v)
-		}
-		sel := label(cur)
-		if mg.Select(c.Key(key), &sel, labels).Label(title).Changed() {
-			for i, l := range labels {
-				if l == sel {
-					set(choices[i])
-				}
-			}
 		}
 	})
 }

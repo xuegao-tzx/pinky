@@ -29,6 +29,10 @@ type TaskRequest struct {
 	Task     string
 	Apps     []string
 	ReadOnly bool
+	// SkillText is appended to the model's first message: the skills the
+	// caller named, or the enabled ones. It is not the task name the
+	// person sees.
+	SkillText string
 }
 
 // Task is a task an agent handed Pinky, running or ended.
@@ -73,6 +77,9 @@ type TaskStep struct {
 	// From is, for a message (gateway.PersonStep), the agent that sent it;
 	// empty for the person's.
 	From string
+	// Output is a short excerpt of the tool result, for a structured
+	// report. Empty for older logs.
+	Output string
 	// Quoted is, for a message, how many passages of Pinky's reply the
 	// person quoted with it. The agent learns that they quoted, not what.
 	Quoted int
@@ -285,7 +292,7 @@ func (s *Server) taskSteer(req *sdk.CallToolRequest, remote bool, in taskSteerIn
 	}
 	lead := "Pinky's agent reads your message before its next step. Follow the task with phone_task_wait."
 	if !running {
-		lead = "Pinky's agent carries the task on with your message, within " + taskLimits(t) + " from now. Follow it with phone_task_wait."
+		lead = "Pinky's agent carries the task on with your message. There is no step, time or cost limit. Follow it with phone_task_wait."
 	}
 	return s.taskResult(t, len(t.Log)+t.First, lead)
 }
@@ -309,8 +316,8 @@ func (s *Server) taskRun(req *sdk.CallToolRequest, remote bool, in taskRunIn) *s
 		}
 		return render(&gateway.Result{Error: gateway.ErrInternal, Message: err.Error()})
 	}
-	return s.taskResult(t, 0, fmt.Sprintf("Pinky's own agent started “%s” on %s with %s, within %s. "+
-		"The person sees it in Pinky. Follow it with phone_task_wait.", oneLine(t.Task, 120), s.phoneName(t.Device), t.Model, taskLimits(t)))
+	return s.taskResult(t, 0, fmt.Sprintf("Pinky's own agent started “%s” on %s with %s. "+
+		"There is no step, time or cost limit. The person sees it in Pinky. Follow it with phone_task_wait.", oneLine(t.Task, 120), s.phoneName(t.Device), t.Model))
 }
 
 // taskDevice resolves the phone of phone_task_run to its device id: by id,
@@ -517,29 +524,15 @@ func taskMessage(t Task) string {
 // taskUsage is how far a task went against its limits.
 func taskUsage(t Task) string {
 	mins := max(int((t.Elapsed - t.Waited).Minutes()), 0)
+	used := fmt.Sprintf("%d tokens", t.Tokens)
+	if t.Priced {
+		used = fmt.Sprintf("US$%.2f", t.Cost)
+	}
 	if t.Continues > 0 {
-		// The limits count from the last Continue; the totals do not.
-		used := fmt.Sprintf("%d tokens", t.Tokens)
-		if t.Priced {
-			used = fmt.Sprintf("US$%.2f", t.Cost)
-		}
-		return fmt.Sprintf("%s: %d steps, %d minutes and %s in all; continued %d times, each time within %s",
-			t.Model, t.Steps, mins, used, t.Continues, taskLimits(t))
+		return fmt.Sprintf("%s: %d steps, %d minutes and %s in all; continued %d times",
+			t.Model, t.Steps, mins, used, t.Continues)
 	}
-	cost := fmt.Sprintf("%d of %d tokens", t.Tokens, t.MaxTok)
-	if t.Priced {
-		cost = fmt.Sprintf("US$%.2f of US$%.2f", t.Cost, t.MaxCost)
-	}
-	return fmt.Sprintf("%s: %d of %d steps, %d of %d minutes, %s", t.Model, t.Steps, t.MaxSteps, mins, int(t.MaxTime.Minutes()), cost)
-}
-
-// taskLimits names a task's limits.
-func taskLimits(t Task) string {
-	cost := fmt.Sprintf("%d tokens", t.MaxTok)
-	if t.Priced {
-		cost = fmt.Sprintf("US$%.2f", t.MaxCost)
-	}
-	return fmt.Sprintf("%d steps, %d minutes and %s", t.MaxSteps, int(t.MaxTime.Minutes()), cost)
+	return fmt.Sprintf("%s: %d steps, %d minutes, %s", t.Model, t.Steps, mins, used)
 }
 
 // stepLine is a step on a line: tool, status, and why. A message of the

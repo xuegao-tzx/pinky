@@ -10,6 +10,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/DIYgod/pinky/cmd/pinky/locales"
+	"github.com/DIYgod/pinky/internal/gitlabhook"
 )
 
 // Remote agents: MCP over Streamable HTTP, for agents that cannot start
@@ -178,6 +179,19 @@ func (a *app) remoteAgents(c *mg.Context) {
 			}
 			url := RemoteURL(st.RemoteAddr)
 			a.copyRow(c, locales.RemoteURLTitle(), url, url, locales.RemoteCopyURL(), locales.RemoteCopiedURL(), false)
+			if host, _, err := net.SplitHostPort(st.RemoteAddr); err == nil {
+				if ip := net.ParseIP(host); host == "localhost" || host == "127.0.0.1" || (ip != nil && ip.IsLoopback()) {
+					mg.Text(c, locales.RemoteListenAll()).FontSize(fsSmall).TextColor(p.ink2).Margin(0, sp4, sp2, sp4)
+				}
+			}
+			hook := st.RemoteAddr
+			if au := a.opt.Automation; au != nil && au.Review != nil {
+				hook = gitlabhook.WebhookURL(au.Review.PublicBase(), st.RemoteAddr)
+			} else {
+				hook = gitlabhook.WebhookURL("", st.RemoteAddr)
+			}
+			a.copyRow(c, locales.RemoteWebhook(), hook, hook, locales.RemoteCopyURL(), locales.RemoteCopiedURL(), false)
+			mg.Text(c, locales.RemoteWebhookDesc()).FontSize(fsSmall).TextColor(p.ink2).Margin(0, sp4, sp2, sp4)
 			tn := a.remoteTailnet(c, st.RemoteAddr)
 			a.remoteTailnetURL(c, tn)
 			tok := a.opt.AgentToken

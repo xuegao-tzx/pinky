@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/DIYgod/pinky/internal/demo"
+	"github.com/DIYgod/pinky/internal/deskweb"
 	"github.com/DIYgod/pinky/internal/driver"
 	"github.com/DIYgod/pinky/internal/gateway"
 	"github.com/DIYgod/pinky/internal/mcp"
@@ -540,95 +541,25 @@ func TestStoppedByThePerson(t *testing.T) {
 	}
 }
 
-func TestLimits(t *testing.T) {
-	observe := func(string, *http.Request) any { return message("tool_use", 100, use("t", "phone_observe", nil)) }
-	t.Run("steps", func(t *testing.T) {
-		h := newHarness(t)
-		h.api.turns = []func(string, *http.Request) any{observe}
-		st := h.run(t, Config{MaxSteps: 2}, "Look around")
-		if st.End != StepLimit || st.Steps != 2 || len(h.api.requests()) != 2 {
-			t.Fatalf("status: %+v, %d requests", st, len(h.api.requests()))
-		}
-		tv := h.task(t)
-		if o, s := released(t, tv); tv.State != gateway.TaskFailed || o != "failed" || s != "Stopped: reached the limit of 2 steps." {
-			t.Fatalf("task %s, released %q %q", tv.State, o, s)
-		}
-	})
-	t.Run("cost", func(t *testing.T) {
-		h := newHarness(t)
-		h.api.turns = []func(string, *http.Request) any{func(string, *http.Request) any {
-			return message("tool_use", 300_000, use("t", "phone_observe", nil)) // US$1.20 a request
-		}}
-		st := h.run(t, Config{MaxCost: 2}, "Look around")
-		if st.End != CostLimit || st.Steps != 1 || st.Cost < 2 {
-			t.Fatalf("status: %+v", st)
-		}
-		if _, s := released(t, h.task(t)); s != "Stopped: reached the limit of US$2.00." {
-			t.Fatalf("released %q", s)
-		}
-	})
-	t.Run("time", func(t *testing.T) {
-		h := newHarness(t)
-		h.api.turns = []func(string, *http.Request) any{func(string, *http.Request) any {
-			time.Sleep(60 * time.Millisecond)
-			return message("tool_use", 100, use("t", "phone_observe", nil))
-		}}
-		if st := h.run(t, Config{MaxTime: 100 * time.Millisecond}, "Look around"); st.End != TimeLimit {
-			t.Fatalf("status: %+v", st)
-		}
-	})
-	t.Run("time during a request", func(t *testing.T) {
-		// The model answers long after the limit: the task ends at the
-		// limit, not with the late answer.
-		h := newHarness(t)
-		h.api.turns = []func(string, *http.Request) any{func(_ string, r *http.Request) any {
-			select {
-			case <-r.Context().Done():
-				return nil
-			case <-time.After(3 * time.Second):
-				return message("tool_use", 100, use("t", finishName, map[string]any{"outcome": "done", "summary": "Done late."}))
-			}
-		}}
-		start := time.Now()
-		st := h.run(t, Config{MaxTime: 300 * time.Millisecond}, "Look around")
-		if took := time.Since(start); st.End != TimeLimit || took > 2*time.Second {
-			t.Fatalf("status %+v after %s", st, took)
-		}
-		if tv := h.task(t); tv.State != gateway.TaskFailed {
-			t.Fatalf("task: %+v", tv)
-		}
-	})
-	t.Run("time after an answer", func(t *testing.T) {
-		h := newHarness(t)
-		h.api.turns = []func(string, *http.Request) any{func(string, *http.Request) any {
-			return message("tool_use", 100, use("t", finishName, map[string]any{"outcome": "done", "summary": "Done late."}))
-		}}
-		// Let the budget expire while reporting usage, after a successful
-		// answer but before acting on it.
-		h.r.opt.Notify = func() {
-			if st, ok := h.r.Status("pixel"); ok && st.Running() && st.Tokens > 0 {
-				time.Sleep(time.Until(st.Started.Add(st.Config.MaxTime)))
-			}
-		}
-		if st := h.run(t, Config{MaxTime: 300 * time.Millisecond}, "Look around"); st.End != TimeLimit || st.Tokens == 0 {
-			t.Fatalf("status: %+v", st)
-		}
-		if tv := h.task(t); tv.State != gateway.TaskFailed {
-			t.Fatalf("task: %+v", tv)
-		}
-	})
-	t.Run("tokens", func(t *testing.T) {
-		// A model whose prices Pinky does not know: a budget of tokens.
-		h := newHarness(t)
-		h.api.turns = []func(string, *http.Request) any{observe}
-		st := h.run(t, Config{Model: "glm-5", BaseURL: anthropicURL + "/api/anthropic", MaxCost: 0.003}, "Look around")
-		if st.End != CostLimit || st.Priced || st.Cost != 0 || st.Tokens < 3000 {
-			t.Fatalf("status: %+v", st)
-		}
-		if _, s := released(t, h.task(t)); s != "Stopped: reached the limit of 3000 tokens." {
-			t.Fatalf("released %q", s)
-		}
-	})
+func TestNoStepTimeOrCostLimit(t *testing.T) {
+	// A saved cap must not stop the task. The model keeps working, then finishes.
+	h := newHarness(t)
+	h.api.turns = []func(string, *http.Request) any{
+		func(string, *http.Request) any {
+			time.Sleep(30 * time.Millisecond)
+			return message("tool_use", 300_000, use("t", "phone_observe", nil))
+		},
+		func(string, *http.Request) any {
+			return message("tool_use", 300_000, use("t2", finishName, map[string]any{"outcome": "done", "summary": "Looked around."}))
+		},
+	}
+	st := h.run(t, Config{MaxSteps: 1, MaxTime: time.Millisecond, MaxCost: 0.001, Model: "glm-5", BaseURL: anthropicURL + "/api/anthropic"}, "Look around")
+	if st.End != Done || st.Steps < 1 || st.Summary != "Looked around." {
+		t.Fatalf("status: %+v", st)
+	}
+	if tv := h.task(t); tv.State != gateway.TaskDone {
+		t.Fatalf("task: %+v", tv)
+	}
 }
 
 func TestEnds(t *testing.T) {
@@ -1035,11 +966,98 @@ func TestPrices(t *testing.T) {
 
 func TestNormalize(t *testing.T) {
 	c := Config{Provider: " OpenAI ", Model: " m ", BaseURL: "https://x/v1/ "}.Normalize()
-	if c.Provider != OpenAI || c.Model != "m" || c.BaseURL != "https://x/v1" || c.MaxSteps != 100 || c.MaxTime != 20*time.Minute || c.MaxCost != 2 {
+	if c.Provider != OpenAI || c.Model != "m" || c.BaseURL != "https://x/v1" || c.MaxSteps != 0 || c.MaxTime != 0 || c.MaxCost != 0 {
 		t.Fatalf("%+v", c)
 	}
 	if c := (Config{}).Normalize(); c.Provider != Anthropic || c.Model != DefaultModel {
 		t.Fatalf("%+v", c)
+	}
+}
+
+// recEngine is the embedded browser the desktop window attaches. A call
+// from the in-app model reaches it, not a separate fetch.
+type recEngine struct {
+	url, eval string
+}
+
+func (e *recEngine) Tabs(context.Context) ([]deskweb.Tab, error) {
+	return []deskweb.Tab{{ID: "1", URL: e.url, Title: "Lock", Active: true}}, nil
+}
+func (e *recEngine) NewTab(context.Context, string) (deskweb.Tab, error) {
+	return deskweb.Tab{ID: "2"}, nil
+}
+func (e *recEngine) CloseTab(context.Context, string) error  { return nil }
+func (e *recEngine) SwitchTab(context.Context, string) error { return nil }
+func (e *recEngine) Navigate(_ context.Context, _, url string) (deskweb.Page, error) {
+	e.url = url
+	return deskweb.Page{URL: url, Title: "Lock", Text: "locked"}, nil
+}
+func (e *recEngine) Back(context.Context, string) (deskweb.Page, error) {
+	return deskweb.Page{URL: e.url, Title: "Lock"}, nil
+}
+func (e *recEngine) Forward(context.Context, string) (deskweb.Page, error) {
+	return deskweb.Page{URL: e.url, Title: "Lock"}, nil
+}
+func (e *recEngine) Reload(context.Context, string) (deskweb.Page, error) {
+	return deskweb.Page{URL: e.url, Title: "Lock"}, nil
+}
+func (e *recEngine) Content(context.Context, string) (deskweb.Page, error) {
+	return deskweb.Page{URL: e.url, Title: "Lock", Text: "locked"}, nil
+}
+func (e *recEngine) Click(context.Context, string, string, string) (deskweb.Page, error) {
+	return e.Content(context.Background(), "")
+}
+func (e *recEngine) Type(context.Context, string, string, string, string) (deskweb.Page, error) {
+	return e.Content(context.Background(), "")
+}
+func (e *recEngine) Scroll(context.Context, string, int) error { return nil }
+func (e *recEngine) Eval(_ context.Context, _, expr string) (string, error) {
+	e.eval = expr
+	return "Lock", nil
+}
+func (e *recEngine) Screenshot(context.Context, string) ([]byte, error) {
+	return []byte("\x89PNG\r\n\x1a\n"), nil
+}
+
+func TestModelDrivesTheEmbeddedBrowser(t *testing.T) {
+	h := newHarness(t)
+	web, err := deskweb.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	eng := &recEngine{}
+	web.UseEngine(eng)
+	h.r.opt.Server.SetAutomation(mcp.Automation{Web: web})
+	const page = "https://lock.example/sim"
+	h.api.turns = []func(string, *http.Request) any{
+		func(string, *http.Request) any {
+			return message("tool_use", 100, use("t1", "webview_navigate", map[string]any{"url": page}))
+		},
+		func(last string, _ *http.Request) any {
+			if !strings.Contains(last, "Lock") || !strings.Contains(last, page) {
+				t.Errorf("navigate result: %s", last)
+			}
+			return message("tool_use", 100, use("t2", "webview_eval", map[string]any{"expression": "document.title"}))
+		},
+		func(last string, _ *http.Request) any {
+			if !strings.Contains(last, "Lock") {
+				t.Errorf("eval result: %s", last)
+			}
+			return message("tool_use", 100, use("t3", finishName, map[string]any{"outcome": "done", "summary": "Opened the lock page."}))
+		},
+	}
+	st := h.run(t, Config{}, "Open the lock page in the browser")
+	if st.End != Done || st.Summary != "Opened the lock page." {
+		t.Fatalf("status: %+v", st)
+	}
+	raw := h.api.requests()[0].raw
+	for _, name := range []string{"webview_navigate", "webview_eval", "webview_screenshot", "webview_tabs", "webview_new_tab", "webview_click"} {
+		if !strings.Contains(raw, `"`+name+`"`) {
+			t.Errorf("the model was not offered %s", name)
+		}
+	}
+	if eng.url != page || eng.eval != "document.title" {
+		t.Fatalf("embedded browser got url %q eval %q", eng.url, eng.eval)
 	}
 }
 

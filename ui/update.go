@@ -464,12 +464,15 @@ func (a *app) updateNow() {
 // updateCards are the update and What's new cards above the sidebar's
 // footer.
 func (a *app) updateCards(c *mg.Context) {
-	if a.opt.Updates == nil {
-		return
+	// The packaged app does not set Updates, so the version cards stay
+	// off. A test or a build that still wires an updater can show them.
+	// A phone that refused an install over USB still says how to put the
+	// companion on by hand.
+	if a.opt.Updates != nil {
+		a.newsCard(c)
+		a.updateCard(c)
 	}
-	a.newsCard(c)
 	a.companionByHandCards(c)
-	a.updateCard(c)
 }
 
 // cardClose is a sidebar card's close button.
