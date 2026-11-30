@@ -43,6 +43,8 @@ type settingsState struct {
 	// seen; picking is while its folder picker is open.
 	recDir  folderCheck
 	picking bool
+	backupConfirmImport bool
+	backupBusy          bool
 }
 
 // folderCheck is whether a folder was there when last looked at. The look
@@ -1032,6 +1034,7 @@ func (a *app) settingsAdvanced(c *mg.Context) {
 		}
 	})
 	a.fileProblemNotes(c)
+	a.settingsBackup(c)
 	ver := strings.TrimSpace(a.opt.Version)
 	if ver == "" {
 		ver = "0.0.0-dev"

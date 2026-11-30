@@ -162,6 +162,28 @@ func (s *Store) Write(base string, in Input) (Link, error) {
 	if in.Verdict == "" {
 		in.Verdict = Verdict(in.Summary)
 	}
+	plan, err := s.planWrite(id, in)
+	if err != nil {
+		return Link{}, err
+	}
+	pageHTML, err := s.renderPage(plan.in, plan.shots)
+	if err != nil {
+		return Link{}, err
+	}
+	if err := s.commitWrite(id, plan, pageHTML); err != nil {
+		return Link{}, err
+	}
+	return Link{URL: reportURL(base, id, plan.tok), Token: plan.tok, Dir: plan.dir}, nil
+}
+
+type writePlan struct {
+	tok   string
+	dir   string
+	in    Input
+	shots []string
+}
+
+func (s *Store) planWrite(id string, in Input) (writePlan, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	tok := s.tokens[id]
@@ -170,51 +192,66 @@ func (s *Store) Write(base string, in Input) (Link, error) {
 		s.tokens[id] = tok
 	}
 	dir := ""
+	var shots []string
 	if s.dir != "" {
 		dir = filepath.Join(s.dir, id)
 		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return Link{}, err
+			return writePlan{}, err
 		}
-		shots := copyShots(dir, in.Shots)
-		pageHTML, err := s.renderPageLocked(in, shots)
-		if err != nil {
-			return Link{}, err
-		}
-		if err := os.WriteFile(filepath.Join(dir, "index.html"), []byte(pageHTML), 0o644); err != nil {
-			return Link{}, err
-		}
-		if err := os.WriteFile(filepath.Join(dir, "token"), []byte(tok+"\n"), 0o600); err != nil {
-			return Link{}, err
-		}
+		shots = copyShots(dir, in.Shots)
 	}
-	return Link{URL: reportURL(base, id, tok), Token: tok, Dir: dir}, nil
+	return writePlan{tok: tok, dir: dir, in: in, shots: shots}, nil
 }
 
-func (s *Store) renderPageLocked(in Input, shots []string) (string, error) {
-	if strings.TrimSpace(in.Locale) == "" && s.locale != nil {
-		in.Locale = strings.TrimSpace(s.locale())
+func (s *Store) renderPage(in Input, shots []string) (string, error) {
+	s.mu.Lock()
+	html := s.html
+	localeFn := s.locale
+	log := s.log
+	s.mu.Unlock()
+	return renderPageContent(html, localeFn, log, in, shots)
+}
+
+func renderPageContent(html HTMLRenderer, localeFn func() string, log *slog.Logger, in Input, shots []string) (string, error) {
+	if strings.TrimSpace(in.Locale) == "" && localeFn != nil {
+		in.Locale = strings.TrimSpace(localeFn())
 	}
 	if in.Locale == "" {
 		in.Locale = "en"
 	}
 	in.Summary = RedactLiterals(in.Summary, in.Redact)
 	ctx := context.Background()
-	if s.html != nil {
-		raw, err := s.html.RenderHTML(ctx, in, shots)
-		if err != nil && s.log != nil {
-			s.log.Warn("report html model", "id", in.ID, "err", err)
+	if html != nil {
+		raw, err := html.RenderHTML(ctx, in, shots)
+		if err != nil && log != nil {
+			log.Warn("report html model", "id", in.ID, "err", err)
 		} else if raw != "" {
 			raw = SanitizeHTML(raw)
 			raw = RedactLiterals(raw, in.Redact)
 			if HTMLUseful(raw) {
 				return raw, nil
 			}
-			if s.log != nil {
-				s.log.Warn("report html model", "id", in.ID, "detail", "non-html or too short after sanitize")
+			if log != nil {
+				log.Warn("report html model", "id", in.ID, "detail", "non-html or too short after sanitize")
 			}
 		}
 	}
 	return renderTemplatePage(in, shots)
+}
+
+func (s *Store) commitWrite(id string, plan writePlan, pageHTML string) error {
+	if plan.dir == "" {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if plan.tok != "" && s.tokens[id] == "" {
+		s.tokens[id] = plan.tok
+	}
+	if err := os.WriteFile(filepath.Join(plan.dir, "index.html"), []byte(pageHTML), 0o644); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(plan.dir, "token"), []byte(plan.tok+"\n"), 0o600)
 }
 
 func renderTemplatePage(in Input, shots []string) (string, error) {

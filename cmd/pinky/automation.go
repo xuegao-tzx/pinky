@@ -46,6 +46,45 @@ func (a *automation) Close() {
 	}
 }
 
+// ReloadFromDisk reopens automation data files after a backup import.
+func (a *automation) ReloadFromDisk(rg *runningGateway, log *slog.Logger) {
+	if a == nil {
+		return
+	}
+	if log == nil {
+		log = slog.Default()
+	}
+	lib, err := skills.Open(filepath.Join(a.dataDir, "skills.json"))
+	if err != nil {
+		log.Warn("skills reload", "err", err)
+	} else {
+		a.Skills = lib
+	}
+	routes, err := approutes.Open(filepath.Join(rg.Dirs.Config, "app-routes.yaml"))
+	if err != nil {
+		log.Warn("app routes reload", "err", err)
+	} else {
+		a.Routes = routes
+	}
+	projects, err := gitlabhook.Open(filepath.Join(a.dataDir, "automation-cr.json"))
+	if err != nil {
+		log.Warn("automation cr reload", "err", err)
+	} else {
+		a.Projects = projects
+		if a.Hook != nil {
+			a.Hook.Projects = projects
+		}
+	}
+	if a.Runner != nil {
+		a.Runner.Skills = a.Skills
+		a.Runner.Routes = a.Routes
+		a.Runner.Projects = a.Projects
+	}
+	if rg != nil && rg.MCP != nil {
+		rg.MCP.SetAutomation(a.mcp())
+	}
+}
+
 func (a *automation) ui() *ui.Automation {
 	if a == nil {
 		return nil
@@ -90,7 +129,14 @@ func openAutomation(rg *runningGateway, log *slog.Logger) *automation {
 	return a
 }
 
-func wireReportHTML(rep *reports.Store, askCfg func() (pilot.Config, bool), key func(context.Context, string) (string, error), log *slog.Logger) {
+// modelAPIKey reads an Ask Pinky model API key from the keychain.
+func modelAPIKey(ctx context.Context, name string) (string, error) {
+	return secret.Get(ctx, secret.System(), secret.ModelKeyAccount(name))
+}
+
+// WireReportHTML connects Ask Pinky's one-shot HTML report generator to the store.
+// The GUI app and the background daemon must both call this.
+func WireReportHTML(rep *reports.Store, askCfg func() (pilot.Config, bool), key func(context.Context, string) (string, error), log *slog.Logger) {
 	if rep == nil {
 		return
 	}
@@ -153,11 +199,9 @@ func startDaemonPilot(rg *runningGateway, auto *automation, s ui.Settings) *pilo
 	})
 	rg.MCP.SetTasks(tasks)
 	if auto != nil {
-		wireReportHTML(auto.Reports, func() (pilot.Config, bool) {
+		WireReportHTML(auto.Reports, func() (pilot.Config, bool) {
 			return cfg.PilotConfig(), cfg.AskPinky
-		}, func(ctx context.Context, name string) (string, error) {
-			return secret.Get(ctx, secret.System(), secret.ModelKeyAccount(name))
-		}, slog.Default())
+		}, modelAPIKey, slog.Default())
 	}
 	auto.useAgent(tasks, func() string { return onePhone(rg.G) }, func() []gitlabhook.Handset { return handsets(rg.G) }, func() string {
 		base := ""
