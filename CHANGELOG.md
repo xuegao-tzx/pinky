@@ -4,8 +4,19 @@ What changed for people in each release of Pinky, newest first. A version is the
 
 ## Unreleased
 
-- Settings › Agents › Ask Pinky: saving the token price shows a toast and a note on success. Bad numbers still show the same error.
-- Activity shows each finished session's token use and estimated cost, including after you restart Pinky. Sessions that did not report usage say so instead of showing zero.
+- Settings › Advanced can export or import your whole setup in one archive: settings, skills, App routes, Automation CR projects and tokens, schedules, memories, model API configuration, and model keys saved on this computer. The file contains secrets; import replaces the portable parts of this setup after you confirm, drops skill folders that are not in the backup, and refreshes the open window without a restart.
+- The Pinky window (not only the background service) now uses Ask Pinky's model for one-shot HTML activity reports when it is on, with the same fallback template as before.
+- Writing an HTML report no longer holds internal locks while the model runs, so parallel automation runs can publish their reports without waiting on each other.
+- Finished session, code review, and automated test runs can use Ask Pinky's model for a one-shot HTML report page, with sanitization and a fallback to Pinky's built-in template when the model is off or fails.
+- Automation CR posts separate plain-text merge request comments for code review and automated test, each with its own report link (not raw HTML in the comment).
+- Code review clones the merge request source, then runs imported CR skills on that tree instead of only a pasted diff. Desk review does not drive phone test flows.
+- Automation CR may post a second merge request comment when it needs your answer; start the model summary with `ask_user:`.
+- Automated tests launch apps by Android package or iOS bundle id from App routes, not display names. Auto-test needs at least one configured app.
+- Automation CR project edit opens on the project's card. Recent CR runs moved to Activity › Automation CR with overview and log tabs.
+- HTML run reports use clearer layout and localized section labels (English, Simplified Chinese, and Japanese).
+- Settings no longer offers token price fields. Ask Pinky and Activity still show reported input, output, and total tokens without a cost estimate.
+- Stopped or cancelled automation tasks keep token usage when the model reported it, and merge request comments say more than the device id.
+- Activity shows each finished session's token use, including after you restart Pinky. Sessions that did not report usage say so instead of showing zero.
 - Each finished session gets an HTML report page. In Activity, Open report opens it in your browser; Copy report link puts the URL on the clipboard.
 - Automation CR can keep more than one GitLab, each with its own address and access token. Projects sit under the GitLab they belong to. Saving a GitLab no longer clears the form without saying so, and it does not remove projects or past runs.
 - The apps an automated test runs are chosen from App routes. A project can use more than one. If none have been added there, Automation CR says to add one instead of offering a text field.

@@ -475,6 +475,14 @@ func (s *Server) structuredTask(t Task) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "status: %s\ntask_id: %s\ndevice: %s\nsteps: %d\nsummary: %s\n",
 		taskStatus(t), t.ID, t.Device, t.Steps, strings.TrimSpace(t.Summary))
+	if t.UsageKnown {
+		tokens := t.Tokens
+		if tokens == 0 {
+			tokens = t.InputTokens + t.OutputTokens
+		}
+		fmt.Fprintf(&b, "usage_known: true\ninput_tokens: %d\noutput_tokens: %d\ntokens: %d\n",
+			t.InputTokens, t.OutputTokens, tokens)
+	}
 	if len(t.Log) > 0 {
 		b.WriteString("steps_detail:\n")
 		for i, st := range t.Log {
@@ -561,7 +569,7 @@ func (s *Server) writeReport(t Task, shots []string) string {
 	link, err := rep.Write(base, reports.Input{
 		ID: t.ID, Prompt: t.Task, Status: taskStatus(t), Summary: t.Summary,
 		Started: t.Started, Ended: t.Ended, Elapsed: t.Elapsed,
-		Steps: steps, Shots: shots, Skills: skills,
+		Steps: steps, Shots: shots, Skills: skills, Kind: reports.KindSession,
 	})
 	if err != nil {
 		return ""

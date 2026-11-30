@@ -73,11 +73,6 @@ type askState struct {
 	usageAt   time.Time
 	usageBusy bool
 
-	// Token price drafts. priceReady loads them from Settings once.
-	priceIn, priceOut, priceCur string
-	priceReady                  bool
-	priceErr, priceNote         string
-	priceBad                    bool
 }
 
 // askQuoted is what the person quoted of Pinky's reply on a phone's ended
@@ -703,135 +698,23 @@ func usageText(s pilot.Status, now time.Time) string {
 
 func dollars(v float64) string { return locales.AskDollars(strconv.FormatFloat(v, 'f', 2, 64)) }
 
-// SessionCost estimates a conversation from prices per million tokens.
-// ok is false when neither price is set, so the caller does not invent a cost.
-func SessionCost(inputPrice, outputPrice float64, in, out int64) (amount float64, ok bool) {
-	if inputPrice <= 0 && outputPrice <= 0 {
-		return 0, false
-	}
-	if inputPrice < 0 {
-		inputPrice = 0
-	}
-	if outputPrice < 0 {
-		outputPrice = 0
-	}
-	return float64(in)/1e6*inputPrice + float64(out)/1e6*outputPrice, true
-}
-
-// sessionTokenText is this conversation's input, output and total, and the
-// estimate when a price is set. A conversation with no reported usage says so.
-func sessionTokenText(s pilot.Status, set Settings) string {
+// sessionTokenText is this conversation's input, output and total. A
+// conversation with no reported usage says so.
+func sessionTokenText(s pilot.Status, _ Settings) string {
 	if !s.UsageKnown {
 		return locales.AskUsageMissing()
 	}
-	parts := []string{
+	return strings.Join([]string{
 		locales.AskUsageInput(int(s.InputTokens)),
 		locales.AskUsageOutput(int(s.OutputTokens)),
 		locales.AskUsageTotal(int(s.Tokens)),
-	}
-	if amount, ok := SessionCost(set.TokenInputPrice, set.TokenOutputPrice, s.InputTokens, s.OutputTokens); ok {
-		cur := strings.TrimSpace(set.TokenCurrency)
-		if cur == "" {
-			cur = "USD"
-		}
-		parts = append(parts, locales.AskUsageEstimate(cur, formatMoney(amount)))
-	}
-	return strings.Join(parts, " · ")
-}
-
-func formatMoney(v float64) string {
-	if v != 0 && (v > -0.01 && v < 0.01) {
-		return strconv.FormatFloat(v, 'f', 4, 64)
-	}
-	return strconv.FormatFloat(v, 'f', 2, 64)
-}
-
-// askTokenPrice is the input and output prices, per million tokens.
-func (a *app) askTokenPrice(c *mg.Context) {
-	p := pal(c)
-	st := &a.ask
-	s := &a.settings
-	if !st.priceReady {
-		st.priceIn = formatPrice(s.TokenInputPrice)
-		st.priceOut = formatPrice(s.TokenOutputPrice)
-		st.priceCur = s.TokenCurrency
-		if st.priceCur == "" {
-			st.priceCur = "USD"
-		}
-		st.priceReady = true
-	}
-	subHeading(c, locales.SettingsTokenPrice(), locales.SettingsTokenPriceDesc())
-	group(c).Label(locales.SettingsTokenPrice()).Children(func() {
-		settingRow(c, locales.SettingsTokenPriceInput(), "", false, func() {
-			mg.TextInput(c.Key("token-in"), &st.priceIn).Width(120)
-		})
-		settingRow(c, locales.SettingsTokenPriceOutput(), "", false, func() {
-			mg.TextInput(c.Key("token-out"), &st.priceOut).Width(120)
-		})
-		settingRow(c, locales.SettingsTokenPriceCurrency(), "", true, func() {
-			mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
-				mg.TextInput(c.Key("token-cur"), &st.priceCur).Width(80)
-				if button(c, locales.SettingsTokenPriceSave(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
-					in, out, cur, err := parsePrices(st.priceIn, st.priceOut, st.priceCur)
-					if err != "" {
-						st.priceErr, st.priceNote, st.priceBad = err, "", true
-						return
-					}
-					s.TokenInputPrice, s.TokenOutputPrice, s.TokenCurrency = in, out, cur
-					st.priceErr, st.priceNote, st.priceBad = "", locales.SettingsTokenPriceSaved(), false
-					a.changed()
-					c.Toast(locales.SettingsTokenPriceSaved())
-				}
-			})
-		})
-	})
-	if st.priceErr != "" {
-		mg.Text(c, st.priceErr).FontSize(fsSmall).TextColor(p.red)
-	}
-	if st.priceNote != "" {
-		color := p.green
-		if st.priceBad {
-			color = p.red
-		}
-		mg.Text(c, st.priceNote).FontSize(fsSmall).TextColor(color)
-	}
+	}, " · ")
 }
 
 // taskTokenText is a finished task's token line in Activity, like
 // sessionTokenText on the live Ask card.
 func taskTokenText(t gateway.TaskView, set Settings) string {
 	return sessionTokenText(pilot.Status{UsageKnown: t.UsageKnown, InputTokens: t.InputTokens, OutputTokens: t.OutputTokens, Tokens: t.Tokens}, set)
-}
-
-func formatPrice(v float64) string {
-	if v == 0 {
-		return ""
-	}
-	return strconv.FormatFloat(v, 'f', -1, 64)
-}
-
-func parsePrices(in, out, cur string) (float64, float64, string, string) {
-	in = strings.TrimSpace(in)
-	out = strings.TrimSpace(out)
-	cur = strings.TrimSpace(cur)
-	var inV, outV float64
-	var err error
-	if in != "" {
-		inV, err = strconv.ParseFloat(in, 64)
-		if err != nil || inV < 0 {
-			return 0, 0, "", locales.SettingsTokenPriceBad()
-		}
-	}
-	if out != "" {
-		outV, err = strconv.ParseFloat(out, 64)
-		if err != nil || outV < 0 {
-			return 0, 0, "", locales.SettingsTokenPriceBad()
-		}
-	}
-	if cur == "" {
-		cur = "USD"
-	}
-	return inV, outV, cur, ""
 }
 
 // pilotEnd is how a task of Pinky's own agent ended, in the language
@@ -923,7 +806,6 @@ func (a *app) askSettings(c *mg.Context) {
 			a.askURLRow(c, cfg, svc)
 			a.askCheckRow(c, cfg)
 		})
-		a.askTokenPrice(c)
 		a.askUsage(c)
 	})
 }

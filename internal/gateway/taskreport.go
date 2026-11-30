@@ -89,7 +89,8 @@ func (g *Gateway) maybeWriteTaskReportLocked(t *task) string {
 	shots := g.reportShotsLocked(g.store, t)
 	base := g.reportBaseURLLocked()
 	link, err := rep.Write(base, reports.Input{ID: in.ID, Prompt: in.Prompt, Status: in.Status, Summary: in.Summary,
-		Started: in.Started, Ended: in.Ended, Elapsed: in.Ended.Sub(in.Started), Steps: in.Steps, Shots: shots})
+		Started: in.Started, Ended: in.Ended, Elapsed: in.Ended.Sub(in.Started), Steps: in.Steps, Shots: shots,
+		Kind: reports.KindSession})
 	if err != nil {
 		g.log.Warn("task report", "task", t.id, "err", err)
 		return ""

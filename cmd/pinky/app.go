@@ -185,6 +185,10 @@ func runApp(args []string) error {
 		return s.PilotConfig(), s.AskPinky
 	})
 	rg.MCP.SetTasks(agentTasks)
+	WireReportHTML(auto.Reports, func() (pilot.Config, bool) {
+		s := askCfg.Load()
+		return s.PilotConfig(), s.AskPinky
+	}, modelAPIKey, c.Log)
 	auto.useAgent(agentTasks, func() string { return onePhone(rg.G) }, func() []gitlabhook.Handset { return handsets(rg.G) }, func() string {
 		if base := auto.Projects.PublicBase(); base != "" {
 			return base
@@ -256,7 +260,23 @@ func runApp(args []string) error {
 		CompanionAPK: bundledCompanion,
 		WebMirror:    rg.Mirror,
 		WebApprovals: webApprovals(rg),
-		Automation:   auto.ui(),
+		Automation: auto.ui(),
+		Backup: &ui.Backup{
+			Export: func(dest string) error {
+				s := *askCfg.Load()
+				return exportBackup(context.Background(), dest, dirs, s)
+			},
+			Import: func(src string) error {
+				if err := importBackup(context.Background(), src, dirs); err != nil {
+					return err
+				}
+				auto.ReloadFromDisk(rg, c.Log)
+				return nil
+			},
+			ReloadSettings: func() ui.Settings {
+				return loadSettings(settingsPath, c.Log)
+			},
+		},
 		// What's new in the app's language.
 		ChangelogTranslations: pinky.ChangelogTranslations,
 		// The window is up: an update that just swapped this version in

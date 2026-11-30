@@ -518,6 +518,30 @@
   "@activityTitle": {
     "description": "The title in the Activity page's header. Activity lists the finished tasks by day."
   },
+  "activityTabSessions": "Phone sessions",
+  "@activityTabSessions": {
+    "description": "Activity: tab for gateway and Ask Pinky task history."
+  },
+  "activityTabCr": "Automation CR",
+  "@activityTabCr": {
+    "description": "Activity: tab for GitLab automation CR run history."
+  },
+  "activityCrEmpty": "No Automation CR runs yet.",
+  "@activityCrEmpty": {
+    "description": "Activity, Automation CR tab: empty state."
+  },
+  "activityChooseCr": "Choose a run from the list.",
+  "@activityChooseCr": {
+    "description": "Activity, Automation CR tab: no run selected."
+  },
+  "activityCrOverview": "Overview",
+  "@activityCrOverview": {
+    "description": "Activity, Automation CR detail: overview tab."
+  },
+  "activityCrLog": "Log",
+  "@activityCrLog": {
+    "description": "Activity, Automation CR detail: summary/log tab."
+  },
   "addAndroidBrandQuestion": "Which phone is it?",
   "@addAndroidBrandQuestion": {
     "description": "Add phone › Android: the label above the row of phone brands to pick from; the steps below follow the brand picked."
@@ -9371,6 +9395,54 @@
     "description": "Settings › Advanced: the button that opens the rules file in the system's editor."
   },
   "settingsAdvancedIntro": "For people who build with Pinky.",
+  "settingsBackupTitle": "Full backup",
+  "@settingsBackupTitle": {
+    "description": "Settings › Advanced: heading for export/import of the whole OhoPinky setup."
+  },
+  "settingsBackupDesc": "Export or import skills, App routes, Automation CR, schedules, memories, settings, and saved model keys in one archive.",
+  "@settingsBackupDesc": {
+    "description": "Settings › Advanced: short description under the backup heading."
+  },
+  "settingsBackupWarning": "The backup file contains API keys and tokens. Keep it private.",
+  "@settingsBackupWarning": {
+    "description": "Settings › Advanced: security warning before export/import."
+  },
+  "settingsBackupExport": "Export backup…",
+  "@settingsBackupExport": {
+    "description": "Settings › Advanced: button to write a backup archive."
+  },
+  "settingsBackupImport": "Import backup…",
+  "@settingsBackupImport": {
+    "description": "Settings › Advanced: button to read a backup archive."
+  },
+  "settingsBackupConfirmImport": "Replace setup?",
+  "@settingsBackupConfirmImport": {
+    "description": "Settings › Advanced: title of the import confirmation dialog."
+  },
+  "settingsBackupConfirmImportBody": "Import will replace this computer's skills, App routes, Automation CR projects, schedules, memories, and settings. Continue?",
+  "@settingsBackupConfirmImportBody": {
+    "description": "Settings › Advanced: body of the import confirmation dialog."
+  },
+  "settingsBackupDoneExport": "Backup saved.",
+  "@settingsBackupDoneExport": {
+    "description": "Settings › Advanced: toast after a successful export."
+  },
+  "settingsBackupDoneImport": "Backup imported. Skills, routes, Automation CR, and settings are updated.",
+  "@settingsBackupDoneImport": {
+    "description": "Settings › Advanced: toast after a successful import."
+  },
+  "settingsBackupFailed": "Backup failed: {detail}",
+  "@settingsBackupFailed": {
+    "description": "Settings › Advanced: toast when export or import fails. detail is the error text."
+  },
+  "settingsBackupSaveDialog": "Save OhoPinky backup",
+  "@settingsBackupSaveDialog": {
+    "description": "Settings › Advanced: save panel title for backup export."
+  },
+  "settingsBackupOpenDialog": "Choose OhoPinky backup",
+  "@settingsBackupOpenDialog": {
+    "description": "Settings › Advanced: open panel title for backup import."
+  },
   "settingsAdvancedVersion": "Version",
   "@settingsAdvancedVersion": {
     "description": "Settings › Advanced: the label of the row that shows this build's version."
@@ -13519,6 +13591,10 @@
   "crAppsEmpty": "No app yet. Add one under Settings › Automation › App routes.",
   "@crAppsEmpty": {
     "description": "Automation CR: shown instead of a text field when App routes has no app."
+  },
+  "crAutoTestNeedsApps": "Automated test needs at least one app from App routes.",
+  "@crAutoTestNeedsApps": {
+    "description": "Automation CR: saving a project with automated test on and no app chosen."
   },
   "crInstanceAdd": "Add GitLab",
   "@crInstanceAdd": {

@@ -132,6 +132,8 @@ type Options struct {
 	// Automation is imported skills, app routes and the embedded browser.
 	// nil leaves those settings as a short note.
 	Automation *Automation
+	// Backup exports and imports the full portable setup; nil hides it.
+	Backup *Backup
 }
 
 // Pilot runs Pinky's own agent, one task a phone at a time, as
@@ -545,6 +547,7 @@ type app struct {
 	// openDialog is the system's open dialog (mygo.Dialog.Open) when nil;
 	// tests replace it.
 	openDialog func(mygo.OpenDialogOptions) ([]string, error)
+	saveDialog func(mygo.SaveDialogOptions) (string, error)
 }
 
 // Run starts the client and returns when it quits. It owns the main
@@ -1160,11 +1163,10 @@ func (a *app) handBack(id string) {
 // gateway's task: a task whose agent just goes away counts as done.
 func (a *app) stop(id string) {
 	a.call(id, locales.CallStop(), func() error {
-		err := a.api.Stop(id)
 		if a.opt.Pilot != nil {
 			a.opt.Pilot.Stop(id)
 		}
-		return err
+		return a.api.Stop(id)
 	})
 }
 
@@ -1172,11 +1174,10 @@ func (a *app) stop(id string) {
 // global shortcut.
 func (a *app) stopAll() {
 	a.call("", locales.CallStopAll(), func() error {
-		err := a.api.StopAll()
 		if a.opt.Pilot != nil {
 			a.opt.Pilot.StopAll()
 		}
-		return err
+		return a.api.StopAll()
 	})
 }
 

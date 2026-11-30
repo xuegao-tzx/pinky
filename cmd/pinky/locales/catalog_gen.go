@@ -1545,6 +1545,90 @@ func (msgs Messages) ActivityTitle() string {
 	return Catalog.Format(msgs.locale, "activityTitle", nil)
 }
 
+// ActivityTabSessions says "Phone sessions"
+// in the language the app shows.
+//
+// Activity: tab for gateway and Ask Pinky task history.
+func ActivityTabSessions() string { return In(i18n.Locale()).ActivityTabSessions() }
+
+// ActivityTabSessions says "Phone sessions"
+// in the language of msgs.
+//
+// Activity: tab for gateway and Ask Pinky task history.
+func (msgs Messages) ActivityTabSessions() string {
+	return Catalog.Format(msgs.locale, "activityTabSessions", nil)
+}
+
+// ActivityTabCr says "Automation CR"
+// in the language the app shows.
+//
+// Activity: tab for GitLab automation CR run history.
+func ActivityTabCr() string { return In(i18n.Locale()).ActivityTabCr() }
+
+// ActivityTabCr says "Automation CR"
+// in the language of msgs.
+//
+// Activity: tab for GitLab automation CR run history.
+func (msgs Messages) ActivityTabCr() string {
+	return Catalog.Format(msgs.locale, "activityTabCr", nil)
+}
+
+// ActivityCrEmpty says "No Automation CR runs yet."
+// in the language the app shows.
+//
+// Activity, Automation CR tab: empty state.
+func ActivityCrEmpty() string { return In(i18n.Locale()).ActivityCrEmpty() }
+
+// ActivityCrEmpty says "No Automation CR runs yet."
+// in the language of msgs.
+//
+// Activity, Automation CR tab: empty state.
+func (msgs Messages) ActivityCrEmpty() string {
+	return Catalog.Format(msgs.locale, "activityCrEmpty", nil)
+}
+
+// ActivityChooseCr says "Choose a run from the list."
+// in the language the app shows.
+//
+// Activity, Automation CR tab: no run selected.
+func ActivityChooseCr() string { return In(i18n.Locale()).ActivityChooseCr() }
+
+// ActivityChooseCr says "Choose a run from the list."
+// in the language of msgs.
+//
+// Activity, Automation CR tab: no run selected.
+func (msgs Messages) ActivityChooseCr() string {
+	return Catalog.Format(msgs.locale, "activityChooseCr", nil)
+}
+
+// ActivityCrOverview says "Overview"
+// in the language the app shows.
+//
+// Activity, Automation CR detail: overview tab.
+func ActivityCrOverview() string { return In(i18n.Locale()).ActivityCrOverview() }
+
+// ActivityCrOverview says "Overview"
+// in the language of msgs.
+//
+// Activity, Automation CR detail: overview tab.
+func (msgs Messages) ActivityCrOverview() string {
+	return Catalog.Format(msgs.locale, "activityCrOverview", nil)
+}
+
+// ActivityCrLog says "Log"
+// in the language the app shows.
+//
+// Activity, Automation CR detail: summary/log tab.
+func ActivityCrLog() string { return In(i18n.Locale()).ActivityCrLog() }
+
+// ActivityCrLog says "Log"
+// in the language of msgs.
+//
+// Activity, Automation CR detail: summary/log tab.
+func (msgs Messages) ActivityCrLog() string {
+	return Catalog.Format(msgs.locale, "activityCrLog", nil)
+}
+
 // AddAndroidBrandQuestion says "Which phone is it?"
 // in the language the app shows.
 //
@@ -24887,6 +24971,182 @@ func (msgs Messages) SettingsAdvancedIntro() string {
 	return Catalog.Format(msgs.locale, "settingsAdvancedIntro", nil)
 }
 
+// SettingsBackupTitle says "Full backup"
+// in the language the app shows.
+//
+// Settings › Advanced: heading for export/import of the whole OhoPinky
+// setup.
+func SettingsBackupTitle() string { return In(i18n.Locale()).SettingsBackupTitle() }
+
+// SettingsBackupTitle says "Full backup"
+// in the language of msgs.
+//
+// Settings › Advanced: heading for export/import of the whole OhoPinky
+// setup.
+func (msgs Messages) SettingsBackupTitle() string {
+	return Catalog.Format(msgs.locale, "settingsBackupTitle", nil)
+}
+
+// SettingsBackupDesc says "Export or import skills, App routes, Automation CR, schedules, memories, settings, and saved model keys in one archive."
+// in the language the app shows.
+//
+// Settings › Advanced: short description under the backup heading.
+func SettingsBackupDesc() string { return In(i18n.Locale()).SettingsBackupDesc() }
+
+// SettingsBackupDesc says "Export or import skills, App routes, Automation CR, schedules, memories, settings, and saved model keys in one archive."
+// in the language of msgs.
+//
+// Settings › Advanced: short description under the backup heading.
+func (msgs Messages) SettingsBackupDesc() string {
+	return Catalog.Format(msgs.locale, "settingsBackupDesc", nil)
+}
+
+// SettingsBackupWarning says "The backup file contains API keys and tokens. Keep it private."
+// in the language the app shows.
+//
+// Settings › Advanced: security warning before export/import.
+func SettingsBackupWarning() string { return In(i18n.Locale()).SettingsBackupWarning() }
+
+// SettingsBackupWarning says "The backup file contains API keys and tokens. Keep it private."
+// in the language of msgs.
+//
+// Settings › Advanced: security warning before export/import.
+func (msgs Messages) SettingsBackupWarning() string {
+	return Catalog.Format(msgs.locale, "settingsBackupWarning", nil)
+}
+
+// SettingsBackupExport says "Export backup…"
+// in the language the app shows.
+//
+// Settings › Advanced: button to write a backup archive.
+func SettingsBackupExport() string { return In(i18n.Locale()).SettingsBackupExport() }
+
+// SettingsBackupExport says "Export backup…"
+// in the language of msgs.
+//
+// Settings › Advanced: button to write a backup archive.
+func (msgs Messages) SettingsBackupExport() string {
+	return Catalog.Format(msgs.locale, "settingsBackupExport", nil)
+}
+
+// SettingsBackupImport says "Import backup…"
+// in the language the app shows.
+//
+// Settings › Advanced: button to read a backup archive.
+func SettingsBackupImport() string { return In(i18n.Locale()).SettingsBackupImport() }
+
+// SettingsBackupImport says "Import backup…"
+// in the language of msgs.
+//
+// Settings › Advanced: button to read a backup archive.
+func (msgs Messages) SettingsBackupImport() string {
+	return Catalog.Format(msgs.locale, "settingsBackupImport", nil)
+}
+
+// SettingsBackupConfirmImport says "Replace setup?"
+// in the language the app shows.
+//
+// Settings › Advanced: title of the import confirmation dialog.
+func SettingsBackupConfirmImport() string { return In(i18n.Locale()).SettingsBackupConfirmImport() }
+
+// SettingsBackupConfirmImport says "Replace setup?"
+// in the language of msgs.
+//
+// Settings › Advanced: title of the import confirmation dialog.
+func (msgs Messages) SettingsBackupConfirmImport() string {
+	return Catalog.Format(msgs.locale, "settingsBackupConfirmImport", nil)
+}
+
+// SettingsBackupConfirmImportBody says "Import will replace this computer's skills, App routes, Automation CR projects, schedules, memories, and settings. Co…"
+// in the language the app shows.
+//
+// Settings › Advanced: body of the import confirmation dialog.
+func SettingsBackupConfirmImportBody() string {
+	return In(i18n.Locale()).SettingsBackupConfirmImportBody()
+}
+
+// SettingsBackupConfirmImportBody says "Import will replace this computer's skills, App routes, Automation CR projects, schedules, memories, and settings. Co…"
+// in the language of msgs.
+//
+// Settings › Advanced: body of the import confirmation dialog.
+func (msgs Messages) SettingsBackupConfirmImportBody() string {
+	return Catalog.Format(msgs.locale, "settingsBackupConfirmImportBody", nil)
+}
+
+// SettingsBackupDoneExport says "Backup saved."
+// in the language the app shows.
+//
+// Settings › Advanced: toast after a successful export.
+func SettingsBackupDoneExport() string { return In(i18n.Locale()).SettingsBackupDoneExport() }
+
+// SettingsBackupDoneExport says "Backup saved."
+// in the language of msgs.
+//
+// Settings › Advanced: toast after a successful export.
+func (msgs Messages) SettingsBackupDoneExport() string {
+	return Catalog.Format(msgs.locale, "settingsBackupDoneExport", nil)
+}
+
+// SettingsBackupDoneImport says "Backup imported. Skills, routes, Automation CR, and settings are updated."
+// in the language the app shows.
+//
+// Settings › Advanced: toast after a successful import.
+func SettingsBackupDoneImport() string { return In(i18n.Locale()).SettingsBackupDoneImport() }
+
+// SettingsBackupDoneImport says "Backup imported. Skills, routes, Automation CR, and settings are updated."
+// in the language of msgs.
+//
+// Settings › Advanced: toast after a successful import.
+func (msgs Messages) SettingsBackupDoneImport() string {
+	return Catalog.Format(msgs.locale, "settingsBackupDoneImport", nil)
+}
+
+// SettingsBackupFailed says "Backup failed: {detail}"
+// in the language the app shows.
+//
+// Settings › Advanced: toast when export or import fails. detail is the
+// error text.
+func SettingsBackupFailed(detail string) string {
+	return In(i18n.Locale()).SettingsBackupFailed(detail)
+}
+
+// SettingsBackupFailed says "Backup failed: {detail}"
+// in the language of msgs.
+//
+// Settings › Advanced: toast when export or import fails. detail is the
+// error text.
+func (msgs Messages) SettingsBackupFailed(detail string) string {
+	return Catalog.Format(msgs.locale, "settingsBackupFailed", map[string]any{"detail": detail})
+}
+
+// SettingsBackupSaveDialog says "Save OhoPinky backup"
+// in the language the app shows.
+//
+// Settings › Advanced: save panel title for backup export.
+func SettingsBackupSaveDialog() string { return In(i18n.Locale()).SettingsBackupSaveDialog() }
+
+// SettingsBackupSaveDialog says "Save OhoPinky backup"
+// in the language of msgs.
+//
+// Settings › Advanced: save panel title for backup export.
+func (msgs Messages) SettingsBackupSaveDialog() string {
+	return Catalog.Format(msgs.locale, "settingsBackupSaveDialog", nil)
+}
+
+// SettingsBackupOpenDialog says "Choose OhoPinky backup"
+// in the language the app shows.
+//
+// Settings › Advanced: open panel title for backup import.
+func SettingsBackupOpenDialog() string { return In(i18n.Locale()).SettingsBackupOpenDialog() }
+
+// SettingsBackupOpenDialog says "Choose OhoPinky backup"
+// in the language of msgs.
+//
+// Settings › Advanced: open panel title for backup import.
+func (msgs Messages) SettingsBackupOpenDialog() string {
+	return Catalog.Format(msgs.locale, "settingsBackupOpenDialog", nil)
+}
+
 // SettingsAdvancedVersion says "Version"
 // in the language the app shows.
 //
@@ -37203,6 +37463,20 @@ func CrAppsEmpty() string { return In(i18n.Locale()).CrAppsEmpty() }
 // Automation CR: shown instead of a text field when App routes has no app.
 func (msgs Messages) CrAppsEmpty() string {
 	return Catalog.Format(msgs.locale, "crAppsEmpty", nil)
+}
+
+// CrAutoTestNeedsApps says "Automated test needs at least one app from App routes."
+// in the language the app shows.
+//
+// Automation CR: saving a project with automated test on and no app chosen.
+func CrAutoTestNeedsApps() string { return In(i18n.Locale()).CrAutoTestNeedsApps() }
+
+// CrAutoTestNeedsApps says "Automated test needs at least one app from App routes."
+// in the language of msgs.
+//
+// Automation CR: saving a project with automated test on and no app chosen.
+func (msgs Messages) CrAutoTestNeedsApps() string {
+	return Catalog.Format(msgs.locale, "crAutoTestNeedsApps", nil)
 }
 
 // CrInstanceAdd says "Add GitLab"

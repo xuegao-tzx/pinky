@@ -29,6 +29,8 @@ type TaskRequest struct {
 	Task     string
 	Apps     []string
 	ReadOnly bool
+	// DeskReview runs a repository review without connecting a phone.
+	DeskReview bool
 	// SkillText is appended to the model's first message: the skills the
 	// caller named, or the enabled ones. It is not the task name the
 	// person sees.
@@ -60,6 +62,11 @@ type Task struct {
 	Cost, MaxCost  float64 // US dollars, when Priced
 	Tokens, MaxTok int64   // when not Priced
 	Priced         bool
+	// InputTokens, OutputTokens and UsageKnown come from the model API when
+	// the task ends, including after the person stops it.
+	InputTokens  int64
+	OutputTokens int64
+	UsageKnown   bool
 	// Waiting is set while it waits for the person: approval or handoff.
 	Waiting string
 	Log     []TaskStep // the newest last; Log[i] is step First+i

@@ -36,6 +36,10 @@ type activityState struct {
 	// reportFor is the task whose H5 report is being looked up or written.
 	reportFor string
 	reportSeq int
+	// tab is sessions or cr on the Activity page.
+	tab      string
+	crSel    string
+	crDetail string // overview or log
 }
 
 func (s *activityState) init() {}
@@ -88,8 +92,19 @@ func (a *app) activityPage(c *mg.Context) {
 	if s.loaded && a.finishedSince(s.lastRun) {
 		s.load(a)
 	}
+	if s.tab == "" {
+		s.tab = "sessions"
+	}
 	pageHeader(c, func() {
 		pageTitle(c, locales.ActivityTitle())
+		mg.Row(c).Gap(6).Children(func() {
+			if button(c.Key("act-tab-sessions"), locales.ActivityTabSessions(), btnOpt{small: true, kind: tabKind(s.tab == "sessions")}).Clicked() {
+				s.tab = "sessions"
+			}
+			if button(c.Key("act-tab-cr"), locales.ActivityTabCr(), btnOpt{small: true, kind: tabKind(s.tab == "cr")}).Clicked() {
+				s.tab = "cr"
+			}
+		})
 		mg.Spacer(c)
 		if button(c, locales.ExportAll(), btnOpt{icon: icExport, small: true}).Tooltip(locales.ExportAllTooltip()).Clicked() {
 			a.exportHistory(nil, locales.ExportFolderAll())
@@ -102,6 +117,10 @@ func (a *app) activityPage(c *mg.Context) {
 	mg.Row(c).Grow(1).MinHeight(0).AlignItems(mg.Stretch).Children(func() {
 		mg.Scroll(c).Basis(400).Grow(1).MinWidth(320).MaxWidth(520).BorderWidth(0, 1, 0, 0).BorderColor(p.line).Padding(sp3, sp3).Gap(2).
 			Label(locales.ActivityTasksLabel()).Children(func() {
+			if s.tab == "cr" {
+				a.activityCrList(c)
+				return
+			}
 			if !s.loaded {
 				mg.Box(c).Padding(sp5).Center().Children(func() { spinner(c) })
 				return
@@ -133,6 +152,10 @@ func (a *app) activityPage(c *mg.Context) {
 			}
 		})
 		mg.Scroll(c).Basis(460).Grow(999).MinWidth(0).Padding(sp6, sp8).Gap(sp5).Label(locales.ActivityDetailLabel()).Children(func() {
+			if s.tab == "cr" {
+				a.activityCrDetail(c)
+				return
+			}
 			var t *gateway.TaskView
 			for i := range s.tasks {
 				if s.tasks[i].ID == s.sel {

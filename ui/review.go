@@ -2,7 +2,6 @@ package ui
 
 import (
 	"errors"
-	"fmt"
 	"strings"
 
 	mg "github.com/egoist/mygo/ui"
@@ -89,7 +88,6 @@ func (a *app) reviewPage(c *mg.Context) {
 					st.bad = false
 				}
 			}
-			a.reviewRuns(c, au, p)
 		})
 	})
 }
@@ -137,7 +135,7 @@ func (a *app) reviewInstance(c *mg.Context, au *Automation, st *reviewState, g g
 		for _, proj := range mine {
 			a.reviewProjectCard(c, au, st, proj, hook)
 		}
-		if st.showProj && st.projInst == g.ID {
+		if st.showProj && st.projInst == g.ID && st.projID == "" {
 			a.reviewProjectForm(c, au, st)
 		} else if button(c, locales.CrAdd(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
 			st.showProj = true
@@ -175,6 +173,12 @@ func (a *app) reviewInstanceForm(c *mg.Context, st *reviewState) {
 }
 
 func (a *app) reviewProjectCard(c *mg.Context, au *Automation, st *reviewState, proj gitlabhook.Project, hook string) {
+	if st.showProj && st.projID == proj.ID {
+		group(c).Children(func() {
+			a.reviewProjectForm(c, au, st)
+		})
+		return
+	}
 	group(c).Children(func() {
 		settingRow(c, proj.Project, proj.BaseURL, false, func() {
 			mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
@@ -348,29 +352,6 @@ func (a *app) reviewDevicePicks(c *mg.Context, st *reviewState) {
 	})
 }
 
-func (a *app) reviewRuns(c *mg.Context, au *Automation, p *palette) {
-	runs := au.Review.Recent()
-	list := au.Review.List()
-	mg.Text(c, locales.CrRuns()).FontSize(fsHeadline).FontWeight(fwSemibold)
-	if len(runs) == 0 {
-		mg.Text(c, locales.CrNoRuns()).FontSize(fsSmall).TextColor(p.ink3)
-		return
-	}
-	for _, run := range runs {
-		name, base := run.ProjectID, ""
-		for _, proj := range list {
-			if proj.ID == run.ProjectID {
-				name, base = proj.Project, proj.BaseURL
-			}
-		}
-		line := fmt.Sprintf("%s · %s · !%d\n%s", base, name, run.MRIID, run.Summary)
-		if run.ReportURL != "" {
-			line += "\n" + run.ReportURL
-		}
-		mg.Text(c, line).FontSize(fsSmall).TextColor(p.ink2)
-	}
-}
-
 func (a *app) reviewDevices(c *mg.Context, au *Automation, proj gitlabhook.Project) {
 	chosen := map[string]bool{}
 	for _, id := range proj.Devices {
@@ -450,6 +431,18 @@ func (a *app) saveReview(c *mg.Context, st *reviewState) {
 	au := a.opt.Automation
 	if au == nil || au.Review == nil {
 		return
+	}
+	if st.autoTest {
+		var picked int
+		for _, on := range st.apps {
+			if on {
+				picked++
+			}
+		}
+		if picked == 0 {
+			a.reviewNote(c, st, locales.CrAutoTestNeedsApps(), true)
+			return
+		}
 	}
 	var apps []string
 	if au.Routes != nil {
