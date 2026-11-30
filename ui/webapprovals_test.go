@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"context"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -25,9 +24,6 @@ func (fakeMirror) ControlToken() string          { return "" }
 func (fakeMirror) NewToken()                     {}
 func (fakeMirror) Watchers() []webmirror.Watcher { return nil }
 func (fakeMirror) Err() error                    { return nil }
-func (fakeMirror) Tailnet(context.Context) RemoteTailnet {
-	return RemoteTailnet{Name: "macbook.tail1234.ts.net", URL: "https://macbook.tail1234.ts.net:8443/"}
-}
 
 // fakeApprovals is the approvals page as Settings sees it: a phone's
 // request comes once a link is made.
@@ -128,7 +124,7 @@ func TestWebApprovalsSettings(t *testing.T) {
 	if err := tt.Click("Copy the link for your phone"); err != nil {
 		t.Fatal(err)
 	}
-	if got := tt.Clipboard(); got != "https://macbook.tail1234.ts.net:8443/approvals#pair=PAIRTOKEN" {
+	if got := tt.Clipboard(); got != webmirror.URL()+"approvals#pair=PAIRTOKEN" {
 		t.Fatalf("copied %q", got)
 	}
 
@@ -227,7 +223,7 @@ func TestWebApprovalsScreenshots(t *testing.T) {
 			inLanguage(t, lang, tt)
 			tt.SetScale(2)
 			tt.SetDark(dark)
-			ta.waitFor(t, "the request", func() bool { tt.Frame(); return len(tt.Texts()) > 0 && ta.webMirror.tn.URL != "" })
+			ta.waitFor(t, "the request", func() bool { tt.Frame(); return len(tt.Texts()) > 0 })
 			tt.Frame()
 			tt.Frame()
 			theme := map[bool]string{false: "light", true: "dark"}[dark]

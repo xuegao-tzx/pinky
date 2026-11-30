@@ -15,7 +15,6 @@ import (
 
 	"github.com/DIYgod/pinky/internal/driver"
 	"github.com/DIYgod/pinky/internal/driver/android/adb"
-	"github.com/DIYgod/pinky/internal/tailnet"
 )
 
 // Config tunes the driver. The zero value works.
@@ -60,9 +59,6 @@ type Config struct {
 	// ~/.android/adb_known_hosts.pb.
 	KnownHosts func() ([]string, error)
 
-	// Tailnet reads Tailscale's status on this computer, for the phones
-	// away from its network (tailnet.go); nil means tailnet.Read.
-	Tailnet func(ctx context.Context) (tailnet.Status, error)
 	// NetworkFile keeps the phones whose adb Pinky had listen on the
 	// network, with their addresses (network.go); "" keeps them in memory
 	// only.
@@ -125,9 +121,6 @@ func (c *Config) defaults() {
 	}
 	if c.KnownHosts == nil {
 		c.KnownHosts = readKnownHosts
-	}
-	if c.Tailnet == nil {
-		c.Tailnet = tailnet.Read
 	}
 	if c.SettleMax <= 0 {
 		c.SettleMax = 3 * time.Second

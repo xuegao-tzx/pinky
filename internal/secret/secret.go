@@ -123,6 +123,17 @@ func Get(ctx context.Context, s Store, account string) (string, error) {
 	return "", ErrUnsupported
 }
 
+// PeekPIN reads a phone's saved PIN without asking the person to confirm.
+// It is for turning unlock-without-asking on when a phone connects. A
+// missing PIN is ErrNotFound. A store that cannot read without a prompt
+// returns ErrUnsupported.
+func PeekPIN(ctx context.Context, s Store, deviceID string) (string, error) {
+	if g, ok := s.(Getter); ok {
+		return g.Get(ctx, PINAccount(deviceID))
+	}
+	return "", ErrUnsupported
+}
+
 // Memory is a Store in memory, for tests. Confirm stands in for the
 // system's prompt; nil confirms.
 type Memory struct {

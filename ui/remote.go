@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"context"
 	"net"
 	"strconv"
 	"strings"
@@ -56,49 +55,6 @@ type remoteState struct {
 
 // tailnetEveryRemote is how often Remote agents reads Tailscale again.
 const tailnetEveryRemote = 5 * time.Second
-
-// remoteTailnet returns what Tailscale last said about reaching Pinky at
-// addr through the tailnet, and reads it again off the main thread when
-// it is old or for another address.
-func (a *app) remoteTailnet(c *mg.Context, addr string) RemoteTailnet {
-	r := &a.remote
-	read := a.opt.RemoteTailnet
-	if read == nil {
-		return RemoteTailnet{}
-	}
-	if r.tnAddr != addr {
-		r.tn, r.tnAt = RemoteTailnet{}, time.Time{}
-	}
-	if !r.tnBusy && time.Since(r.tnAt) >= tailnetEveryRemote {
-		r.tnBusy, r.tnAddr = true, addr
-		go func() {
-			ctx, cancel := context.WithTimeout(a.ctx, 15*time.Second)
-			defer cancel()
-			tn := read(ctx, addr)
-			a.post(func() {
-				r.tnBusy = false
-				if r.tnAddr == addr {
-					r.tn, r.tnAt = tn, time.Now()
-				}
-			})
-		}()
-	}
-	c.After(tailnetEveryRemote)
-	return r.tn
-}
-
-// serveCommand is the command that has Tailscale serve Pinky, listening at
-// addr, to the tailnet over HTTPS.
-func serveCommand(addr string) string {
-	host, port, err := net.SplitHostPort(addr)
-	if err != nil {
-		return ""
-	}
-	if ip := net.ParseIP(host); host == "" || host == "localhost" || ip != nil && (ip.IsLoopback() || ip.IsUnspecified()) {
-		return "tailscale serve --bg " + port
-	}
-	return "tailscale serve --bg http://" + addr
-}
 
 // checkRemoteAddr says what is wrong with an address to listen on, and
 // whether other computers can reach it.
@@ -192,8 +148,6 @@ func (a *app) remoteAgents(c *mg.Context) {
 			}
 			a.copyRow(c, locales.RemoteWebhook(), hook, hook, locales.RemoteCopyURL(), locales.RemoteCopiedURL(), false)
 			mg.Text(c, locales.RemoteWebhookDesc()).FontSize(fsSmall).TextColor(p.ink2).Margin(0, sp4, sp2, sp4)
-			tn := a.remoteTailnet(c, st.RemoteAddr)
-			a.remoteTailnetURL(c, tn)
 			tok := a.opt.AgentToken
 			if tok == "" {
 				settingRow(c, locales.RemoteToken(), locales.RemoteTokenMissing(), false, nil)
@@ -227,48 +181,13 @@ func (a *app) remoteAgents(c *mg.Context) {
 			if tok != "" && !r.showToken {
 				shownCmd = strings.Replace(cmd, tok, "…", 1)
 			}
-			serve := tn.Name != "" && tn.URL == "" && serveCommand(st.RemoteAddr) != ""
-			commandRow(c, "Claude Code", locales.RemoteRunHint(), shownCmd, locales.RemoteCommandLabel(), !serve, func() {
+			commandRow(c, "Claude Code", locales.RemoteRunHint(), shownCmd, locales.RemoteCommandLabel(), true, func() {
 				if button(c, "", btnOpt{small: true, icon: icCopy, label: locales.RemoteCopyCommand()}).Clicked() {
 					a.copy(c, cmd, locales.RemoteCopiedCommand())
 				}
 			})
-			a.remoteTailnetServe(c, tn, st.RemoteAddr)
 		})
 	})
-}
-
-// Agents on the person's tailnet, such as Grok Bot, reach Pinky through
-// Tailscale while it is connected here: at the URL where `tailscale serve`
-// gives Pinky to the tailnet (remoteTailnetURL), or once the person runs
-// the command that has it do so (remoteTailnetServe). Pinky only reads
-// Tailscale's state.
-
-// remoteTailnetURL is the row of the URL `tailscale serve` gives Pinky at.
-func (a *app) remoteTailnetURL(c *mg.Context, tn RemoteTailnet) {
-	if tn.URL == "" {
-		return
-	}
-	settingRow(c, locales.RemoteTailnetURL(), locales.RemoteTailnetURLDesc(), false, func() {
-		mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
-			mg.Text(c, tn.URL).Font("monospace").FontSize(12.5).Selectable()
-			if button(c, "", btnOpt{small: true, icon: icCopy, label: locales.RemoteCopyTailnetURL()}).Clicked() {
-				a.copy(c, tn.URL, locales.RemoteCopiedURL())
-			}
-		})
-	})
-}
-
-// remoteTailnetServe is the command that has `tailscale serve` give Pinky
-// to the tailnet, while it does not.
-func (a *app) remoteTailnetServe(c *mg.Context, tn RemoteTailnet, addr string) {
-	if tn.Name == "" || tn.URL != "" {
-		return
-	}
-	if cmd := serveCommand(addr); cmd != "" {
-		a.commandBlock(c, locales.RemoteTailnetTitle(), locales.RemoteTailnetHint("https://"+tn.Name+RemotePath), cmd,
-			locales.RemoteTailnetCommandLabel(), locales.RemoteCopyCommand(), true)
-	}
 }
 
 // copyRow is a setting row whose value has a Copy button, named copyLabel,

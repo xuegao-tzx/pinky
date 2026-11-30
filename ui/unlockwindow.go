@@ -298,6 +298,9 @@ func (a *app) windowSettingsRow(c *mg.Context, d gateway.DeviceView) {
 					a.flipWindow(d, !on, "settings")
 				}
 			}
+			if d.UnlockAuto != "" && !on {
+				line = locales.UnlockWindowFailed(d.Info.Name, d.UnlockAuto)
+			}
 			rowWords(c, words, title, line)
 			if a.uw.busy[id] {
 				spinner(c)

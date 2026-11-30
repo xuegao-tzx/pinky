@@ -22,7 +22,7 @@ import (
 func (p *Provider) PhoneWiFi(ctx context.Context, id string) (driver.WiFiState, error) {
 	n, kept := p.net.get(id)
 	on := kept && n.LAN != ""
-	out := driver.WiFiState{On: on, Port: n.port(), Away: n.Tailnet != ""}
+	out := driver.WiFiState{On: on, Port: n.port()}
 	if on {
 		out.Addr = n.LAN
 	}
@@ -101,7 +101,7 @@ func (p *Provider) SetPhoneWiFi(ctx context.Context, id string, on bool) (driver
 		return driver.WiFiState{}, fmt.Errorf("android: %s is not on Wi-Fi: connect it to the same Wi-Fi network as this computer: %w", id, driver.ErrUnsupported)
 	}
 	name := id
-	if pr, err := p.deviceProps(ctx, entryOf(entries, src)); err == nil {
+	if pr, err := p.deviceProps(ctx, adbEntry(entries, src)); err == nil {
 		name = pr.Name
 	}
 	was := p.listenPort(ctx, src) == AwayPort
@@ -152,6 +152,15 @@ func online(entries []adb.DeviceEntry, serial string) bool {
 		}
 	}
 	return false
+}
+
+func adbEntry(entries []adb.DeviceEntry, serial string) adb.DeviceEntry {
+	for _, e := range entries {
+		if e.Serial == serial {
+			return e
+		}
+	}
+	return adb.DeviceEntry{Serial: serial, State: adb.StateDevice}
 }
 
 var _ driver.WiFiSwitch = (*Provider)(nil)

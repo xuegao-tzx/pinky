@@ -20,7 +20,6 @@ import (
 	"github.com/DIYgod/pinky/internal/history"
 	"github.com/DIYgod/pinky/internal/policy"
 	"github.com/DIYgod/pinky/internal/secret"
-	"github.com/DIYgod/pinky/internal/tailnet"
 	"github.com/DIYgod/pinky/internal/traffic"
 )
 
@@ -79,6 +78,9 @@ type Options struct {
 	// for the gateway to keep in memory while the window is open
 	// (unlockwindow.go). Nil means no unlock windows.
 	UnlockWindowPIN func(ctx context.Context, deviceID string, length time.Duration) (string, error)
+	// UnlockPINSilent reads a saved PIN without asking the person, so a
+	// phone's first connection can turn unlock without asking on. Nil skips that.
+	UnlockPINSilent func(ctx context.Context, deviceID string) (string, error)
 
 	// Pinky's traffic capture (capture.go). TrafficPort is the proxy's
 	// port, default TrafficPort; TrafficSetupPort the port of its setup
@@ -88,18 +90,14 @@ type Options struct {
 	// authority's private key (the macOS keychain); nil keeps it in a file
 	// in DataDir. TrafficTransport sends the requests on, nil directly.
 	// TrafficInterfaces lists this computer's addresses; nil asks the
-	// system. TrafficTailnet reads Tailscale on this computer, to tell a
-	// phone on the tailnet from one behind a carrier's NAT in the same
-	// range; nil takes no phone at a Tailscale address. TrafficDial
-	// replaces the proxy's own dial, and its refusal of this computer's
-	// addresses (tests).
+	// system. TrafficDial replaces the proxy's own dial, and its refusal of
+	// this computer's addresses (tests).
 	TrafficPort       int
 	TrafficSetupPort  int
 	TrafficCA         *traffic.CA
 	TrafficKeys       secret.Store
 	TrafficTransport  http.RoundTripper
 	TrafficInterfaces func() ([]netip.Prefix, error)
-	TrafficTailnet    func(ctx context.Context) (tailnet.Status, error)
 	TrafficDial       func(ctx context.Context, network, addr string) (net.Conn, error)
 
 	Logger *slog.Logger
@@ -195,6 +193,8 @@ type Gateway struct {
 	// confirms while it is ended does not open.
 	windows     map[string]*unlockWindow
 	pinRefused  map[string]bool
+	unlockOff   map[string]bool
+	unlockNotes map[string]string
 	windowEpoch uint64
 
 	cap captureState // Pinky's traffic proxy (capture.go)
@@ -239,6 +239,8 @@ func New(o Options) (*Gateway, error) {
 		trafficRoute:     map[string]bool{},
 		windows:          map[string]*unlockWindow{},
 		pinRefused:       map[string]bool{},
+		unlockOff:        map[string]bool{},
+		unlockNotes:      map[string]string{},
 	}
 	if g.policy == nil {
 		g.policy = policy.Default()
@@ -308,6 +310,7 @@ func New(o Options) (*Gateway, error) {
 	go g.idleLoop()
 	go g.retentionLoop()
 	go g.rulesLoop()
+	g.loadUnlockChoices()
 	return g, nil
 }
 
@@ -782,6 +785,7 @@ func (g *Gateway) open(ctx context.Context, d *device, p driver.Provider) {
 	g.mu.Unlock()
 	g.log.Info("device online", "device", d.id, "name", info.Name, "connection", d.over)
 	g.emit(Event{Kind: EventDevices, DeviceID: d.id})
+	go g.tryAutoUnlock(d.id)
 	if leased {
 		g.emit(Event{Kind: EventNeeds, DeviceID: d.id}) // a step it waited for is done (setupNeedLocked)
 	}

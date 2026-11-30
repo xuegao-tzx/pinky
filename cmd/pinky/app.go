@@ -83,7 +83,7 @@ func runApp(args []string) error {
 	settings := loadSettings(settingsPath, c.Log)
 	var unlock pinSource
 	unlock.on.Store(settings.UnlockFromComputer)
-	c.PIN, c.UnlockWindowPIN = unlock.pin, unlock.windowPIN
+	c.PIN, c.UnlockWindowPIN, c.UnlockPINSilent = unlock.pin, unlock.windowPIN, unlock.silentPIN
 	// Set when `pinky daemon` takes this app's place (below); it starts
 	// once the gateway here has let go of the socket.
 	var daemon func()
@@ -253,11 +253,10 @@ func runApp(args []string) error {
 		Changelog:       pinky.Changelog,
 		AgentSetup:      agentSetup(dirs),
 		// For phones that refuse installs over USB.
-		CompanionAPK:  bundledCompanion,
-		RemoteTailnet: remoteTailnet,
-		WebMirror:     rg.Mirror,
-		WebApprovals:  webApprovals(rg),
-		Automation:    auto.ui(),
+		CompanionAPK: bundledCompanion,
+		WebMirror:    rg.Mirror,
+		WebApprovals: webApprovals(rg),
+		Automation:   auto.ui(),
 		// What's new in the app's language.
 		ChangelogTranslations: pinky.ChangelogTranslations,
 		// The window is up: an update that just swapped this version in
@@ -477,6 +476,22 @@ func (p *pinSource) pin(ctx context.Context, deviceID string) (string, error) {
 		return "", err
 	}
 	return store.Reveal(ctx, secret.PINAccount(deviceID), "unlock "+name)
+}
+
+// silentPIN reads a saved PIN without a confirmation prompt, for the
+// unlock window a phone's first connection turns on.
+func (p *pinSource) silentPIN(ctx context.Context, deviceID string) (string, error) {
+	if !p.on.Load() {
+		return "", errUnlockOff
+	}
+	store := p.store
+	if store == nil {
+		store = secret.System()
+	}
+	if !store.Has(secret.PINAccount(deviceID)) {
+		return "", fmt.Errorf("no PIN is saved for %s: %w", deviceID, secret.ErrNotFound)
+	}
+	return secret.PeekPIN(ctx, store, deviceID)
 }
 
 // windowPIN hands out the phone's PIN for an unlock window of length

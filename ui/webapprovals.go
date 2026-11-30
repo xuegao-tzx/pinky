@@ -12,6 +12,7 @@ import (
 	"github.com/DIYgod/pinky/cmd/pinky/locales"
 	"github.com/DIYgod/pinky/internal/driver"
 	"github.com/DIYgod/pinky/internal/webapproval"
+	"github.com/DIYgod/pinky/internal/webmirror"
 )
 
 // WebApprovals lets the person answer approvals in a browser on their
@@ -45,16 +46,13 @@ func (a *app) webApprovalsSettings(c *mg.Context, tn RemoteTailnet) {
 	if wa == nil {
 		return
 	}
-	p := pal(c)
 	st := &a.settings
 	a.toggleRow(c, "web-approvals", locales.WebApprovalsToggle(), locales.WebApprovalsDesc(), false, &st.WebApprovals)
 	if !st.WebApprovals {
 		return
 	}
-	if tn.URL == "" {
-		mg.Text(c, locales.WebApprovalsNeedsTailnet()).FontSize(fsSmall).TextColor(p.ink2).Margin(0, sp4, sp2, sp4)
-		return
-	}
+	local := strings.TrimRight(webmirror.URL(), "/") + "/"
+	_ = tn
 	r := &a.webMirror
 	reqs := wa.Requests()
 	if len(reqs) > 0 || time.Since(r.approvalLinkAt) >= webApprovalsLinkLife {
@@ -68,10 +66,10 @@ func (a *app) webApprovalsSettings(c *mg.Context, tn RemoteTailnet) {
 	})
 	if r.approvalLink != "" {
 		// The token is a secret: never a key, and only after "#" on screen.
-		link := tn.URL + "approvals#pair=" + r.approvalLink
+		link := local + "approvals#pair=" + r.approvalLink
 		settingRow(c.Key("wa-link"), locales.WebApprovalsLink(), locales.WebApprovalsLinkDesc(), false, func() {
 			mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
-				mg.Text(c, tn.URL+"approvals#…").Font("monospace").FontSize(12.5)
+				mg.Text(c, local+"approvals#…").Font("monospace").FontSize(12.5)
 				if button(c.Key("wa-copy"), "", btnOpt{small: true, icon: icCopy, label: locales.WebApprovalsCopyLink()}).Clicked() {
 					a.copy(c, link, locales.WebMirrorCopiedLink())
 				}

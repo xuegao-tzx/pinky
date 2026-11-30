@@ -19,6 +19,38 @@ import (
 	"github.com/DIYgod/pinky/internal/secret"
 )
 
+func TestAutoUnlockOnConnect(t *testing.T) {
+	g, _ := windowGateway(t, fakePIN, func(o *Options) {
+		o.UnlockPINSilent = func(context.Context, string) (string, error) { return fakePIN, nil }
+	})
+	waitUntil(t, "unlock without asking", func() bool {
+		d := g.Devices()
+		return len(d) == 1 && d[0].UnlockForever
+	})
+	if err := g.EndUnlockWindow("pixel"); err != nil {
+		t.Fatal(err)
+	}
+	g.tryAutoUnlock("pixel")
+	if d := g.Devices(); d[0].UnlockForever {
+		t.Fatal("turning it off did not stick")
+	}
+}
+
+func TestAutoUnlockFailureKeepsThePhone(t *testing.T) {
+	g, _ := windowGateway(t, fakePIN, func(o *Options) {
+		o.UnlockPINSilent = func(context.Context, string) (string, error) {
+			return "", secret.ErrNotFound
+		}
+	})
+	waitUntil(t, "the note", func() bool {
+		d := g.Devices()
+		return len(d) == 1 && d[0].Status != DeviceOffline && strings.Contains(d[0].UnlockAuto, "nothing saved")
+	})
+	if g.Devices()[0].UnlockForever {
+		t.Fatal("a failed attempt opened the window")
+	}
+}
+
 // Unlock without asking (#231, unlockwindow.go).
 
 // fakePIN is the PIN of the phones here: plainly not a real one, and text

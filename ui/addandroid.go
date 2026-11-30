@@ -161,10 +161,6 @@ func (a *app) addAndroid(c *mg.Context) {
 			s.step = "qr"
 			s.snapshot(a)
 		}
-		if _, ok := a.api.(tailnetter); ok && linkButton(c, locales.AddAndroidTailnet()).Clicked() {
-			s.step = "tailnet"
-			s.snapshot(a)
-		}
 	})
 }
 

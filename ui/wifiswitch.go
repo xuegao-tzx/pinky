@@ -224,9 +224,6 @@ func (a *app) setPhoneWiFi(d gateway.DeviceView, on bool) {
 				return
 			}
 			s.got[id] = st
-			if a.tn.awayAt != nil {
-				a.tn.awayAt[id] = time.Time{} // Use away from home may have changed with it
-			}
 			if on {
 				a.toasts = append(a.toasts, locales.WiFiOnToast(name, st.Addr))
 			} else {

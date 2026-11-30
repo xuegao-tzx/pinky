@@ -638,23 +638,8 @@ var tailnets = []netip.Prefix{netip.MustParsePrefix("100.64.0.0/10"), netip.Must
 // tailnetPeers returns the addresses of this computer's Tailscale peers,
 // read only when this computer has a Tailscale address; nil without
 // Options.TrafficTailnet.
-func (g *Gateway) tailnetPeers(ctx context.Context, locals []netip.Prefix) map[netip.Addr]bool {
-	if g.opt.TrafficTailnet == nil || !slices.ContainsFunc(locals, func(l netip.Prefix) bool {
-		return slices.ContainsFunc(tailnets, func(t netip.Prefix) bool { return t.Contains(l.Addr()) })
-	}) {
-		return nil
-	}
-	st, err := g.opt.TrafficTailnet(ctx)
-	if err != nil || !st.Running() {
-		return nil
-	}
-	peers := map[netip.Addr]bool{}
-	for _, d := range st.Peers {
-		for _, a := range d.Addrs {
-			peers[a.Unmap()] = true
-		}
-	}
-	return peers
+func (g *Gateway) tailnetPeers(context.Context, []netip.Prefix) map[netip.Addr]bool {
+	return nil
 }
 
 // listenAddr picks this computer's address on the network a phone at a is

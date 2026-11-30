@@ -57,8 +57,6 @@ func (a *app) view(c *mg.Context) {
 	a.updateDialogs(c)
 	a.shotDialog(c)
 	a.removeDialog(c)
-	a.awayDialog(c)
-	a.awayByHandDialog(c)
 	a.phoneWiFiDialog(c)
 	a.schedDialog(c)
 	a.liteDialog(c)

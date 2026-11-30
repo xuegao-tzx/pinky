@@ -14,8 +14,6 @@ import (
 	"github.com/DIYgod/pinky/internal/gitlabhook"
 	"github.com/DIYgod/pinky/internal/mcp"
 	"github.com/DIYgod/pinky/internal/reports"
-	"github.com/DIYgod/pinky/internal/tailnet"
-	"github.com/DIYgod/pinky/ui"
 )
 
 // remoteAgents serves MCP over Streamable HTTP while the person has remote
@@ -83,7 +81,6 @@ func (r *remoteAgents) SetWithAuth(on bool, addr string, auth bool) error {
 	} else {
 		h = r.mcp.OpenHTTP()
 	}
-	h.OwnNames = tailnetNames
 	srv := &http.Server{Handler: r.wrap(h), ReadHeaderTimeout: 10 * time.Second}
 	r.addr, r.showHost, r.open, r.ln, r.srv, r.h = addr, showHost, !auth, ln, srv, h
 	go func() {
@@ -177,36 +174,6 @@ func (r *remoteAgents) stopLocked() {
 	r.srv.Shutdown(ctx)
 	r.log.Info("remote agents off", "addr", r.addr)
 	r.addr, r.showHost, r.open, r.ln, r.srv, r.h = "", "", false, nil, nil, nil
-}
-
-// tailnetNames returns this computer's tailnet name, which `tailscale
-// serve` forwards requests to Pinky under (mcp.HTTP.OwnNames).
-func tailnetNames(ctx context.Context) []string {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	st, _ := tailnet.Read(ctx)
-	if st.Self.DNSName == "" {
-		return nil
-	}
-	return []string{st.Self.DNSName}
-}
-
-// remoteTailnet is what Settings › Remote agents shows about reaching
-// Pinky through the tailnet: this computer's tailnet name while Tailscale
-// is connected, and the URL at which `tailscale serve` forwards to the
-// endpoint at addr. It only reads Tailscale's state.
-func remoteTailnet(ctx context.Context, addr string) ui.RemoteTailnet {
-	st, _ := tailnet.Read(ctx)
-	if !st.Running() || st.Self.DNSName == "" {
-		return ui.RemoteTailnet{}
-	}
-	out := ui.RemoteTailnet{Name: st.Self.DNSName}
-	if s, err := tailnet.ReadServe(ctx); err == nil {
-		if u := s.Forwarding(addr); u != "" {
-			out.URL = u + mcp.HTTPPath
-		}
-	}
-	return out
 }
 
 func loopback(a net.Addr) bool {

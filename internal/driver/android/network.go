@@ -17,7 +17,6 @@ import (
 
 	"github.com/DIYgod/pinky/internal/driver"
 	"github.com/DIYgod/pinky/internal/driver/android/adb"
-	"github.com/DIYgod/pinky/internal/tailnet"
 )
 
 // Phones reached over the network without Wireless debugging. A phone's
@@ -135,7 +134,10 @@ func (s *netStore) loadLocked() {
 		return
 	}
 	for _, n := range f.Phones {
-		if n.ID != "" && (n.LAN != "" || n.Tailnet != "") {
+		// Tailscale addresses are no longer used. A phone kept only for
+		// a tailnet is forgotten so nothing tries to dial it.
+		n.Node, n.Tailnet, n.Manual = "", "", false
+		if n.ID != "" && n.LAN != "" {
 			s.phones = append(s.phones, n)
 		}
 	}
@@ -325,7 +327,7 @@ func parsePhoneAddrs(out string) (wifi netip.Addr, tail []netip.Addr) {
 		if strings.HasPrefix(name, "wlan") && a.Is4() && !wifi.IsValid() {
 			wifi = a
 		}
-		if !tailnet.Contains(a) {
+		if !inTailRange(a) {
 			continue
 		}
 		in := ifs[name]
@@ -548,7 +550,23 @@ func serialHost(serial string) string {
 // made by address, to a Tailscale address.
 func viaTailnet(serial string) bool {
 	a, err := netip.ParseAddr(serialHost(serial))
-	return err == nil && tailnet.Contains(a)
+	return err == nil && inTailRange(a)
+}
+
+// inTailRange reports whether a is in the address ranges Tailscale uses.
+// Pinky no longer connects through Tailscale; this only tells a serial
+// that is already up apart from a normal Wi-Fi address.
+func inTailRange(a netip.Addr) bool {
+	a = a.Unmap()
+	if a.Is4() {
+		b := a.As4()
+		return b[0] == 100 && b[1] >= 64 && b[1] <= 127
+	}
+	if a.Is6() {
+		b := a.As16()
+		return b[0] == 0xfd && b[1] == 0x7a && b[2] == 0x11 && b[3] == 0x5c && b[4] == 0xa1 && b[5] == 0xe0
+	}
+	return false
 }
 
 // legacyInstance reports whether an mDNS instance of adb tcpip's service
@@ -592,9 +610,6 @@ func (p *Provider) netInfos(infos []driver.Info) []driver.Info {
 		}
 		info := driver.Info{ID: n.ID, Platform: driver.Android, Name: nonEmpty(n.Name, n.ID), Model: nonEmpty(n.Name, n.ID),
 			Connection: "wifi", Backend: "scrcpy", State: driver.StateOffline, Setup: setup, Detail: detail}
-		if n.LAN == "" {
-			info.Via = driver.ViaTailscale
-		}
 		infos = append(infos, info)
 	}
 	return infos
@@ -715,39 +730,11 @@ func (t *netLink) pass(phones []netPhone, entries []adb.DeviceEntry) {
 // reports whether one is still without.
 func (t *netLink) reconnect(ctx context.Context, phones []netPhone, entries []adb.DeviceEntry) (missing bool) {
 	p := t.p
-	var st *tailnet.Status
 	for _, n := range phones {
 		if p.forgot(n.ID) || !p.mayUseID(n.ID) {
 			continue
 		}
 		if n.LAN != "" && !serialInUse(entries, n.lanSerial()) && !t.lan(ctx, n, entries) {
-			missing = true
-		}
-		if n.Tailnet == "" || serialInUse(entries, n.tailSerial()) {
-			continue
-		}
-		if n.Manual {
-			// Entered by hand: Tailscale here may be missing, so a probe
-			// says whether the phone is there.
-			if !t.byHand(ctx, n) {
-				missing = true
-			}
-			continue
-		}
-		if st == nil {
-			s, err := p.tailnetStatus(ctx)
-			if err != nil {
-				t.note("", "android: reading Tailscale's status: "+err.Error())
-			}
-			st = &s
-		}
-		if !st.Running() {
-			t.note("", "android: Tailscale is not running on this computer ("+string(st.State)+"); the phones set up for away from home wait for it")
-			missing = true
-			continue
-		}
-		t.note("", "")
-		if !t.tail(ctx, n, *st, entries) {
 			missing = true
 		}
 	}
@@ -833,45 +820,6 @@ func (t *netLink) look(n netPhone) string {
 		time.Sleep(200 * time.Millisecond)
 	}
 	return ""
-}
-
-// tail connects a phone at its Tailscale address while Tailscale says it
-// is online, keeping a new address Tailscale gave it.
-func (t *netLink) tail(ctx context.Context, n netPhone, st tailnet.Status, entries []adb.DeviceEntry) bool {
-	p := t.p
-	d, ok := st.Device(n.Node)
-	if !ok {
-		d, ok = st.Device(n.Tailnet)
-	}
-	if ok && d.IPv4().IsValid() && d.IPv4().String() != n.Tailnet {
-		// Tailscale gave the phone a new address (it signed in again).
-		p.cfg.logf("android: %s's Tailscale address changed from %s to %s", n.ID, n.Tailnet, d.IPv4())
-		n.Tailnet = d.IPv4().String()
-		if err := p.net.update(n.ID, func(m *netPhone) {
-			if m.Tailnet != "" {
-				m.Tailnet = n.Tailnet
-			}
-		}); err != nil {
-			p.cfg.logf("android: keeping %s's new address: %v", n.ID, err)
-		}
-		if serialInUse(entries, n.tailSerial()) {
-			return true
-		}
-	}
-	if ok && !d.Online {
-		t.note(n.ID+"/tail", "android: "+n.ID+" is set up for away from home, but Tailscale says it is offline (its Tailscale is off, or it has no network)")
-		return false
-	}
-	serial := n.tailSerial()
-	if t.holdBack(serial) {
-		return false
-	}
-	if err := t.connect(ctx, serial); err != nil {
-		t.fail(n.ID, serial, err, "through Tailscale")
-		return false
-	}
-	t.ok(n.ID+"/tail", serial, "android: connected to "+n.ID+" through Tailscale at "+serial)
-	return true
 }
 
 // forgive drops what is known of failed connections at an address, as
