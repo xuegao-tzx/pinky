@@ -55,6 +55,16 @@ func TestAutomationPage(t *testing.T) {
 	if text = strings.Join(tt.Texts(), "\n"); !strings.Contains(text, "Browser") {
 		t.Fatalf("browser page:\n%s", text)
 	}
+	ta.page = pagePhones
+	tt = mg.NewTester(ta.view, 1100, 800)
+	tt.Frame()
+	text = strings.Join(tt.Texts(), "\n")
+	browser := strings.Index(text, "Browser")
+	cr := strings.Index(text, "Automation CR")
+	settings := strings.Index(text, "Settings")
+	if browser < 0 || cr < 0 || settings < 0 || !(browser < cr && cr < settings) {
+		t.Fatalf("sidebar order browser %d cr %d settings %d\n%s", browser, cr, settings, text)
+	}
 }
 
 func TestChooseSkillFolder(t *testing.T) {

@@ -24,6 +24,7 @@ import (
 	"github.com/DIYgod/pinky/internal/api"
 	"github.com/DIYgod/pinky/internal/driver"
 	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/DIYgod/pinky/internal/gitlabhook"
 	"github.com/DIYgod/pinky/internal/pilot"
 	"github.com/DIYgod/pinky/internal/policy"
 	"github.com/DIYgod/pinky/internal/schedule"
@@ -164,6 +165,12 @@ func runApp(args []string) error {
 			}
 			return auto.Skills.Prompt()
 		},
+		RoutePrompt: func() string {
+			if auto.Routes == nil {
+				return ""
+			}
+			return auto.Routes.Prompt()
+		},
 	})
 	defer ask.Close()
 	// Agents may hand Pinky's own agent a whole task (phone_task_run),
@@ -173,10 +180,20 @@ func runApp(args []string) error {
 	// A copy: the client changes settings on its own thread.
 	first := settings
 	askCfg.Store(&first)
-	rg.MCP.SetTasks(ask.ForAgents(func() (pilot.Config, bool) {
+	agentTasks := ask.ForAgents(func() (pilot.Config, bool) {
 		s := askCfg.Load()
 		return s.PilotConfig(), s.AskPinky
-	}))
+	})
+	rg.MCP.SetTasks(agentTasks)
+	auto.useAgent(agentTasks, func() string { return onePhone(rg.G) }, func() string {
+		if base := auto.Projects.PublicBase(); base != "" {
+			return base
+		}
+		if u := rg.Remote.LocalBase(); u != "" {
+			return gitlabhook.Origin(auto.Projects.PublicBase(), strings.TrimPrefix(u, "http://"))
+		}
+		return gitlabhook.Origin("", ui.DefaultRemoteAddr)
+	})
 	defer rg.MCP.SetTasks(nil)
 	// Agents come in only now: an agent that comes as Pinky starts would
 	// be told before SetTasks that tasks run only while the window is open.

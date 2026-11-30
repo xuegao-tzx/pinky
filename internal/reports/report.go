@@ -21,12 +21,12 @@ import (
 
 // Step is one line of a run's timeline.
 type Step struct {
-	At               time.Time
-	Tool             string
-	Intent           string
-	Status           string
-	Output           string
-	Skill            bool
+	At     time.Time
+	Tool   string
+	Intent string
+	Status string
+	Output string
+	Skill  bool
 }
 
 // Input is what a finished run records.

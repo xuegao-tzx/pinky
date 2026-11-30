@@ -3,6 +3,7 @@ package approutes
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -53,5 +54,24 @@ func TestResolveHelloBike(t *testing.T) {
 	}
 	if _, err := os.Stat(path); err != nil {
 		t.Fatal(err)
+	}
+	if err := again.AddProtocol("HelloBike", Route{Name: "scan", Path: "{scheme}scan"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := again.UpdateProtocol("HelloBike", "scan", Route{Name: "scan", Path: "{scheme}scan?from=home"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := again.DeleteProtocol("HelloBike", "home"); err != nil {
+		t.Fatal(err)
+	}
+	got, err = again.Resolve("HelloBike", "scan", "", nil)
+	if err != nil || got.URI != "hellobike://hellobike.com/scan?from=home" || got.AndroidPackage != "com.jingyao.easybike" {
+		t.Fatalf("protocol: %+v %v", got, err)
+	}
+	prompt := again.Prompt()
+	for _, want := range []string{"id: HelloBike", "package: com.jingyao.easybike", "scan: {scheme}scan?from=home", "<apps>"} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("prompt missing %q\n%s", want, prompt)
+		}
 	}
 }

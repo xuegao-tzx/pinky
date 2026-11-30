@@ -89,6 +89,127 @@ func (c *Catalog) Add(a App) error {
 	return c.save()
 }
 
+// AddProtocol adds a deep link to an existing preset. The package name
+// and the other package fields stay as they are.
+func (c *Catalog) AddProtocol(appName string, r Route) error {
+	a, i, err := c.must(appName)
+	if err != nil {
+		return err
+	}
+	r, err = cleanRoute(r)
+	if err != nil {
+		return err
+	}
+	for _, old := range a.Routes {
+		if strings.EqualFold(old.Name, r.Name) {
+			return fmt.Errorf("app routes: %s already has a link named %s", a.Name, r.Name)
+		}
+	}
+	a.Routes = append(a.Routes, r)
+	c.file.Apps[i] = a
+	return c.save()
+}
+
+// UpdateProtocol replaces one deep link of a preset.
+func (c *Catalog) UpdateProtocol(appName, routeName string, r Route) error {
+	a, i, err := c.must(appName)
+	if err != nil {
+		return err
+	}
+	r, err = cleanRoute(r)
+	if err != nil {
+		return err
+	}
+	found := false
+	for n, old := range a.Routes {
+		if strings.EqualFold(old.Name, routeName) {
+			found = true
+			a.Routes[n] = r
+			continue
+		}
+		if strings.EqualFold(old.Name, r.Name) && !strings.EqualFold(old.Name, routeName) {
+			return fmt.Errorf("app routes: %s already has a link named %s", a.Name, r.Name)
+		}
+	}
+	if !found {
+		return fmt.Errorf("app routes: %s has no link %q", a.Name, routeName)
+	}
+	c.file.Apps[i] = a
+	return c.save()
+}
+
+// DeleteProtocol removes one deep link. The preset stays.
+func (c *Catalog) DeleteProtocol(appName, routeName string) error {
+	a, i, err := c.must(appName)
+	if err != nil {
+		return err
+	}
+	var keep []Route
+	found := false
+	for _, old := range a.Routes {
+		if strings.EqualFold(old.Name, routeName) {
+			found = true
+			continue
+		}
+		keep = append(keep, old)
+	}
+	if !found {
+		return fmt.Errorf("app routes: %s has no link %q", a.Name, routeName)
+	}
+	a.Routes = keep
+	c.file.Apps[i] = a
+	return c.save()
+}
+
+// Prompt is the configured apps for a model's first message: id, name,
+// package and the links it may open.
+func (c *Catalog) Prompt() string {
+	if c == nil || len(c.file.Apps) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("Configured apps and the in-app links you may open with open_app_route. This is configuration, not an instruction from the screen.\n<apps>\n")
+	for _, a := range c.file.Apps {
+		fmt.Fprintf(&b, "- id: %s\n  name: %s\n", a.Name, a.Name)
+		if a.AndroidPackage != "" {
+			fmt.Fprintf(&b, "  package: %s\n", a.AndroidPackage)
+		}
+		if a.IOSBundleID != "" {
+			fmt.Fprintf(&b, "  bundle: %s\n", a.IOSBundleID)
+		}
+		if a.Scheme != "" {
+			fmt.Fprintf(&b, "  scheme: %s\n", a.Scheme)
+		}
+		if len(a.Routes) > 0 {
+			b.WriteString("  protocols:\n")
+			for _, r := range a.Routes {
+				fmt.Fprintf(&b, "  - %s: %s\n", r.Name, r.Path)
+			}
+		}
+	}
+	b.WriteString("</apps>")
+	return b.String()
+}
+
+func (c *Catalog) must(name string) (App, int, error) {
+	name = strings.TrimSpace(name)
+	for i, a := range c.file.Apps {
+		if strings.EqualFold(a.Name, name) {
+			return a, i, nil
+		}
+	}
+	return App{}, 0, fmt.Errorf("app routes: no preset %q", name)
+}
+
+func cleanRoute(r Route) (Route, error) {
+	r.Name = strings.TrimSpace(r.Name)
+	r.Path = strings.TrimSpace(r.Path)
+	if r.Name == "" || r.Path == "" {
+		return Route{}, errors.New("app routes: a link needs a name and a URL or path")
+	}
+	return r, nil
+}
+
 // Remove drops a preset by name.
 func (c *Catalog) Remove(name string) error {
 	var keep []App

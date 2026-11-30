@@ -1,0 +1,11 @@
+# Automation CR, reports, skill copies, app links
+
+OhoPinky copies imported skills into `~/Library/Application Support/OhoPinky/skills/<id>/` and runs the copy. A `skills.json` that still lists `roots` is migrated on the next launch. A root that is missing stays in the file with an error. A second launch does not copy again. Disabled skills stay disabled. Sync from source copies that folder again.
+
+Remote MCP listens on every interface when the address is loopback, so GitLab can reach it. The URL shown in Settings stays the address that was typed. `run_agent_task` results include `report_url` once the task ends (`done`, error, or cancelled). The page is `http://<host>:7465/reports/<task-id>/?t=<token>`. The same Bearer token as MCP also opens it. Pages are stored under `reports/` in the app data directory.
+
+Automation CR is in the sidebar between Browser and Settings. A project has the GitLab URL (default `https://gitlab.hellobike.cn`), project path, API token, code-review and automated-test switches, an app id taken from app routes, required flows, a webhook secret (copy and regenerate), and the webhook URL. The same URL is under Settings › Agents › Remote agents. GitLab should POST to `http://<reachable-host>:<port>/gitlab/hooks` with `X-Gitlab-Token` and turn SSL verification off for HTTP. The handler answers 200 before it fetches the merge request, runs the in-app model, writes a report, and comments on the merge request. Close, merge, and note hooks do not start a run. Retries with the same event UUID, or the same project, merge request, action, and commit, do not start a second run.
+
+Settings › Automation › App routes can add, edit, and delete in-app links on a package that is already saved. Those apps and links are in the in-app model's first message, the same way notes are.
+
+Code-review skills are the enabled ones marked 用于代码 CR. Import marks `code-review*`, `*code-review*`, `cr-*`, `*-cr`, `wf-*-cr`, and `wf-cr-*`. A run calls orchestrators (`code-review*`) and leaves atomic `cr-*` helpers for those skills to call.

@@ -18,6 +18,7 @@ import (
 	"github.com/DIYgod/pinky/internal/approutes"
 	"github.com/DIYgod/pinky/internal/deskweb"
 	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/DIYgod/pinky/internal/reports"
 	"github.com/DIYgod/pinky/internal/skills"
 )
 
@@ -62,6 +63,17 @@ type Server struct {
 	skills *skills.Library
 	routes *approutes.Catalog
 	web    *deskweb.Session
+
+	reports    *reports.Store
+	reportBase func() string
+}
+
+// SetReports is where a finished run_agent_task writes its HTML page.
+// base returns the origin, such as http://127.0.0.1:7465, with no path.
+func (s *Server) SetReports(st *reports.Store, base func() string) {
+	s.mu.Lock()
+	s.reports, s.reportBase = st, base
+	s.mu.Unlock()
 }
 
 // Automation is what the extra tools drive: imported skills, app routes

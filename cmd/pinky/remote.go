@@ -11,7 +11,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/DIYgod/pinky/internal/gitlabhook"
 	"github.com/DIYgod/pinky/internal/mcp"
+	"github.com/DIYgod/pinky/internal/reports"
 	"github.com/DIYgod/pinky/internal/tailnet"
 	"github.com/DIYgod/pinky/ui"
 )
@@ -25,12 +27,25 @@ type remoteAgents struct {
 	token string
 	log   *slog.Logger
 
-	mu   sync.Mutex
-	addr string
-	open bool // no bearer token
-	ln   net.Listener
-	srv  *http.Server
-	h    *mcp.HTTP
+	mu       sync.Mutex
+	addr     string
+	showHost string // the host the person typed, when the listener is 0.0.0.0
+	open     bool   // no bearer token
+	ln       net.Listener
+	srv      *http.Server
+	h        *mcp.HTTP
+	reports  *reports.Store
+	extra    http.Handler
+}
+
+// SetSide serves reports and the GitLab webhook on the same listener.
+func (r *remoteAgents) SetSide(rep *reports.Store, extra http.Handler) {
+	r.mu.Lock()
+	r.reports, r.extra = rep, extra
+	if rep != nil {
+		rep.SetBearer(r.token)
+	}
+	r.mu.Unlock()
 }
 
 func newRemoteAgents(m *mcp.Server, token string, log *slog.Logger) *remoteAgents {
@@ -57,9 +72,10 @@ func (r *remoteAgents) SetWithAuth(on bool, addr string, auth bool) error {
 	if addr == "" {
 		return errors.New("remote agents: no address")
 	}
-	ln, err := net.Listen("tcp", addr)
+	listen, showHost := widen(addr)
+	ln, err := net.Listen("tcp", listen)
 	if err != nil {
-		return fmt.Errorf("remote agents: listen on %s: %w", addr, err)
+		return fmt.Errorf("remote agents: listen on %s: %w", listen, err)
 	}
 	var h *mcp.HTTP
 	if auth {
@@ -68,8 +84,8 @@ func (r *remoteAgents) SetWithAuth(on bool, addr string, auth bool) error {
 		h = r.mcp.OpenHTTP()
 	}
 	h.OwnNames = tailnetNames
-	srv := &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second}
-	r.addr, r.open, r.ln, r.srv, r.h = addr, !auth, ln, srv, h
+	srv := &http.Server{Handler: r.wrap(h), ReadHeaderTimeout: 10 * time.Second}
+	r.addr, r.showHost, r.open, r.ln, r.srv, r.h = addr, showHost, !auth, ln, srv, h
 	go func() {
 		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			r.log.Warn("remote agents stopped", "addr", addr, "err", err)
@@ -77,9 +93,43 @@ func (r *remoteAgents) SetWithAuth(on bool, addr string, auth bool) error {
 	}()
 	r.log.Info("remote agents on", "url", r.urlLocked())
 	if !loopback(ln.Addr()) {
-		r.log.Warn("remote agents are reachable from other computers; anyone with the agent token can use the phones", "addr", ln.Addr().String())
+		r.log.Warn("remote agents are reachable from other computers; MCP still needs the agent token", "addr", ln.Addr().String())
 	}
 	return nil
+}
+
+// wrap serves reports and the GitLab webhook beside MCP.
+func (r *remoteAgents) wrap(h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		r.mu.Lock()
+		rep, extra := r.reports, r.extra
+		r.mu.Unlock()
+		p := req.URL.Path
+		if strings.HasPrefix(p, "/reports/") && rep != nil {
+			rep.Handler().ServeHTTP(w, req)
+			return
+		}
+		if (p == gitlabhook.HookPath || strings.HasPrefix(p, gitlabhook.HookPath+"/")) && extra != nil {
+			extra.ServeHTTP(w, req)
+			return
+		}
+		h.ServeHTTP(w, req)
+	})
+}
+
+// widen listens on every interface when the person typed a loopback
+// address, so a GitLab server on the LAN can reach the webhook. The
+// shown URL keeps the address they typed.
+func widen(addr string) (listen, showHost string) {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return addr, ""
+	}
+	ip := net.ParseIP(host)
+	if host == "localhost" || (ip != nil && ip.IsLoopback()) {
+		return net.JoinHostPort("0.0.0.0", port), host
+	}
+	return addr, ""
 }
 
 // URL is where agents connect, or "" while off.
@@ -93,7 +143,19 @@ func (r *remoteAgents) urlLocked() string {
 	if r.ln == nil {
 		return ""
 	}
-	return "http://" + r.ln.Addr().String() + mcp.HTTPPath
+	host, port, err := net.SplitHostPort(r.ln.Addr().String())
+	if err != nil {
+		return "http://" + r.ln.Addr().String() + mcp.HTTPPath
+	}
+	if r.showHost != "" && (host == "0.0.0.0" || host == "::") {
+		host = r.showHost
+	}
+	return "http://" + net.JoinHostPort(host, port) + mcp.HTTPPath
+}
+
+// LocalBase is the origin of the listener, with no path.
+func (r *remoteAgents) LocalBase() string {
+	return strings.TrimSuffix(r.URL(), mcp.HTTPPath)
 }
 
 // Close stops the endpoint and ends its sessions.
@@ -114,7 +176,7 @@ func (r *remoteAgents) stopLocked() {
 	defer cancel()
 	r.srv.Shutdown(ctx)
 	r.log.Info("remote agents off", "addr", r.addr)
-	r.addr, r.open, r.ln, r.srv, r.h = "", false, nil, nil, nil
+	r.addr, r.showHost, r.open, r.ln, r.srv, r.h = "", "", false, nil, nil, nil
 }
 
 // tailnetNames returns this computer's tailnet name, which `tailscale

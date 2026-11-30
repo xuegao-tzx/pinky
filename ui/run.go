@@ -392,6 +392,7 @@ const (
 	pageSettings
 	pageAddPhone
 	pageBrowser
+	pageReview
 )
 
 // allPhones is the sidebar row that shows every phone.
@@ -455,6 +456,7 @@ type app struct {
 	act        activityState
 	set        settingsState
 	auto       automationState
+	cr         reviewState
 	browser    *browserHost
 	browserErr error
 	add        addState

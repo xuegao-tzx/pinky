@@ -13114,7 +13114,7 @@
   "@settingsSkillsHeading": {
     "description": "Settings › Automation: the skills group heading."
   },
-  "settingsSkillsDesc": "Import a folder that contains SKILL.md, or a folder of skill folders. Enabled skills are given to Ask Pinky.",
+  "settingsSkillsDesc": "Import a folder that contains SKILL.md, or a folder of skill folders. OhoPinky copies them into its own folder and runs the copy. Enabled skills are given to Ask Pinky. Mark one for code review to use it from Automation CR. Skills named code-review or cr- are marked on import.",
   "@settingsSkillsDesc": {
     "description": "Settings › Automation: what the skills group is for."
   },
@@ -13281,5 +13281,267 @@
   },
   "@browserNoWindow": {
     "description": "Embedded browser tools, when Pinky's window is not open."
+  },
+  "sidebarAutomationCR": "Automation CR",
+  "@sidebarAutomationCR": {
+    "description": "Sidebar, between Browser and Settings: opens GitLab merge-request automation."
+  },
+  "crTitle": "Automation CR",
+  "@crTitle": {
+    "description": "Automation CR page title."
+  },
+  "crDesc": "GitLab projects. A merge request can run code review and the automated test flow, then comment on the merge request.",
+  "@crDesc": {
+    "description": "Automation CR page, under the title."
+  },
+  "crRecommended": "For code review, import code-review-tool, code-review-client, code-review-sentinel and code-review-client-sentinel, plus the cr-* helpers those skills call. Do not import the whole skills tree.",
+  "@crRecommended": {
+    "description": "Automation CR page: which skills to import."
+  },
+  "crSSL": "In GitLab: Settings, Integrations. POST the webhook. Header X-Gitlab-Token is the secret. Turn SSL verification off for an HTTP URL.",
+  "@crSSL": {
+    "description": "Automation CR page: how to add the webhook in GitLab."
+  },
+  "crEmpty": "No GitLab project yet.",
+  "@crEmpty": {
+    "description": "Automation CR page when no project is saved."
+  },
+  "crAdd": "Add project",
+  "@crAdd": {
+    "description": "Automation CR: saves a new project."
+  },
+  "crSave": "Save",
+  "@crSave": {
+    "description": "Automation CR: saves changes to a project."
+  },
+  "crRemove": "Remove",
+  "@crRemove": {
+    "description": "Automation CR: removes a project."
+  },
+  "crBase": "GitLab",
+  "@crBase": {
+    "description": "Automation CR: the GitLab base URL."
+  },
+  "crProject": "Project",
+  "@crProject": {
+    "description": "Automation CR: the project URL or path."
+  },
+  "crProjectHint": "Project URL or path, such as group/app.",
+  "@crProjectHint": {
+    "description": "Automation CR: under the project field."
+  },
+  "crToken": "API token",
+  "@crToken": {
+    "description": "Automation CR: the GitLab token used to read the merge request and post comments."
+  },
+  "crTokenHint": "Private or project access token. It is not shown again. Leave it blank when saving to keep the current one.",
+  "@crTokenHint": {
+    "description": "Automation CR: under the token field."
+  },
+  "crCodeReview": "Review the code",
+  "@crCodeReview": {
+    "description": "Automation CR: run skills marked for code review."
+  },
+  "crAutoTest": "Automated test flow",
+  "@crAutoTest": {
+    "description": "Automation CR: run the in-app model against the app."
+  },
+  "crAutoTestDesc": "test-case-rag-plan builds cases from the merge request. The model runs them on the app you pick.",
+  "@crAutoTestDesc": {
+    "description": "Automation CR: under Automated test flow."
+  },
+  "crApp": "App",
+  "@crApp": {
+    "description": "Automation CR: which configured app to test. Use the name from App routes."
+  },
+  "crFlows": "Required flows",
+  "@crFlows": {
+    "description": "Automation CR: flows that must pass."
+  },
+  "crFlowsHint": "One flow per line.",
+  "@crFlowsHint": {
+    "description": "Automation CR: under Required flows."
+  },
+  "crSecret": "Secret token",
+  "@crSecret": {
+    "description": "Automation CR: the X-Gitlab-Token value."
+  },
+  "crSecretDesc": "GitLab sends this as X-Gitlab-Token.",
+  "@crSecretDesc": {
+    "description": "Automation CR: under the secret."
+  },
+  "crCopy": "Copy",
+  "@crCopy": {
+    "description": "Automation CR: copies the secret or the webhook URL."
+  },
+  "crCopied": "Copied",
+  "@crCopied": {
+    "description": "Automation CR: toast after copying."
+  },
+  "crRegenerate": "Regenerate",
+  "@crRegenerate": {
+    "description": "Automation CR: makes a new webhook secret."
+  },
+  "crWebhook": "Webhook URL",
+  "@crWebhook": {
+    "description": "Automation CR and Remote agents: the URL GitLab should POST."
+  },
+  "crPublicBase": "Public base URL",
+  "@crPublicBase": {
+    "description": "Automation CR: optional origin GitLab can reach."
+  },
+  "crPublicBaseDesc": "Leave empty to use this computer's LAN address.",
+  "@crPublicBaseDesc": {
+    "description": "Automation CR: under Public base URL."
+  },
+  "crRuns": "Recent runs",
+  "@crRuns": {
+    "description": "Automation CR: heading above webhook history."
+  },
+  "crNoRuns": "No runs yet.",
+  "@crNoRuns": {
+    "description": "Automation CR: when no merge request has been handled."
+  },
+  "settingsSkillsCROn": "Code review",
+  "@settingsSkillsCROn": {
+    "description": "Settings, Automation, a skill that is used for code review."
+  },
+  "settingsSkillsCROff": "Not for review",
+  "@settingsSkillsCROff": {
+    "description": "Settings, Automation, a skill that is not used for code review."
+  },
+  "settingsSkillsSync": "Sync from source",
+  "@settingsSkillsSync": {
+    "description": "Settings, Automation: copies the skill again from the folder it was imported from."
+  },
+  "settingsRoutesProtocols": "In-app links",
+  "@settingsRoutesProtocols": {
+    "description": "Settings, Automation, App routes: links for one package."
+  },
+  "settingsRoutesProtocolName": "Name",
+  "@settingsRoutesProtocolName": {
+    "description": "Placeholder for a new in-app link's name."
+  },
+  "settingsRoutesProtocolPath": "URL or path",
+  "@settingsRoutesProtocolPath": {
+    "description": "Placeholder for a new in-app link."
+  },
+  "settingsRoutesProtocolAdd": "Add link",
+  "@settingsRoutesProtocolAdd": {
+    "description": "Adds an in-app link without re-entering the package."
+  },
+  "settingsRoutesProtocolDelete": "Delete",
+  "@settingsRoutesProtocolDelete": {
+    "description": "Deletes one in-app link."
+  },
+  "remoteWebhook": "GitLab webhook",
+  "@remoteWebhook": {
+    "description": "Settings, Agents, Remote agents: the webhook URL."
+  },
+  "remoteWebhookDesc": "Merge request hooks POST here. The secret is on Automation CR. Turn SSL verification off when the URL is HTTP.",
+  "@remoteWebhookDesc": {
+    "description": "Settings, Agents, Remote agents: under the webhook URL."
+  },
+  "remoteListenAll": "OhoPinky listens on every interface so GitLab can reach the webhook. MCP still needs the agent token.",
+  "@remoteListenAll": {
+    "description": "Settings, Agents, Remote agents: shown when the address is loopback, because the listener is widened."
+  },
+  "askQuote": "Quote",
+  "@askQuote": {
+    "description": "Ask Pinky's ended task: the item of the menu on Pinky's reply (right-click), with Copy and Select All, that adds the selected part of the reply to the next message, to show which part the message is about."
+  },
+  "askQuoteRemove": "Remove quote",
+  "@askQuoteRemove": {
+    "description": "Ask Pinky's ended task: the tooltip of the button that takes a quoted part of Pinky's reply out of the next message."
+  },
+  "askQuoteRemoveLabel": "Remove quote “{quote}”",
+  "@askQuoteRemoveLabel": {
+    "description": "Ask Pinky's ended task: the accessible name of the button that takes a quoted part of Pinky's reply out of the next message. The quote may be cut short.",
+    "placeholders": {
+      "quote": {
+        "type": "String",
+        "example": "Battery at 82%, charging."
+      }
+    }
+  },
+  "askQuoted": "Quoted from Pinky's reply: {quote}",
+  "@askQuoted": {
+    "description": "The accessible name of a quoted part of Pinky's reply: above the field for the next message on Ask Pinky's ended task, and above the person's message among a task's steps.",
+    "placeholders": {
+      "quote": {
+        "type": "String",
+        "example": "Battery at 82%, charging."
+      }
+    }
+  },
+  "checkReadingPass": "Pinky has not found the iPhone's accessibility service stuck.",
+  "@checkReadingPass": {
+    "description": "The checkup of an iPhone on iOS 27 or later, reading the screen: passed. Pinky reads the screen's text and elements through the iPhone's accessibility service; this item sends nothing to the phone and only says that no recent read found the service no longer answering."
+  },
+  "checkReadingStuck": "The iPhone's accessibility service has stopped answering, so Pinky can't read the screen, though screenshots and taps still work. Restarting Pinky or reconnecting the iPhone won't help: restart the iPhone, then check again.",
+  "@checkReadingStuck": {
+    "description": "The checkup of an iPhone on iOS 27 or later, reading the screen: failed. The iPhone's accessibility service (axauditd), which Pinky reads the screen's text and elements through, answered no read for minutes while the phone still sent pictures; only restarting the iPhone brings it back, and Pinky never restarts a phone itself. The driver's details (in English) follow."
+  },
+  "checkReadingTitle": "Reading the screen",
+  "@checkReadingTitle": {
+    "description": "The checkup of an iPhone on iOS 27 or later: the item for reading the screen's text and elements through the phone's accessibility service. checkScreenTitle is the item for screenshots and the live picture."
+  },
+  "connectDoneByHand": "{agent} isn't set to open Pinky's extension file on this computer, as happens with its Microsoft Store version. Drag {file} from File Explorer into {agent}'s Settings › Extensions.",
+  "@connectDoneByHand": {
+    "description": "Under Claude Desktop in Settings › Agents, and on the sidebar's card, on Windows only: Connect found that Windows doesn't open Pinky's extension (.mcpb) with Claude Desktop, as with Claude Desktop from the Microsoft Store, which doesn't register such files. So Pinky showed the file in File Explorer instead of opening it, for the person to drag into Claude Desktop. file is the file's name, Pinky.mcpb. Keep Settings › Extensions as Claude Desktop names it.",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Claude Desktop"
+      },
+      "file": {
+        "type": "String",
+        "example": "Pinky.mcpb"
+      }
+    }
+  },
+  "connectShowBundle": "Show {file}",
+  "@connectShowBundle": {
+    "description": "The link after connectDoneByHand, under Claude Desktop in Settings › Agents and on the sidebar's card (Windows only), which shows Pinky's extension file in File Explorer again. file is its name, Pinky.mcpb.",
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "Pinky.mcpb"
+      }
+    }
+  },
+  "connectToastByHand": "Showed Pinky's extension in File Explorer: drag it into {agent}",
+  "@connectToastByHand": {
+    "description": "A toast on Windows once Connect showed Pinky's extension (.mcpb) in File Explorer instead of opening it in Claude Desktop, which isn't set to open such files (connectDoneByHand).",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Claude Desktop"
+      }
+    }
+  },
+  "gwStepYouQuoted": "You quoted Pinky's reply",
+  "@gwStepYouQuoted": {
+    "description": "A step: the person continued the task of Pinky's own agent with parts of Pinky's reply quoted and no words of their own; the parts show with it. Shown only in other languages; in English the gateway's own words show."
+  },
+  "unlockWindowTomorrow": "{time} tomorrow",
+  "@unlockWindowTomorrow": {
+    "description": "When unlock without asking (unlockWindowTitle) ends, when that is tomorrow, put in for time in unlockWindowUntil and unlockWindowOnToast: Until 09:30 tomorrow. time is the time of day on the computer's clock.",
+    "placeholders": {
+      "time": {
+        "type": "String",
+        "example": "09:30"
+      }
+    }
+  },
+  "updateBusyUnlockWindow": "unlock without asking for {phone}",
+  "@updateBusyUnlockWindow": {
+    "description": "What a restart for an update would stop, in the list of updateConfirmBusy: unlock without asking (unlockWindowTitle), on for the phone, which ends when Pinky quits. An automatic update waits until it ends.",
+    "placeholders": {
+      "phone": {
+        "type": "String",
+        "example": "Pixel 9"
+      }
+    }
   }
 }

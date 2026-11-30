@@ -70,6 +70,14 @@ Notes:
 	return p
 }
 
+// routeText is the configured apps for a task's first message.
+func routeText(prompt func() string) string {
+	if prompt == nil {
+		return ""
+	}
+	return strings.TrimSpace(prompt())
+}
+
 // firstMessage is the person's task, their notes, the time, the phone's
 // first screen, and guide: what follows the first screen of its app, its
 // guide and the person's notes about it (guideFor).

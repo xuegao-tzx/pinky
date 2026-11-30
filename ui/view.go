@@ -46,6 +46,8 @@ func (a *app) view(c *mg.Context) {
 					a.addPhonePage(c)
 				case pageBrowser:
 					a.browserPage(c)
+				case pageReview:
+					a.reviewPage(c)
 				default:
 					a.phonesPage(c)
 				}
@@ -127,6 +129,7 @@ func (a *app) sidebar(c *mg.Context) {
 				a.act.load(a)
 			})
 			footRow(c, icMonitor, icMonitor, locales.SidebarBrowser(), a.page == pageBrowser, func() { a.page = pageBrowser })
+			footRow(c, icCheckup, icCheckup, locales.SidebarAutomationCR(), a.page == pageReview, func() { a.page = pageReview })
 			footRow(c, icSettings, icSettingsOn, locales.SidebarSettings(), a.page == pageSettings, func() { a.page = pageSettings })
 			// Stop all shows once Pinky lists a phone: before that it has
 			// nothing to stop. Its shortcut works either way.

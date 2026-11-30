@@ -343,6 +343,9 @@ type Options struct {
 	// first message when the task did not name skills of its own. nil
 	// adds none.
 	SkillPrompt func() string
+	// RoutePrompt is the configured apps and their in-app links, added to
+	// every task's first message the way notes are. nil adds none.
+	RoutePrompt func() string
 	// APIs remembers the OpenAI-compatible services and models that call
 	// tools only through the Responses API; nil remembers them while the
 	// Runner runs.
@@ -1050,6 +1053,9 @@ func (ru *run) work(ctx context.Context) (End, string) {
 		}
 		waiting := len(ru.later) > 0
 		text = firstMessage(task, device, res.text, time.Now().In(zone(sch)), kept, ru.guideFor(res.text))
+		if routes := routeText(ru.r.opt.RoutePrompt); routes != "" {
+			text += "\n\n" + routes
+		}
 		if extra := scheduledMessage(sch); extra != "" {
 			text = strings.Replace(text, "</task>\n\n", "</task>\n\n"+extra, 1)
 		}

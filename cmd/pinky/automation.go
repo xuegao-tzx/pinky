@@ -7,8 +7,11 @@ import (
 
 	"github.com/DIYgod/pinky/internal/approutes"
 	"github.com/DIYgod/pinky/internal/deskweb"
+	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/DIYgod/pinky/internal/gitlabhook"
 	"github.com/DIYgod/pinky/internal/mcp"
 	"github.com/DIYgod/pinky/internal/pilot"
+	"github.com/DIYgod/pinky/internal/reports"
 	"github.com/DIYgod/pinky/internal/secret"
 	"github.com/DIYgod/pinky/internal/skills"
 	"github.com/DIYgod/pinky/ui"
@@ -17,9 +20,13 @@ import (
 // automation is the skills library, app routes and embedded browser for
 // one process.
 type automation struct {
-	Skills *skills.Library
-	Routes *approutes.Catalog
-	Web    *deskweb.Session
+	Skills   *skills.Library
+	Routes   *approutes.Catalog
+	Web      *deskweb.Session
+	Reports  *reports.Store
+	Projects *gitlabhook.Projects
+	Hook     *gitlabhook.Handler
+	Runner   *gitlabhook.Runner
 }
 
 func (a *automation) mcp() mcp.Automation {
@@ -39,7 +46,7 @@ func (a *automation) ui() *ui.Automation {
 	if a == nil {
 		return nil
 	}
-	return &ui.Automation{Skills: a.Skills, Routes: a.Routes, Web: a.Web}
+	return &ui.Automation{Skills: a.Skills, Routes: a.Routes, Web: a.Web, Review: a.Projects}
 }
 
 // openAutomation loads the folders under the gateway's data directory.
@@ -60,9 +67,34 @@ func openAutomation(rg *runningGateway, log *slog.Logger) *automation {
 		log.Warn("browser", "err", err)
 		web, _ = deskweb.Open("")
 	}
-	a := &automation{Skills: lib, Routes: routes, Web: web}
+	rep, err := reports.Open(filepath.Join(data, "reports"))
+	if err != nil {
+		log.Warn("reports", "err", err)
+		rep, _ = reports.Open("")
+	}
+	projects, err := gitlabhook.Open(filepath.Join(data, "automation-cr.json"))
+	if err != nil {
+		log.Warn("automation cr", "err", err)
+		projects, _ = gitlabhook.Open("")
+	}
+	hook := &gitlabhook.Handler{Projects: projects, Log: log}
+	a := &automation{Skills: lib, Routes: routes, Web: web, Reports: rep, Projects: projects, Hook: hook}
 	rg.MCP.SetAutomation(a.mcp())
+	rg.MCP.SetReports(rep, func() string { return rg.Remote.LocalBase() })
+	rg.Remote.SetSide(rep, hook)
 	return a
+}
+
+// useAgent runs GitLab merge requests on the in-app model.
+func (a *automation) useAgent(tasks mcp.Tasks, phone func() string, origin func() string) {
+	if a == nil || a.Hook == nil {
+		return
+	}
+	a.Runner = &gitlabhook.Runner{
+		Tasks: tasks, Skills: a.Skills, Routes: a.Routes, Reports: a.Reports, Projects: a.Projects,
+		Phone: phone, Origin: origin, Log: slog.Default(),
+	}
+	a.Hook.Process = a.Runner.Handle
 }
 
 // startDaemonPilot lets remote agents hand tasks to the configured model
@@ -82,10 +114,48 @@ func startDaemonPilot(rg *runningGateway, auto *automation, s ui.Settings) *pilo
 			}
 			return auto.Skills.Prompt()
 		},
+		RoutePrompt: func() string {
+			if auto == nil || auto.Routes == nil {
+				return ""
+			}
+			return auto.Routes.Prompt()
+		},
 	})
 	cfg := s
-	rg.MCP.SetTasks(ask.ForAgents(func() (pilot.Config, bool) {
+	tasks := ask.ForAgents(func() (pilot.Config, bool) {
 		return cfg.PilotConfig(), cfg.AskPinky
-	}))
+	})
+	rg.MCP.SetTasks(tasks)
+	auto.useAgent(tasks, func() string { return onePhone(rg.G) }, func() string {
+		base := ""
+		if auto != nil && auto.Projects != nil {
+			base = auto.Projects.PublicBase()
+		}
+		return gitlabhook.Origin(base, remoteAddr(s))
+	})
 	return ask
+}
+
+// onePhone is a connected phone's id, or "" when none or several are online.
+func onePhone(g *gateway.Gateway) string {
+	if g == nil {
+		return ""
+	}
+	var id string
+	n := 0
+	for _, d := range g.Devices() {
+		switch d.Status {
+		case gateway.DeviceOffline, gateway.DeviceConnecting, gateway.DeviceNeedsSetup:
+			continue
+		}
+		id = d.Info.ID
+		n++
+	}
+	if n == 1 {
+		return id
+	}
+	if n > 1 {
+		return id
+	}
+	return ""
 }

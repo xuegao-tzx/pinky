@@ -12,6 +12,7 @@ import (
 	"github.com/DIYgod/pinky/cmd/pinky/locales"
 	"github.com/DIYgod/pinky/internal/approutes"
 	"github.com/DIYgod/pinky/internal/deskweb"
+	"github.com/DIYgod/pinky/internal/gitlabhook"
 	"github.com/DIYgod/pinky/internal/skills"
 )
 
@@ -21,6 +22,7 @@ type Automation struct {
 	Skills *skills.Library
 	Routes *approutes.Catalog
 	Web    *deskweb.Session
+	Review *gitlabhook.Projects
 }
 
 // automationState is what the person is typing in Settings › Automation
@@ -32,6 +34,23 @@ type automationState struct {
 	webURL                            string
 	note                              string
 	busy                              bool
+	proto                             map[string]*protoDraft
+}
+
+type protoDraft struct {
+	name, path string
+}
+
+func (st *automationState) draft(app string) *protoDraft {
+	if st.proto == nil {
+		st.proto = map[string]*protoDraft{}
+	}
+	d := st.proto[app]
+	if d == nil {
+		d = &protoDraft{}
+		st.proto[app] = d
+	}
+	return d
 }
 
 func (a *app) settingsAutomation(c *mg.Context) {
@@ -61,6 +80,11 @@ func (a *app) settingsAutomation(c *mg.Context) {
 				})
 			})
 		})
+		if au.Skills != nil {
+			for _, problem := range au.Skills.Problems() {
+				mg.Text(c, problem).FontSize(fsSmall).TextColor(p.red)
+			}
+		}
 		if au.Skills == nil || len(au.Skills.List()) == 0 {
 			mg.Text(c, locales.SettingsSkillsEmpty()).FontSize(fsSmall).TextColor(p.ink3)
 		} else {
@@ -75,6 +99,18 @@ func (a *app) settingsAutomation(c *mg.Context) {
 							}
 							if button(c, word, btnOpt{small: true}).Clicked() {
 								_ = au.Skills.SetEnabled(sk.ID, !sk.Enabled)
+							}
+							cr := locales.SettingsSkillsCROff()
+							if sk.ForCodeReview {
+								cr = locales.SettingsSkillsCROn()
+							}
+							if button(c, cr, btnOpt{small: true}).Clicked() {
+								_ = au.Skills.SetCodeReview(sk.ID, !sk.ForCodeReview)
+							}
+							if button(c, locales.SettingsSkillsSync(), btnOpt{small: true}).Clicked() {
+								if err := au.Skills.Sync(sk.ID); err != nil {
+									st.note = err.Error()
+								}
 							}
 							if button(c, locales.SettingsSkillsRemove(), btnOpt{small: true}).Clicked() {
 								if err := au.Skills.Remove(sk.ID); err != nil {
@@ -121,10 +157,36 @@ func (a *app) settingsAutomation(c *mg.Context) {
 					line += "  " + app.AndroidPackage
 				}
 				group(c).Children(func() {
-					settingRow(c, app.Name, line, true, func() {
+					settingRow(c, app.Name, line, len(app.Routes) == 0, func() {
 						if button(c, locales.SettingsRoutesRemove(), btnOpt{small: true}).Clicked() {
 							_ = au.Routes.Remove(app.Name)
 						}
+					})
+					for _, rt := range app.Routes {
+						rt := rt
+						settingRow(c, rt.Name, rt.Path, false, func() {
+							if button(c, locales.SettingsRoutesProtocolDelete(), btnOpt{small: true}).Clicked() {
+								if err := au.Routes.DeleteProtocol(app.Name, rt.Name); err != nil {
+									st.note = err.Error()
+								}
+							}
+						})
+					}
+					settingRow(c, locales.SettingsRoutesProtocols(), "", true, func() {
+						d := st.draft(app.Name)
+						mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
+							key := "proto-" + app.Name
+							mg.TextInput(c.Key(key+"-name"), &d.name).Placeholder(locales.SettingsRoutesProtocolName()).Width(100)
+							mg.TextInput(c.Key(key+"-path"), &d.path).Placeholder(locales.SettingsRoutesProtocolPath()).Width(180)
+							if button(c, locales.SettingsRoutesProtocolAdd(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
+								if err := au.Routes.AddProtocol(app.Name, approutes.Route{Name: d.name, Path: d.path}); err != nil {
+									st.note = err.Error()
+								} else {
+									st.note = ""
+									d.name, d.path = "", ""
+								}
+							}
+						})
 					})
 				})
 			}

@@ -10,6 +10,7 @@ import (
 
 	"github.com/DIYgod/pinky/internal/driver"
 	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/DIYgod/pinky/internal/reports"
 )
 
 // extraToolNames are the tools beyond the phone_* set.
@@ -527,7 +528,45 @@ func (s *Server) structuredTask(t Task) string {
 			fmt.Fprintf(&b, "- %s\n", p)
 		}
 	}
+	if !t.Running() {
+		if url := s.writeReport(t, shots); url != "" {
+			fmt.Fprintf(&b, "report_url: %s\n", url)
+		}
+	}
 	return strings.TrimRight(b.String(), "\n")
+}
+
+func (s *Server) writeReport(t Task, shots []string) string {
+	s.mu.Lock()
+	rep, baseFn := s.reports, s.reportBase
+	s.mu.Unlock()
+	if rep == nil || strings.TrimSpace(t.ID) == "" {
+		return ""
+	}
+	base := "http://127.0.0.1:7465"
+	if baseFn != nil {
+		if b := strings.TrimRight(strings.TrimSpace(baseFn()), "/"); b != "" {
+			base = b
+		}
+	}
+	var steps []reports.Step
+	var skills []string
+	for i, st := range t.Log {
+		skill := strings.HasPrefix(st.Tool, "skill_")
+		steps = append(steps, reports.Step{At: st.At, Tool: st.Tool, Intent: st.Intent, Status: st.Status, Output: st.Output, Skill: skill})
+		if skill && st.Intent != "" {
+			skills = append(skills, fmt.Sprintf("%d %s %s", t.First+i, st.Tool, st.Intent))
+		}
+	}
+	link, err := rep.Write(base, reports.Input{
+		ID: t.ID, Prompt: t.Task, Status: taskStatus(t), Summary: t.Summary,
+		Started: t.Started, Ended: t.Ended, Elapsed: t.Elapsed,
+		Steps: steps, Shots: shots, Skills: skills,
+	})
+	if err != nil {
+		return ""
+	}
+	return link.URL
 }
 
 func (s *Server) skillList() string {
