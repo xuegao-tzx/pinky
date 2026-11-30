@@ -1001,6 +1001,10 @@ func (a *app) settingsAdvanced(c *mg.Context) {
 		}
 	})
 	a.fileProblemNotes(c)
-	a.settingsUpdates(c)
+	ver := strings.TrimSpace(a.opt.Version)
+	if ver == "" {
+		ver = "0.0.0-dev"
+	}
+	settingRow(c, locales.SettingsAdvancedVersion(), ver, false, nil)
 	_ = p
 }

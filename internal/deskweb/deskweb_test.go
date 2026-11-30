@@ -100,6 +100,25 @@ func TestBookmarkSkipsAboutBlank(t *testing.T) {
 	if err := s.SaveBookmark("empty", "about:blank"); err == nil {
 		t.Fatal("saved about:blank")
 	}
+	if err := s.SaveBookmark("two", "https://example.com/two"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteBookmark("https://example.com/sim"); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Bookmarks(); len(got) != 1 || got[0].URL != "https://example.com/two" {
+		t.Fatalf("after delete %+v", got)
+	}
+	if err := s.DeleteBookmark("https://example.com/sim"); err == nil {
+		t.Fatal("deleted a missing bookmark")
+	}
+	again, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := again.Bookmarks(); len(got) != 1 || got[0].URL != "https://example.com/two" {
+		t.Fatalf("not persisted %+v", got)
+	}
 	if got := s.Bookmarks(); len(got) != 1 {
 		t.Fatalf("%+v", got)
 	}

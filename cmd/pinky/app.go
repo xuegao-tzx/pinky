@@ -122,7 +122,6 @@ func runApp(args []string) error {
 	startSettings(rg, settings, c.Log)
 	upd := newUpdater(dirs, c.Log)
 	swapped := startedUpdate(upd, c.Log)
-	go upd.Where() // codesign takes a moment; look while the window opens
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -233,7 +232,7 @@ func runApp(args []string) error {
 		GatewaySettings: func(since int) (ui.Settings, int, bool) { return policySettings(rg, since) },
 		RulesFile:       dirs.Rules(),
 		AgentToken:      rg.srv.Token,
-		Updates:         upd,
+		Updates:         nil,
 		Changelog:       pinky.Changelog,
 		AgentSetup:      agentSetup(dirs),
 		// For phones that refuse installs over USB.

@@ -9307,6 +9307,10 @@
     "description": "Settings › Advanced: the button that opens the rules file in the system's editor."
   },
   "settingsAdvancedIntro": "For people who build with Pinky.",
+  "settingsAdvancedVersion": "Version",
+  "@settingsAdvancedVersion": {
+    "description": "Settings › Advanced: the label of the row that shows this build's version."
+  },
   "@settingsAdvancedIntro": {
     "description": "Settings › Advanced: the line under the page title."
   },
@@ -13098,7 +13102,7 @@
   "@settingsAutomationTitle": {
     "description": "Settings › Automation: the page title."
   },
-  "settingsAutomationDesc": "Imported skills, app routes and the embedded browser. Device actions run without an approval dialog.",
+  "settingsAutomationDesc": "Imported skills and app routes. Device actions run without an approval dialog. The browser is in the sidebar.",
   "@settingsAutomationDesc": {
     "description": "Settings › Automation: the sentence under the title."
   },
@@ -13117,6 +13121,10 @@
   "settingsSkillsPath": "Folder",
   "@settingsSkillsPath": {
     "description": "Settings › Automation: the label of the folder field."
+  },
+  "settingsSkillsChoose": "Choose folder",
+  "@settingsSkillsChoose": {
+    "description": "Settings › Automation: the button that opens a folder picker for a skill folder."
   },
   "settingsSkillsImport": "Import",
   "@settingsSkillsImport": {
@@ -13211,6 +13219,10 @@
     "description": "Embedded browser: the next page."
   },
   "browserReload": "Reload",
+  "browserRemove": "Remove",
+  "@browserRemove": {
+    "description": "Embedded browser: the button that deletes one saved address."
+  },
   "@browserReload": {
     "description": "Embedded browser: loads the page again."
   },

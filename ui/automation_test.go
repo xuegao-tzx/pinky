@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/egoist/mygo"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/DIYgod/pinky/internal/approutes"
@@ -53,6 +54,42 @@ func TestAutomationPage(t *testing.T) {
 	tt.Frame()
 	if text = strings.Join(tt.Texts(), "\n"); !strings.Contains(text, "Browser") {
 		t.Fatalf("browser page:\n%s", text)
+	}
+}
+
+func TestChooseSkillFolder(t *testing.T) {
+	ta := newTestApp(t, fakeapi.NoPhones)
+	lib, err := skills.Open(filepath.Join(t.TempDir(), "skills.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if err := writeSkill(dir); err != nil {
+		t.Fatal(err)
+	}
+	ta.opt.Automation = &Automation{Skills: lib}
+	var picked mygo.OpenDialogOptions
+	ta.openDialog = func(opt mygo.OpenDialogOptions) ([]string, error) {
+		picked = opt
+		return []string{dir}, nil
+	}
+	ta.page, ta.set.sec = pageSettings, secAutomation
+	tt := mg.NewTester(ta.view, 1100, 800)
+	tt.Frame()
+	text := strings.Join(tt.Texts(), "\n")
+	if strings.Contains(text, "embedded browser") {
+		t.Fatalf("settings still describes the browser:\n%s", text)
+	}
+	if err := tt.Click("Choose folder"); err != nil {
+		t.Fatal(err)
+	}
+	ta.waitFor(t, "the skill folder", func() bool { return !ta.auto.picking && len(lib.List()) == 1 })
+	if !picked.Directory {
+		t.Fatal("the picker was not a folder dialog")
+	}
+	tt.Frame()
+	if text = strings.Join(tt.Texts(), "\n"); !strings.Contains(text, "WebView CDP") {
+		t.Fatalf("imported skill not shown:\n%s", text)
 	}
 }
 

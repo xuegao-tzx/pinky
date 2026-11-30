@@ -1,7 +1,7 @@
 {
-  "name": "Pinky",
+  "name": "OhoPinky",
   "slug": "pinky",
-  "identifier": "app.pinky.desktop",
+  "identifier": "ink.xcl.ohopinky",
   "version": "0.0.0-dev",
   "copyright": "Copyright © 2026 DIYgod",
   "icon": "../../assets/icon/ohopinky-macos-1024.png",

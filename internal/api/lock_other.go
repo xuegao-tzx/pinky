@@ -10,5 +10,8 @@ func lock(path string) (*os.File, error) {
 	return os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o600)
 }
 
+// legacyLocked: without flock, a lock file does not say a process holds it.
+func legacyLocked(string) bool { return false }
+
 // ownPrivateDir: no /run/user/<uid> here.
 func ownPrivateDir(string) bool { return false }

@@ -1,7 +1,19 @@
 # The version of cmd/pinky/mygo.json: 0.0.0-dev in the source, and the
 # release's version in the checkout a release builds, which writes it there
-# (docs/RELEASING.md).
-VERSION := $(shell sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' cmd/pinky/mygo.json)
+# (docs/RELEASING.md). A source version of 0.0.0-dev, or none, becomes the
+# pack time in Asia/Taipei, YYYY.MMDD.HHMM, for the app that make app builds.
+# The source file is not rewritten.
+SRC_VERSION := $(shell sed -n 's/^[[:space:]]*"version": *"\([^"]*\)".*/\1/p' cmd/pinky/mygo.json)
+VERSION := $(SRC_VERSION)
+ifeq ($(strip $(VERSION)),)
+VERSION := $(shell TZ=Asia/Taipei date +%Y.%m%d.%H%M)
+endif
+ifeq ($(VERSION),0.0.0-dev)
+VERSION := $(shell TZ=Asia/Taipei date +%Y.%m%d.%H%M)
+endif
+# name in mygo.json is the .app and the executable (OhoPinky.app).
+APP_NAME := $(shell sed -n 's/^[[:space:]]*"name": *"\([^"]*\)".*/\1/p' cmd/pinky/mygo.json)
+APP := build/pinky/darwin-$(GOARCH)/$(APP_NAME).app
 UNAME := $(shell uname -s)
 GOARCH := $(shell go env GOARCH)
 
@@ -25,6 +37,7 @@ MACOS_SIGN ?= $(or $(PINKY_SIGN_IDENTITY),$(CODESIGN_IDENTITY),$(shell sed -n 's
 RELEASE_SIGN ?= $(or $(MACOS_SIGN_IDENTITY),$(MACOS_SIGN))
 NOTARY_PROFILE ?= pinky-notary
 DMG := build/pinky/darwin-$(GOARCH)/pinky-$(VERSION)-$(GOARCH).dmg
+SRC_DMG := build/pinky/darwin-$(GOARCH)/pinky-$(SRC_VERSION)-$(GOARCH).dmg
 
 .PHONY: build test vet check app windows-dev e2e companion companion-release ffmpeg adb release notarize dist
 
@@ -77,7 +90,9 @@ app:
 	@rm -f cmd/pinky/resources/pinky-android.apk
 	@rmdir cmd/pinky/resources 2>/dev/null || true
 ifeq ($(UNAME),Darwin)
-	ADB="$(if $(wildcard $(ADB)/BUILD.txt),$(ADB))" SIGN="$(MACOS_SIGN)" scripts/macapp.sh build/pinky/darwin-$(GOARCH)/Pinky.app $(FFMPEG) build/pinky/darwin-$(GOARCH)/pinky-$(VERSION)-$(GOARCH).dmg
+	/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(VERSION)" -c "Set :CFBundleVersion $(VERSION)" "$(APP)/Contents/Info.plist"
+	ADB="$(if $(wildcard $(ADB)/BUILD.txt),$(ADB))" SIGN="$(MACOS_SIGN)" scripts/macapp.sh "$(APP)" $(FFMPEG) "$(SRC_DMG)"
+	@if [ "$(SRC_DMG)" != "$(DMG)" ]; then mv -f "$(SRC_DMG)" "$(DMG)"; fi
 endif
 
 # Local Windows development: build Pinky.exe with MyGo. When

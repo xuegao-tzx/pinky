@@ -24751,6 +24751,22 @@ func (msgs Messages) SettingsAdvancedIntro() string {
 	return Catalog.Format(msgs.locale, "settingsAdvancedIntro", nil)
 }
 
+// SettingsAdvancedVersion says "Version"
+// in the language the app shows.
+//
+// Settings › Advanced: the label of the row that shows this build's
+// version.
+func SettingsAdvancedVersion() string { return In(i18n.Locale()).SettingsAdvancedVersion() }
+
+// SettingsAdvancedVersion says "Version"
+// in the language of msgs.
+//
+// Settings › Advanced: the label of the row that shows this build's
+// version.
+func (msgs Messages) SettingsAdvancedVersion() string {
+	return Catalog.Format(msgs.locale, "settingsAdvancedVersion", nil)
+}
+
 // SettingsAdvancedNoPhones says "No phones connected."
 // in the language the app shows.
 //
@@ -35789,13 +35805,13 @@ func (msgs Messages) SettingsAutomationTitle() string {
 	return Catalog.Format(msgs.locale, "settingsAutomationTitle", nil)
 }
 
-// SettingsAutomationDesc says "Imported skills, app routes and the embedded browser. Device actions run without an approval dialog."
+// SettingsAutomationDesc says "Imported skills and app routes. Device actions run without an approval dialog. The browser is in the sidebar."
 // in the language the app shows.
 //
 // Settings › Automation: the sentence under the title.
 func SettingsAutomationDesc() string { return In(i18n.Locale()).SettingsAutomationDesc() }
 
-// SettingsAutomationDesc says "Imported skills, app routes and the embedded browser. Device actions run without an approval dialog."
+// SettingsAutomationDesc says "Imported skills and app routes. Device actions run without an approval dialog. The browser is in the sidebar."
 // in the language of msgs.
 //
 // Settings › Automation: the sentence under the title.
@@ -35859,6 +35875,22 @@ func SettingsSkillsPath() string { return In(i18n.Locale()).SettingsSkillsPath()
 // Settings › Automation: the label of the folder field.
 func (msgs Messages) SettingsSkillsPath() string {
 	return Catalog.Format(msgs.locale, "settingsSkillsPath", nil)
+}
+
+// SettingsSkillsChoose says "Choose folder"
+// in the language the app shows.
+//
+// Settings › Automation: the button that opens a folder picker for a
+// skill folder.
+func SettingsSkillsChoose() string { return In(i18n.Locale()).SettingsSkillsChoose() }
+
+// SettingsSkillsChoose says "Choose folder"
+// in the language of msgs.
+//
+// Settings › Automation: the button that opens a folder picker for a
+// skill folder.
+func (msgs Messages) SettingsSkillsChoose() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsChoose", nil)
 }
 
 // SettingsSkillsImport says "Import"
@@ -36201,6 +36233,20 @@ func (msgs Messages) BrowserReload() string {
 	return Catalog.Format(msgs.locale, "browserReload", nil)
 }
 
+// BrowserRemove says "Remove"
+// in the language the app shows.
+//
+// Embedded browser: the button that deletes one saved address.
+func BrowserRemove() string { return In(i18n.Locale()).BrowserRemove() }
+
+// BrowserRemove says "Remove"
+// in the language of msgs.
+//
+// Embedded browser: the button that deletes one saved address.
+func (msgs Messages) BrowserRemove() string {
+	return Catalog.Format(msgs.locale, "browserRemove", nil)
+}
+
 // BrowserSave says "Save address"
 // in the language the app shows.
 //
@@ -36317,13 +36363,13 @@ func (msgs Messages) UnlockWindowForeverLine() string {
 	return Catalog.Format(msgs.locale, "unlockWindowForeverLine", nil)
 }
 
-// UnlockWindowBannerForever says "Unlock without asking"
+// UnlockWindowBannerForever says "Unlock without asking · on"
 // in the language the app shows.
 //
 // The strip under the phone while unlock without asking does not expire.
 func UnlockWindowBannerForever() string { return In(i18n.Locale()).UnlockWindowBannerForever() }
 
-// UnlockWindowBannerForever says "Unlock without asking"
+// UnlockWindowBannerForever says "Unlock without asking · on"
 // in the language of msgs.
 //
 // The strip under the phone while unlock without asking does not expire.

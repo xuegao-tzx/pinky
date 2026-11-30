@@ -179,7 +179,8 @@ hdiutil_retry detach "$work/mnt"
 
 ditto --noclone "$app" "$work/src/$(basename "$app")"
 ln -s /Applications "$work/src/Applications"
-hdiutil_retry create -ov -volname "${volume:-Pinky}" -srcfolder "$work/src" \
+display=$(/usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$contents/Info.plist" 2>/dev/null || basename "$app" .app)
+hdiutil_retry create -ov -volname "${volume:-$display}" -srcfolder "$work/src" \
 	-fs HFS+ -fsargs "-c c=64,a=16,e=16" -format UDRW "$work/rw.dmg"
 hdiutil_retry attach -readwrite -noverify -noautoopen -nobrowse -mountpoint "$work/mnt" "$work/rw.dmg"
 if [ -f "$work/src/.VolumeIcon.icns" ]; then

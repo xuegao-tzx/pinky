@@ -114,8 +114,9 @@ func runDaemon(args []string) error {
 	if err := startedUpdate(upd, c.Log).Confirm(); err != nil {
 		c.Log.Warn("update: confirm", "err", err)
 	}
-	if !*noUpdates {
-		go daemonUpdates(ctx, upd, c.Log)
+	if *noUpdates {
+		// The app does not look for updates. The flag stays so a script that
+		// passes it still starts.
 	}
 	err = rg.Serve(ctx)
 	restarting = update.Restarting(rg.Dirs.Config)

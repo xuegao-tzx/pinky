@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/DIYgod/pinky/cmd/pinky/locales"
@@ -25,7 +26,7 @@ type Automation struct {
 // automationState is what the person is typing in Settings › Automation
 // and in the browser page.
 type automationState struct {
-	skillPath                         string
+	picking                           bool
 	routeName, routeScheme            string
 	routeAndroid, routeIOS, routePath string
 	webURL                            string
@@ -48,11 +49,10 @@ func (a *app) settingsAutomation(c *mg.Context) {
 	mg.Column(c).Gap(10).Children(func() {
 		settingsHeading(c, locales.SettingsSkillsHeading(), locales.SettingsSkillsDesc())
 		group(c).Children(func() {
-			settingRow(c, locales.SettingsSkillsPath(), "", true, func() {
+			settingRow(c, locales.SettingsSkillsHeading(), "", true, func() {
 				mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
-					mg.TextInput(c.Key("skill-path"), &st.skillPath).Placeholder(locales.SettingsSkillsPath()).Width(220)
-					if button(c, locales.SettingsSkillsImport(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
-						a.importSkill(st)
+					if button(c, locales.SettingsSkillsChoose(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
+						a.chooseSkillFolder()
 					}
 					if button(c, locales.SettingsSkillsRefresh(), btnOpt{small: true}).Clicked() && au.Skills != nil {
 						_ = au.Skills.Reload()
@@ -135,22 +135,45 @@ func (a *app) settingsAutomation(c *mg.Context) {
 		a.settings.RemoteOpen = !on
 		a.changed()
 	}
-	if button(c, locales.SidebarBrowser(), btnOpt{kind: btnPrimary}).Clicked() {
-		a.page = pageBrowser
-	}
 }
 
-func (a *app) importSkill(st *automationState) {
+// chooseSkillFolder asks for a skill folder off the main thread. The
+// system's folder picker blocks until it closes.
+func (a *app) chooseSkillFolder() {
+	if a.auto.picking {
+		return
+	}
+	a.auto.picking = true
+	open := a.openDialog
+	if open == nil {
+		open = mygo.Dialog.Open
+	}
+	go func() {
+		paths, err := open(mygo.OpenDialogOptions{Title: locales.SettingsSkillsChoose(), Directory: true})
+		a.post(func() {
+			a.auto.picking = false
+			if err != nil {
+				a.auto.note = err.Error()
+				return
+			}
+			if len(paths) == 0 {
+				return
+			}
+			a.importSkillPath(paths[0])
+		})
+	}()
+}
+
+func (a *app) importSkillPath(path string) {
 	au := a.opt.Automation
 	if au == nil || au.Skills == nil {
 		return
 	}
-	if err := au.Skills.Import(strings.TrimSpace(st.skillPath)); err != nil {
-		st.note = err.Error()
+	if err := au.Skills.Import(strings.TrimSpace(path)); err != nil {
+		a.auto.note = err.Error()
 		return
 	}
-	st.note = ""
-	st.skillPath = ""
+	a.auto.note = ""
 }
 
 func (a *app) addRoute(st *automationState) {
@@ -336,12 +359,19 @@ func (a *app) browserPage(c *mg.Context) {
 						if label == "" || blankURL(label) {
 							label = b.URL
 						}
-						if button(c.Key(fmt.Sprintf("mark-%d", i)), label, btnOpt{small: true}).Clicked() {
-							st.webURL = b.URL
-							a.browse(b.URL, func(ctx context.Context, url string) (deskweb.Page, error) {
-								return host.Navigate(ctx, "", url)
-							})
-						}
+						mg.Row(c).Gap(4).AlignItems(mg.Center).Children(func() {
+							if button(c.Key(fmt.Sprintf("mark-%d", i)), label, btnOpt{small: true}).Clicked() {
+								st.webURL = b.URL
+								a.browse(b.URL, func(ctx context.Context, url string) (deskweb.Page, error) {
+									return host.Navigate(ctx, "", url)
+								})
+							}
+							if button(c.Key(fmt.Sprintf("mark-del-%d", i)), locales.BrowserRemove(), btnOpt{small: true}).Clicked() {
+								if err := au.Web.DeleteBookmark(b.URL); err != nil {
+									st.note = err.Error()
+								}
+							}
+						})
 					}
 				})
 			}

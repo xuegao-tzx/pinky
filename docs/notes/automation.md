@@ -93,7 +93,7 @@ make app
 # The same identity on the scripts, after `make app` has produced Pinky.app
 # (GOARCH is arm64 or amd64):
 arch=$(go env GOARCH)
-SIGN="$PINKY_SIGN_IDENTITY" scripts/macapp.sh "build/pinky/darwin-$arch/Pinky.app" build/ffmpeg
+SIGN="$PINKY_SIGN_IDENTITY" scripts/macapp.sh "build/pinky/darwin-$arch/OhoPinky.app" build/ffmpeg
 
 # A disk image. NOTARIZE=0 skips Apple's notary service.
 SIGN="$PINKY_SIGN_IDENTITY" NOTARIZE=0 scripts/dist.sh darwin dist

@@ -538,6 +538,31 @@ func (s *Session) SaveBookmark(title, raw string) error {
 	return s.saveLocked()
 }
 
+// DeleteBookmark removes the first saved address equal to raw and writes
+// the list back. about:blank is not a saved address.
+func (s *Session) DeleteBookmark(raw string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	raw = strings.TrimSpace(raw)
+	if blankPage(raw) {
+		return errors.New("deskweb: no address to remove")
+	}
+	out := make([]Bookmark, 0, len(s.bookmarks))
+	found := false
+	for _, b := range s.bookmarks {
+		if !found && b.URL == raw {
+			found = true
+			continue
+		}
+		out = append(out, b)
+	}
+	if !found {
+		return errors.New("deskweb: no such address")
+	}
+	s.bookmarks = out
+	return s.saveLocked()
+}
+
 func blankPage(raw string) bool {
 	u := strings.ToLower(strings.TrimSpace(raw))
 	return u == "" || u == "about:blank"

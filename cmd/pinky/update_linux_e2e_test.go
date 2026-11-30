@@ -173,7 +173,7 @@ func buildArchive(t *testing.T, tmp, version string) string {
 		"-X github.com/egoist/mygo.production=1",
 		"-X github.com/egoist/mygo.packageName=Pinky",
 		"-X github.com/egoist/mygo.packageVersion=" + version,
-		"-X github.com/egoist/mygo.packageIdentifier=app.pinky.desktop",
+		"-X github.com/egoist/mygo.packageIdentifier=ink.xcl.ohopinky",
 	}, " ")
 	b := exec.Command("go", "build", "-tags", "e2e", "-ldflags", ldflags, "-o", filepath.Join(files, "pinky"), ".")
 	b.Env = append(os.Environ(), "CGO_ENABLED=0")
