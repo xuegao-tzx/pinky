@@ -520,7 +520,6 @@ type app struct {
 	webMirror webMirrorState // Settings › Phones › Web mirror
 	setup     setupState     // Settings › Agents › Connect an agent, and the sidebar's card
 	upd       updateState    // new versions of Pinky and the companion app
-	tn        tailnetState   // phones away from this computer's network, through Tailscale
 	phoneWiFi phoneWiFiState // phones without Wireless debugging moved to Wi-Fi (wifiswitch.go)
 	ask       askState       // Ask Pinky: the box at the top of Tasks, and its settings (ask.go)
 	sched     schedState     // Ask Pinky's scheduled tasks (schedules.go)
@@ -706,7 +705,6 @@ func (a *app) shutdown() {
 	a.end()
 	a.stopSchedules()
 	a.setAwake(false)
-	a.setAwayAwake(false)
 	for id, m := range a.mirrors {
 		m.close()
 		delete(a.mirrors, id)
@@ -851,7 +849,6 @@ func (a *app) afterRefresh(first bool) {
 	a.loadPINs()
 	a.noteRefusedPINs()
 	a.setAwake(a.anyRunning())
-	a.setAwayAwake(a.settings.KeepAwakeAway && a.anyAway())
 	a.updateTray()
 	a.syncPanel()
 }

@@ -71,6 +71,7 @@ func (g *Gateway) Devices() []DeviceView {
 			}
 		}
 		v.UnlockRefused = g.pinRefused[d.id]
+		v.UnlockAuto = g.unlockNotes[d.id]
 		out = append(out, v)
 	}
 	return out

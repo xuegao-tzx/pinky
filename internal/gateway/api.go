@@ -104,6 +104,9 @@ type DeviceView struct {
 	// UnlockForever is an unlock window that does not expire. The person
 	// ends it themselves.
 	UnlockForever bool
+	// UnlockAuto is why unlock without asking was not turned on when the
+	// phone connected. Empty when it is on, or when the person turned it off.
+	UnlockAuto string
 	// UnlockRefused is set once the phone did not accept the PIN an unlock
 	// window entered, which ended the window, until the phone is unlocked
 	// or a window opens again: the unlock card says so, as after a wrong

@@ -1,19 +1,15 @@
 package main
 
 import (
-	"context"
 	"fmt"
 	"log/slog"
 	"os"
 	"strings"
-	"time"
 
 	"github.com/DIYgod/pinky/cmd/pinky/locales"
 	"github.com/DIYgod/pinky/internal/gateway"
-	"github.com/DIYgod/pinky/internal/tailnet"
 	"github.com/DIYgod/pinky/internal/webapproval"
 	"github.com/DIYgod/pinky/internal/webmirror"
-	"github.com/DIYgod/pinky/ui"
 )
 
 // newWebMirror returns the web mirror of the gateway's phones, off until
@@ -28,44 +24,15 @@ func newWebMirror(g *gateway.Gateway, log *slog.Logger) *webMirror {
 	approvals := webapproval.New(webapproval.Options{
 		Source:  g,
 		Log:     log,
-		Owner:   tailnetOwner,
-		Origin:  tailnetMirrorOrigin,
 		Proxied: webmirror.Proxied,
 		Text:    webApprovalsText,
 	})
 	return &webMirror{Server: webmirror.New(webmirror.Options{
 		Source:    g,
 		Log:       log,
-		OwnNames:  tailnetNames,
-		Owner:     tailnetOwner,
 		Text:      webMirrorText,
 		Approvals: approvals.Handler(),
 	}), Approvals: approvals}
-}
-
-// tailnetOwner is the tailnet login of the person this computer is signed
-// in as, "" when it is tagged or Tailscale is not running.
-func tailnetOwner(ctx context.Context) string {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	st, _ := tailnet.Read(ctx)
-	if !st.Running() {
-		return ""
-	}
-	return st.Owner
-}
-
-// tailnetMirrorOrigin is the origin `tailscale serve` gives the web mirror
-// to the tailnet under, as "https://mac.tail1234.ts.net:8443", "" when it
-// gives none. Passkeys that answer approvals are bound to it.
-func tailnetMirrorOrigin(ctx context.Context) string {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	s, err := tailnet.ReadServe(ctx)
-	if err != nil {
-		return ""
-	}
-	return s.Forwarding(webmirror.Addr)
 }
 
 // webMirror is the web mirror as Settings sees it (ui.WebMirror).
@@ -73,24 +40,6 @@ type webMirror struct {
 	*webmirror.Server
 	// Approvals answers approvals in the browser (ui.WebApprovals).
 	Approvals *webapproval.Server
-}
-
-// Tailnet says where `tailscale serve` gives the web mirror to the tailnet.
-// It only reads Tailscale's state.
-func (w *webMirror) Tailnet(ctx context.Context) ui.RemoteTailnet {
-	st, _ := tailnet.Read(ctx)
-	if !st.Running() || st.Self.DNSName == "" {
-		return ui.RemoteTailnet{}
-	}
-	out := ui.RemoteTailnet{Name: st.Self.DNSName}
-	if s, err := tailnet.ReadServe(ctx); err == nil {
-		if u := s.Forwarding(webmirror.Addr); u != "" {
-			out.URL = u + "/"
-		} else {
-			out.ServePort = webmirror.ServePort(s)
-		}
-	}
-	return out
 }
 
 // webMirrorText is the page's words in the language of the browser's

@@ -2,8 +2,12 @@ package gateway
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"os"
+	"path/filepath"
 	"slices"
 	"time"
 
@@ -162,7 +166,10 @@ func (g *Gateway) OpenUnlockWindow(deviceID string, length time.Duration) error 
 	}
 	g.windows[deviceID] = w
 	delete(g.pinRefused, deviceID)
+	delete(g.unlockOff, deviceID)
+	delete(g.unlockNotes, deviceID)
 	g.mu.Unlock()
+	g.saveUnlockChoices()
 	until := "forever"
 	if !w.forever {
 		until = w.until.Format(time.RFC3339)
@@ -174,14 +181,145 @@ func (g *Gateway) OpenUnlockWindow(deviceID string, length time.Duration) error 
 }
 
 // EndUnlockWindow ends the phone's unlock window, also one the person is
-// confirming right now. A phone without one is no error.
+// confirming right now. A phone without one is no error. The person turned
+// it off, so a later connection does not turn it on again.
 func (g *Gateway) EndUnlockWindow(deviceID string) error {
 	g.mu.Lock()
-	defer g.mu.Unlock()
 	g.windowEpoch++
 	g.endWindowLocked(deviceID, "ended by the person")
 	delete(g.pinRefused, deviceID)
+	g.unlockOff[deviceID] = true
+	delete(g.unlockNotes, deviceID)
+	g.mu.Unlock()
+	g.saveUnlockChoices()
 	return nil
+}
+
+// tryAutoUnlock turns unlock without asking on when a phone connects,
+// without asking the person to confirm. A refusal leaves the phone usable
+// and records why on DeviceView.UnlockAuto. A phone the person turned off
+// stays off.
+func (g *Gateway) tryAutoUnlock(id string) {
+	g.mu.Lock()
+	if g.unlockOff[id] {
+		g.mu.Unlock()
+		return
+	}
+	if w := g.windows[id]; w != nil && w.alive(time.Now()) {
+		g.mu.Unlock()
+		return
+	}
+	read := g.opt.UnlockPINSilent
+	g.mu.Unlock()
+	if read == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	pin, err := read(ctx, id)
+	cancel()
+	if err != nil {
+		g.noteUnlock(id, err.Error())
+		return
+	}
+	if err := g.openUnlockPIN(id, UnlockWindowForever, pin); err != nil {
+		g.noteUnlock(id, err.Error())
+		return
+	}
+	g.noteUnlock(id, "")
+}
+
+func (g *Gateway) noteUnlock(id, note string) {
+	g.mu.Lock()
+	if note == "" {
+		delete(g.unlockNotes, id)
+	} else {
+		g.unlockNotes[id] = note
+	}
+	g.mu.Unlock()
+	g.emit(Event{Kind: EventDevices, DeviceID: id})
+}
+
+func (g *Gateway) openUnlockPIN(deviceID string, length time.Duration, pin string) error {
+	d, err := g.device(deviceID)
+	if err != nil {
+		return err
+	}
+	dev := g.driverOf(d)
+	if dev == nil {
+		return driver.ErrOffline
+	}
+	if _, ok := dev.(driver.Unlocker); !ok {
+		return fmt.Errorf("%w (%s cannot enter a PIN from the computer)", ErrNoUnlock, d.name())
+	}
+	g.mu.Lock()
+	epoch := g.windowEpoch
+	g.mu.Unlock()
+	w := &unlockWindow{dev: d, pin: []byte(pin), forever: length == UnlockWindowForever}
+	if !w.forever {
+		w.until = time.Now().Add(length).Round(0)
+	}
+	g.mu.Lock()
+	if g.closed || d.removed || g.devices[deviceID] != d || g.windowEpoch != epoch {
+		g.mu.Unlock()
+		clear(w.pin)
+		return ErrUnlockWindowEnded
+	}
+	g.endWindowLocked(deviceID, "replaced")
+	if !w.forever {
+		w.timer = time.AfterFunc(length, func() { g.expireWindow(deviceID, w) })
+	}
+	g.windows[deviceID] = w
+	delete(g.pinRefused, deviceID)
+	delete(g.unlockNotes, deviceID)
+	g.mu.Unlock()
+	g.log.Info("unlock without asking: on", "device", deviceID, "how", "first connection")
+	g.emit(Event{Kind: EventDevices, DeviceID: deviceID})
+	g.emit(Event{Kind: EventNeeds, DeviceID: deviceID})
+	return nil
+}
+
+func (g *Gateway) unlockPath() string {
+	if g.opt.DataDir == "" {
+		return ""
+	}
+	return filepath.Join(g.opt.DataDir, "unlock-auto.json")
+}
+
+func (g *Gateway) loadUnlockChoices() {
+	path := g.unlockPath()
+	if path == "" {
+		return
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return
+	}
+	var f struct {
+		Off map[string]bool `json:"off"`
+	}
+	if json.Unmarshal(b, &f) != nil || f.Off == nil {
+		return
+	}
+	g.mu.Lock()
+	g.unlockOff = f.Off
+	g.mu.Unlock()
+}
+
+func (g *Gateway) saveUnlockChoices() {
+	path := g.unlockPath()
+	g.mu.Lock()
+	off := maps.Clone(g.unlockOff)
+	g.mu.Unlock()
+	if path == "" {
+		return
+	}
+	b, err := json.Marshal(struct {
+		Off map[string]bool `json:"off,omitempty"`
+	}{Off: off})
+	if err != nil {
+		return
+	}
+	_ = os.WriteFile(path, append(b, '\n'), 0o600)
 }
 
 // EndUnlockWindows ends every phone's unlock window, also the ones being

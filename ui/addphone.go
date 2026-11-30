@@ -81,7 +81,7 @@ func (a *app) addPhonePage(c *mg.Context) {
 				mg.Row(c).MinHeight(22).AlignItems(mg.Center).Margin(0, 0, -6, 0).Children(func() {
 					if s.step != "choose" && linkButton(c, locales.AddPhoneBack()).Clicked() {
 						switch s.step {
-						case "qr", "tailnet":
+						case "qr":
 							s.step = "android"
 						default:
 							s.step, s.old, s.oldPick, s.since = "choose", false, "", time.Time{}
@@ -101,8 +101,6 @@ func (a *app) addPhonePage(c *mg.Context) {
 					a.addAndroid(c)
 				case "qr":
 					a.addQR(c)
-				case "tailnet":
-					a.addTailnet(c)
 				case "iphone":
 					a.addIPhone(c)
 				case "virtual":

@@ -2,6 +2,11 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- Pinky no longer connects a phone, the web mirror, or remote agents through Tailscale. A phone on a cable or on the same Wi-Fi still connects, and remote agents still use the address on this computer.
+- The first time a phone connects, Pinky tries to turn on Unlock without asking, without asking you to confirm. If the phone or this computer refuses, the phone stays connected and Settings › Phones says why. Turning it off yourself keeps it off the next time the phone connects.
+
 ## 2026.1130.2 (2026-11-30)
 
 - After an Ask Pinky task ends with Pinky's reply, you can quote part of the reply to follow up on it: select it, right-click and choose Quote, then add your words or just press Continue. You can quote several passages and remove any of them. Thanks @UFOyyds for the idea.

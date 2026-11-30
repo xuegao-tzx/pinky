@@ -444,7 +444,6 @@ func (a *app) settingsPhones(c *mg.Context) {
 				}
 				a.trafficRow(c, d, false)
 				a.connectionRows(c, d)
-				a.awayRow(c, d)
 				a.phoneWiFiRow(c, d)
 				a.phoneTasksRow(c, d)
 				mg.Row(c).Padding(sp2, sp4).Gap(sp2).AlignItems(mg.Center).Justify(mg.End).Children(func() {
@@ -465,17 +464,13 @@ func (a *app) settingsPhones(c *mg.Context) {
 			a.add.reset(a)
 		}
 	})
-	keepAwake := a.awayKeepAwakeShown(c)
 	quiet := a.quietRestartShown()
 	group(c).Children(func() {
-		if a.toggleRow(c, "ios-wifi", locales.SettingsPhonesWiFi(), locales.SettingsPhonesWiFiDesc(), !keepAwake && !quiet, &a.settings.IOSWiFi) {
+		if a.toggleRow(c, "ios-wifi", locales.SettingsPhonesWiFi(), locales.SettingsPhonesWiFiDesc(), !quiet, &a.settings.IOSWiFi) {
 			a.applyWiFi(a.settings.IOSWiFi)
 		}
 		if quiet {
-			a.quietRestartRow(c, !keepAwake)
-		}
-		if keepAwake {
-			a.awayKeepAwakeRow(c)
+			a.quietRestartRow(c, true)
 		}
 	})
 	a.webMirrorSettings(c)
