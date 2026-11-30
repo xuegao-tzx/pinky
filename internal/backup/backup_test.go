@@ -2,6 +2,7 @@ package backup
 
 import (
 	"archive/zip"
+	"bytes"
 	"context"
 	"encoding/json"
 	"os"
@@ -71,10 +72,12 @@ func TestBackupRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	importDirs := api.Dirs{Config: filepath.Join(dst, "config"), Data: filepath.Join(dst, "data")}
-	if err := os.MkdirAll(importDirs.Config, 0o755); err != nil {
-		t.Fatal(err)
+	for _, d := range []string{importDirs.Config, importDirs.Data, filepath.Join(importDirs.Data, "skills", "leftover")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if err := os.MkdirAll(importDirs.Data, 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(importDirs.Data, "skills", "leftover", "OLD.md"), []byte("gone"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	k2 := &memKeychain{m: map[string]string{}}
@@ -93,9 +96,73 @@ func TestBackupRoundTrip(t *testing.T) {
 	if !strings.Contains(string(skill), "demo") {
 		t.Fatal("skill tree")
 	}
+	if _, err := os.Stat(filepath.Join(importDirs.Data, "skills", "leftover", "OLD.md")); !os.IsNotExist(err) {
+		t.Fatal("leftover skill should be removed")
+	}
 	v, err := k2.Get(ctx, secret.ModelKeyAccount("anthropic"))
 	if err != nil || v != "sk-placeholder-test" {
 		t.Fatalf("key: %v %q", err, v)
+	}
+}
+
+func TestImportRejectsZipSlip(t *testing.T) {
+	outside := filepath.Join(t.TempDir(), "escaped.txt")
+	dirs := api.Dirs{Config: filepath.Join(t.TempDir(), "config"), Data: filepath.Join(t.TempDir(), "data")}
+	_ = os.MkdirAll(dirs.Config, 0o755)
+	_ = os.MkdirAll(dirs.Data, 0o755)
+	marker := []byte(`{"intact":true}`)
+	if err := os.WriteFile(filepath.Join(dirs.Config, "settings.json"), marker, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	archive := filepath.Join(t.TempDir(), "evil.zip")
+	buf := new(bytes.Buffer)
+	zw := zip.NewWriter(buf)
+	_ = writeJSON(zw, "version.json", manifest{Format: FormatName, Version: FormatVersion})
+	w, _ := zw.Create("data/skills/../../escaped.txt")
+	_, _ = w.Write([]byte("pwn"))
+	zw.Close()
+	if err := os.WriteFile(archive, buf.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	err := Import(context.Background(), archive, dirs, nil)
+	if err == nil {
+		t.Fatal("expected zip slip error")
+	}
+	if _, err := os.Stat(outside); !os.IsNotExist(err) {
+		t.Fatal("wrote outside data dir")
+	}
+	got, _ := os.ReadFile(filepath.Join(dirs.Config, "settings.json"))
+	if !bytes.Equal(got, marker) {
+		t.Fatalf("settings changed: %q", got)
+	}
+}
+
+func TestImportFailsBeforeApplyLeavesDestIntact(t *testing.T) {
+	dirs := api.Dirs{Config: filepath.Join(t.TempDir(), "config"), Data: filepath.Join(t.TempDir(), "data")}
+	_ = os.MkdirAll(dirs.Config, 0o755)
+	_ = os.MkdirAll(dirs.Data, 0o755)
+	marker := []byte(`{"before_import":true}`)
+	if err := os.WriteFile(filepath.Join(dirs.Config, "settings.json"), marker, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	archive := filepath.Join(t.TempDir(), "bad-secrets.zip")
+	buf := new(bytes.Buffer)
+	zw := zip.NewWriter(buf)
+	_ = writeJSON(zw, "version.json", manifest{Format: FormatName, Version: FormatVersion})
+	w, _ := zw.Create("config/settings.json")
+	_, _ = w.Write([]byte(`{"after_import":true}`))
+	w, _ = zw.Create("secrets.json")
+	_, _ = w.Write([]byte(`{not json`))
+	zw.Close()
+	if err := os.WriteFile(archive, buf.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := Import(context.Background(), archive, dirs, nil); err == nil {
+		t.Fatal("expected secrets parse error")
+	}
+	got, _ := os.ReadFile(filepath.Join(dirs.Config, "settings.json"))
+	if !bytes.Equal(got, marker) {
+		t.Fatalf("settings changed: %q", got)
 	}
 }
 
@@ -121,6 +188,14 @@ func TestImportRejectsTruncated(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := Import(context.Background(), path, api.Dirs{Config: t.TempDir(), Data: t.TempDir()}, nil); err == nil {
+		t.Fatal("expected error")
+	}
+}
+
+func TestSafeDestRejectsEscape(t *testing.T) {
+	base := t.TempDir()
+	_, err := safeDest(base, "skills/../../../outside")
+	if err == nil {
 		t.Fatal("expected error")
 	}
 }

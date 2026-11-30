@@ -9427,7 +9427,7 @@
   "@settingsBackupDoneExport": {
     "description": "Settings › Advanced: toast after a successful export."
   },
-  "settingsBackupDoneImport": "Backup imported. Skills, routes, and Automation CR were reloaded. Restart Pinky if something still looks old.",
+  "settingsBackupDoneImport": "Backup imported. Skills, routes, Automation CR, and settings are updated.",
   "@settingsBackupDoneImport": {
     "description": "Settings › Advanced: toast after a successful import."
   },

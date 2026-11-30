@@ -46,6 +46,8 @@ type secretEntry struct {
 
 var errBadArchive = errors.New("backup: invalid or unsupported archive")
 
+var errZipSlip = errors.New("backup: archive path escapes destination")
+
 // Export writes a complete portable backup to destPath.
 func Export(ctx context.Context, destPath string, dirs api.Dirs, keys Keychain, modelAccounts []string) error {
 	if strings.TrimSpace(destPath) == "" {
@@ -113,6 +115,16 @@ func dataFiles(dirs api.Dirs) []fileItem {
 	}
 }
 
+var portableFiles = map[string]bool{
+	"config/settings.json":     true,
+	"config/app-routes.yaml":   true,
+	"data/skills.json":         true,
+	"data/automation-cr.json":  true,
+	"data/memory.json":         true,
+	"data/model-apis.json":     true,
+	"data/schedules.json":      true,
+}
+
 // Import restores a backup from archivePath into dirs and keychain.
 func Import(ctx context.Context, archivePath string, dirs api.Dirs, keys Keychain) error {
 	zr, err := zip.OpenReader(archivePath)
@@ -127,42 +139,71 @@ func Import(ctx context.Context, archivePath string, dirs api.Dirs, keys Keychai
 	if man.Format != FormatName || man.Version != FormatVersion {
 		return fmt.Errorf("%w: format %q version %d", errBadArchive, man.Format, man.Version)
 	}
-	restore := map[string]string{
-		"config/settings.json":     filepath.Join(dirs.Config, "settings.json"),
-		"config/app-routes.yaml":   filepath.Join(dirs.Config, "app-routes.yaml"),
-		"data/skills.json":         filepath.Join(dirs.Data, "skills.json"),
-		"data/automation-cr.json":  filepath.Join(dirs.Data, "automation-cr.json"),
-		"data/memory.json":         filepath.Join(dirs.Data, "memory.json"),
-		"data/model-apis.json":     filepath.Join(dirs.Data, "model-apis.json"),
-		"data/schedules.json":      filepath.Join(dirs.Data, "schedules.json"),
+	configAbs, err := filepath.Abs(dirs.Config)
+	if err != nil {
+		return err
+	}
+	dataAbs, err := filepath.Abs(dirs.Data)
+	if err != nil {
+		return err
+	}
+	stage, err := os.MkdirTemp("", "ohopinky-import-*")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(stage)
+	stageConfig := filepath.Join(stage, "config")
+	stageData := filepath.Join(stage, "data")
+	if err := os.MkdirAll(stageConfig, 0o755); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(stageData, 0o755); err != nil {
+		return err
 	}
 	foundVersion := false
-	var filesToRestore []struct{ name, dest string }
+	var filesToExtract []struct{ zip, dest string }
 	for _, f := range zr.File {
-		if f.Name == "version.json" {
+		name := filepath.ToSlash(f.Name)
+		if name == "version.json" {
 			foundVersion = true
 			continue
 		}
-		if dest, ok := restore[f.Name]; ok {
-			filesToRestore = append(filesToRestore, struct{ name, dest string }{f.Name, dest})
+		if name == "secrets.json" {
 			continue
 		}
-		if strings.HasPrefix(f.Name, "data/skills/") {
-			rel := strings.TrimPrefix(f.Name, "data/")
-			dest := filepath.Join(dirs.Data, filepath.FromSlash(rel))
-			filesToRestore = append(filesToRestore, struct{ name, dest string }{f.Name, dest})
+		var dest string
+		switch {
+		case portableFiles[name]:
+			if strings.HasPrefix(name, "config/") {
+				dest, err = safeDest(stageConfig, strings.TrimPrefix(name, "config/"))
+			} else {
+				dest, err = safeDest(stageData, strings.TrimPrefix(name, "data/"))
+			}
+		case strings.HasPrefix(name, "data/skills/"):
+			rel := strings.TrimPrefix(name, "data/")
+			dest, err = safeDest(stageData, rel)
+		default:
+			continue
 		}
+		if err != nil {
+			return err
+		}
+		filesToExtract = append(filesToExtract, struct{ zip, dest string }{name, dest})
 	}
 	if !foundVersion {
 		return errBadArchive
 	}
-	for _, pair := range filesToRestore {
-		if err := extractFile(zr, pair.name, pair.dest); err != nil {
+	var sec secretsFile
+	if err := readJSON(zr, "secrets.json", &sec); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	// Fail before touching live dirs (e.g. bad zip path or corrupt member).
+	for _, pair := range filesToExtract {
+		if err := extractFile(zr, pair.zip, pair.dest); err != nil {
 			return err
 		}
 	}
-	var sec secretsFile
-	if err := readJSON(zr, "secrets.json", &sec); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := applyStaging(stage, configAbs, dataAbs); err != nil {
 		return err
 	}
 	if keys != nil {
@@ -177,6 +218,156 @@ func Import(ctx context.Context, archivePath string, dirs api.Dirs, keys Keychai
 	}
 	_ = ctx
 	return nil
+}
+
+// safeDest joins rel under base and rejects paths that escape base.
+func safeDest(base, rel string) (string, error) {
+	rel = filepath.FromSlash(strings.TrimPrefix(rel, "/"))
+	if rel == "" || rel == "." {
+		return "", errZipSlip
+	}
+	if filepath.IsAbs(rel) {
+		return "", errZipSlip
+	}
+	clean := filepath.Clean(rel)
+	if clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
+		return "", errZipSlip
+	}
+	dest := filepath.Join(base, clean)
+	destAbs, err := filepath.Abs(dest)
+	if err != nil {
+		return "", err
+	}
+	baseAbs, err := filepath.Abs(base)
+	if err != nil {
+		return "", err
+	}
+	relCheck, err := filepath.Rel(baseAbs, destAbs)
+	if err != nil || relCheck == ".." || strings.HasPrefix(relCheck, ".."+string(filepath.Separator)) {
+		return "", errZipSlip
+	}
+	return destAbs, nil
+}
+
+func applyStaging(stage, configAbs, dataAbs string) error {
+	stageConfig := filepath.Join(stage, "config")
+	stageData := filepath.Join(stage, "data")
+	for name := range portableFiles {
+		var src string
+		var dest string
+		switch {
+		case strings.HasPrefix(name, "config/"):
+			src = filepath.Join(stageConfig, filepath.FromSlash(strings.TrimPrefix(name, "config/")))
+			dest, _ = safeDest(configAbs, strings.TrimPrefix(name, "config/"))
+		case strings.HasPrefix(name, "data/"):
+			src = filepath.Join(stageData, filepath.FromSlash(strings.TrimPrefix(name, "data/")))
+			dest, _ = safeDest(dataAbs, strings.TrimPrefix(name, "data/"))
+		default:
+			continue
+		}
+		if _, err := os.Stat(src); err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			return err
+		}
+		if err := atomicReplaceFile(src, dest); err != nil {
+			return err
+		}
+	}
+	stageSkills := filepath.Join(stageData, "skills")
+	if err := replaceSkillsTree(stageSkills, filepath.Join(dataAbs, "skills")); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+func atomicReplaceFile(src, dest string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+		return err
+	}
+	tmp := dest + ".importing"
+	out, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		os.Remove(tmp)
+		return err
+	}
+	if err := out.Close(); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	return os.Rename(tmp, dest)
+}
+
+func replaceSkillsTree(src, dest string) error {
+	st, err := os.Stat(src)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			// Empty backup skills tree: remove imported skills on this machine.
+			return os.RemoveAll(dest)
+		}
+		return err
+	}
+	if !st.IsDir() {
+		return fmt.Errorf("backup: skills tree not a directory")
+	}
+	parent := filepath.Dir(dest)
+	tag := filepath.Base(dest) + ".import-" + fmt.Sprintf("%d", time.Now().UnixNano())
+	staged := filepath.Join(parent, tag)
+	if err := copyDir(src, staged); err != nil {
+		os.RemoveAll(staged)
+		return err
+	}
+	_ = os.RemoveAll(dest)
+	if err := os.Rename(staged, dest); err != nil {
+		os.RemoveAll(staged)
+		return err
+	}
+	return nil
+}
+
+func copyDir(src, dest string) error {
+	return filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, err := filepath.Rel(src, path)
+		if err != nil {
+			return err
+		}
+		target := filepath.Join(dest, rel)
+		if d.IsDir() {
+			return os.MkdirAll(target, 0o755)
+		}
+		return copyFile(path, target)
+	})
+}
+
+func copyFile(src, dest string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+		return err
+	}
+	out, err := os.OpenFile(dest, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	defer out.Close()
+	_, err = io.Copy(out, in)
+	return err
 }
 
 func writeJSON(zw *zip.Writer, name string, v any) error {

@@ -31,6 +31,7 @@ type automation struct {
 	Hook     *gitlabhook.Handler
 	Runner   *gitlabhook.Runner
 	dataDir  string
+	uiSnap   *ui.Automation
 }
 
 func (a *automation) mcp() mcp.Automation {
@@ -83,13 +84,28 @@ func (a *automation) ReloadFromDisk(rg *runningGateway, log *slog.Logger) {
 	if rg != nil && rg.MCP != nil {
 		rg.MCP.SetAutomation(a.mcp())
 	}
+	a.refreshUISnap()
+}
+
+func (a *automation) refreshUISnap() {
+	if a == nil {
+		return
+	}
+	if a.uiSnap == nil {
+		a.uiSnap = &ui.Automation{}
+	}
+	a.uiSnap.Skills = a.Skills
+	a.uiSnap.Routes = a.Routes
+	a.uiSnap.Web = a.Web
+	a.uiSnap.Review = a.Projects
 }
 
 func (a *automation) ui() *ui.Automation {
 	if a == nil {
 		return nil
 	}
-	return &ui.Automation{Skills: a.Skills, Routes: a.Routes, Web: a.Web, Review: a.Projects}
+	a.refreshUISnap()
+	return a.uiSnap
 }
 
 // openAutomation loads the folders under the gateway's data directory.

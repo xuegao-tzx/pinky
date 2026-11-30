@@ -1514,7 +1514,7 @@
   "settingsBackupConfirmImport": "設定を置き換えますか？",
   "settingsBackupConfirmImportBody": "読み込みを行うと、このパソコンのスキル、App ルート、Automation CR プロジェクト、スケジュール、メモ、設定が置き換わります。続けますか？",
   "settingsBackupDoneExport": "バックアップを保存しました。",
-  "settingsBackupDoneImport": "バックアップを読み込みました。スキル、ルート、Automation CR を再読み込み済みです。古い表示が残る場合は Pinky を再起動してください。",
+  "settingsBackupDoneImport": "バックアップを読み込みました。スキル、App ルート、Automation CR、設定を更新しました。",
   "settingsBackupFailed": "バックアップに失敗しました：{detail}",
   "settingsBackupSaveDialog": "OhoPinky バックアップを保存",
   "settingsBackupOpenDialog": "OhoPinky バックアップを選択",

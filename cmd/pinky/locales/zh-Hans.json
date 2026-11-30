@@ -1514,7 +1514,7 @@
   "settingsBackupConfirmImport": "替换本机配置？",
   "settingsBackupConfirmImportBody": "导入将替换本机的技能、App 路由、自动化 CR 项目、日程、记忆和设置，是否继续？",
   "settingsBackupDoneExport": "备份已保存。",
-  "settingsBackupDoneImport": "备份已导入，技能、路由和自动化 CR 已重新加载。若仍有旧数据，请重启 Pinky。",
+  "settingsBackupDoneImport": "备份已导入，技能、路由、自动化 CR 和设置已更新。",
   "settingsBackupFailed": "备份失败：{detail}",
   "settingsBackupSaveDialog": "保存 OhoPinky 备份",
   "settingsBackupOpenDialog": "选择 OhoPinky 备份",

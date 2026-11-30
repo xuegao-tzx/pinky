@@ -25087,13 +25087,13 @@ func (msgs Messages) SettingsBackupDoneExport() string {
 	return Catalog.Format(msgs.locale, "settingsBackupDoneExport", nil)
 }
 
-// SettingsBackupDoneImport says "Backup imported. Skills, routes, and Automation CR were reloaded. Restart Pinky if something still looks old."
+// SettingsBackupDoneImport says "Backup imported. Skills, routes, Automation CR, and settings are updated."
 // in the language the app shows.
 //
 // Settings › Advanced: toast after a successful import.
 func SettingsBackupDoneImport() string { return In(i18n.Locale()).SettingsBackupDoneImport() }
 
-// SettingsBackupDoneImport says "Backup imported. Skills, routes, and Automation CR were reloaded. Restart Pinky if something still looks old."
+// SettingsBackupDoneImport says "Backup imported. Skills, routes, Automation CR, and settings are updated."
 // in the language of msgs.
 //
 // Settings › Advanced: toast after a successful import.
