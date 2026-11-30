@@ -173,6 +173,16 @@ type PilotUsage interface {
 	Usage(since string) []pilot.UsageRow
 }
 
+// PilotQuoting is a Pilot that continues a task with passages of Pinky's
+// reply the person quoted, as pilot.Runner.ContinueQuoting does; text may
+// be empty when quotes are not. Without it, the reply on an ended task
+// offers no Quote.
+type PilotQuoting interface {
+	ContinueQuoting(device, text string, quotes []string) error
+}
+
+var _ PilotQuoting = (*pilot.Runner)(nil)
+
 // Settings are what the Settings screen changes.
 type Settings struct {
 	Preset             int // 1: payments, messages and deletions; 2: payments only (the default, recommended); 3: every action

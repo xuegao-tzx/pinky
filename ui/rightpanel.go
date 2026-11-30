@@ -563,6 +563,11 @@ func (a *app) stepList(c *mg.Context, t gateway.TaskView, last int) {
 						}
 					})
 					mg.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+						// The passages of Pinky's reply the person's message
+						// quoted, above it.
+						for _, q := range s.Quotes {
+							quoteText(c, q, fsCaption, 3).Margin(0, 0, 2, 0)
+						}
 						tx := mg.Text(c, text).FontSize(fsSmall).LineHeight(1.45)
 						switch kind {
 						case stepWait:

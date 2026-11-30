@@ -161,11 +161,11 @@ func TestUnlockWindowOpenAndEnd(t *testing.T) {
 		t.Fatal("the window does not hold the PIN")
 	}
 	// Opening again replaces the window, and zeroes the PIN it held.
-	if err := g.OpenUnlockWindow("pixel", 8*time.Hour); err != nil {
+	if err := g.OpenUnlockWindow("pixel", 24*time.Hour); err != nil {
 		t.Fatal(err)
 	}
-	if left := time.Until(unlockUntil(g)); left < 8*time.Hour-time.Minute || left > 8*time.Hour {
-		t.Fatalf("8 hours: %s left", left)
+	if left := time.Until(unlockUntil(g)); left < 24*time.Hour-time.Minute || left > 24*time.Hour {
+		t.Fatalf("24 hours: %s left", left)
 	}
 	if !zeroed(first) {
 		t.Fatal("the replaced window's PIN was not zeroed")
@@ -180,7 +180,7 @@ func TestUnlockWindowOpenAndEnd(t *testing.T) {
 	if err := g.EndUnlockWindow("pixel"); err != nil {
 		t.Fatalf("ending no window: %v", err)
 	}
-	if len(asked) != 2 || asked[0] != time.Hour || asked[1] != 8*time.Hour {
+	if len(asked) != 2 || asked[0] != time.Hour || asked[1] != 24*time.Hour {
 		t.Fatalf("asked for %v", asked)
 	}
 
@@ -834,4 +834,24 @@ func (b *syncBuffer) String() string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.b.String()
+}
+
+// TestWindowEnd (#251): the step of an unlock without asking says the date
+// of the window's end only when that is another day than the unlock's, as
+// the end of a 12 or 24 hour window often is.
+func TestWindowEnd(t *testing.T) {
+	start := time.Date(2026, 11, 26, 14, 30, 0, 0, time.Local)
+	for _, c := range []struct {
+		length time.Duration
+		want   string
+	}{
+		{time.Hour, "15:30"},
+		{8 * time.Hour, "22:30"},
+		{12 * time.Hour, "2026-11-27 02:30"},
+		{24 * time.Hour, "2026-11-27 14:30"},
+	} {
+		if got := windowEnd(start, start.Add(c.length)); got != c.want {
+			t.Errorf("%s: %q, want %q", c.length, got, c.want)
+		}
+	}
 }

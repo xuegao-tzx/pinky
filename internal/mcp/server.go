@@ -218,6 +218,13 @@ func (s *Server) connectBuiltin(ctx context.Context, t sdk.Transport, agent *gat
 // on a phone to the task's steps (gateway.Gateway.PersonSaid).
 func (s *Server) PersonSaid(device, text string) error { return s.g.PersonSaid(device, text) }
 
+// PersonSaidQuoting is PersonSaid for a message with the passages of
+// Pinky's reply the person quoted with it
+// (gateway.Gateway.PersonSaidQuoting).
+func (s *Server) PersonSaidQuoting(device, text string, quotes []string) error {
+	return s.g.PersonSaidQuoting(device, text, quotes)
+}
+
 // AgentSaid adds what the agent that handed Pinky's own agent its task
 // told it to the task's steps (gateway.Gateway.AgentSaid).
 func (s *Server) AgentSaid(device, agent, text string) error {

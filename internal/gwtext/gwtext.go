@@ -600,6 +600,8 @@ func stepText(s string) string {
 		return locales.GwStepYouTookOver()
 	case "You stopped the task":
 		return locales.GwStepYouStopped()
+	case "You quoted Pinky's reply":
+		return locales.GwStepYouQuoted()
 	case "Saved the task's report for the agent":
 		return locales.GwStepSavedReport()
 	case "Saved the task's report and screen recording for the agent":

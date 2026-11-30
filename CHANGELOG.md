@@ -2,6 +2,47 @@
 
 What changed for people in each release of Pinky, newest first. A version is the release's date in Asia/Shanghai and that day's count: 2026.1107.2 is the second release of 7 November 2026. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## 2026.1130.2 (2026-11-30)
+
+- After an Ask Pinky task ends with Pinky's reply, you can quote part of the reply to follow up on it: select it, right-click and choose Quote, then add your words or just press Continue. You can quote several passages and remove any of them. Thanks @UFOyyds for the idea.
+
+## 2026.1130.1 (2026-11-30)
+
+- `pinky`, `pinky update`, `pinky daemon` and `pinky mcp` now report a flag they don't take once and exit with status 2, as Pinky's other commands do, instead of printing the error twice and exiting with 1. Thanks @6moran.
+
+## 2026.1129.3 (2026-11-29)
+
+- Unlock without asking can now last 12 or 24 hours, besides 1, 4 and 8, and when it ends the next day it says so: "Until 09:30 tomorrow". Thanks @Sunday2014 for the idea.
+
+## 2026.1129.2 (2026-11-29)
+
+- On Windows, when Claude Desktop isn't set to open Pinky's extension file, as with its Microsoft Store version, Connect now shows Pinky.mcpb in File Explorer and says to drag it into Claude Desktop's Settings › Extensions, instead of saying the extension opened in Claude Desktop. Thanks @jinxinkai for reporting it.
+
+## 2026.1129.1 (2026-11-29)
+
+- Ask Pinky, and Pinky on Android and iPhone, now read the notes learned in an app when a task first opens that app, instead of at the start of every task. Tasks that never open the app leave those notes out, and a task has room for more of your notes. Thanks @2907727365 for the question.
+- When you continue a task that stopped or failed while waiting for the model, Pinky no longer sends the model an app's guide a second time.
+- When an agent reads a phone's network traffic, a body Pinky can't decompress (br or zstd) now shows as one line with its size, encoding and type, instead of compressed bytes that read as noise. Thanks @pseudoyu.
+- Bodies compressed with deflate now show when an agent reads a phone's network traffic. Before, they often came back empty, with no word why. A gzip or deflate body that doesn't decompress now shows its size and encoding instead of nothing.
+
+## 2026.1128.4 (2026-11-28)
+
+- With Update automatically on, Pinky no longer restarts for an update while a phone has Unlock without asking on, which ended it before the time you picked. It updates once the time is up or you click End. Thanks @Sunday2014 for reporting it.
+
+## 2026.1128.3 (2026-11-28)
+
+- On an iPhone on iOS 27 whose accessibility service is stuck, and on one on iOS 17.4 to 26 without Pinky on the iPhone, Pinky no longer takes Face ID's prompt, an alert or a notification over an app for the home screen, so it no longer takes screenshots of, reads or records an app you blocked beneath them.
+
+## 2026.1128.2 (2026-11-28)
+
+- On an iPhone, a password shown in plain text, such as after you tap "Show" on a web page, now stays masked in Activity, approvals, history and pictures, and Pinky asks before an agent types into that field as it does for any password field. Thanks @pseudoyu.
+- When Pinky on your phone starts a task right after another, the task screen no longer shows the earlier task's steps, and a task that couldn't start no longer shows the one before it as "Couldn't start" in Activity. Thanks @pseudoyu.
+
+## 2026.1128.1 (2026-11-28)
+
+- When the accessibility service of an iPhone on iOS 27 gets stuck and Pinky can no longer read its screen, Pinky now says so: agents are told to ask you to restart the iPhone, the only known fix (restarting Pinky or reconnecting the iPhone doesn't help), and the iPhone's Checkup has a new "Reading the screen" item. Thanks @checkmatee1 for reporting it.
+- When Pinky can't read an iPhone's screen and can't tell which app is in front, it no longer takes the screen for the home screen, so it no longer takes screenshots of, reads or records an app you blocked then.
+
 ## 2026.1127.5 (2026-11-27)
 
 - Preparing iOS Simulators now works with Xcode 26.2 and 26.3: building WebDriverAgent for them used to fail over a file those versions of Xcode don't have. Thanks @lxxself for reporting it.

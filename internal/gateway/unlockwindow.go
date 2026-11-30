@@ -15,8 +15,8 @@ import (
 // Unlock without asking (issue #231). Unlocking from the computer (wake.go)
 // asks the person to confirm each unlock. For long tasks they may instead
 // confirm once to let Pinky unlock one phone for agents' tasks until they
-// end it, or for 1, 4 or 8 hours: an unlock window, per phone and off by
-// default. A length of UnlockWindowForever does not expire.
+// end it, or for 1, 4, 8, 12 or 24 hours: an unlock window, per phone and
+// off by default. A length of UnlockWindowForever does not expire.
 //
 // Opening one (OpenUnlockWindow) takes the phone's saved PIN from
 // Options.UnlockWindowPIN, which asks the person to confirm with Touch ID,
@@ -26,8 +26,8 @@ import (
 // it runs out; when the person ends it (EndUnlockWindow); when they turn
 // Settings › Unlock from this computer off (EndUnlockWindows) or change or
 // delete the phone's PIN (the client ends the window then); when the phone
-// is removed; when Pinky stops (Close); and when the phone does not accept
-// the PIN.
+// is removed; when Pinky stops (Close; an automatic update waits for the
+// window to end, ui/update.go); and when the phone does not accept the PIN.
 //
 // It is used in one case only: an agent's step needs the phone's own
 // screen and finds it locked, where the agent got device_locked before.
@@ -55,7 +55,7 @@ const UnlockWindowForever time.Duration = 0
 
 // UnlockWindowLengths are the lengths an unlock window may have. The first
 // is UnlockWindowForever: it does not expire.
-var UnlockWindowLengths = []time.Duration{UnlockWindowForever, time.Hour, 4 * time.Hour, 8 * time.Hour}
+var UnlockWindowLengths = []time.Duration{UnlockWindowForever, time.Hour, 4 * time.Hour, 8 * time.Hour, 12 * time.Hour, 24 * time.Hour}
 
 // ErrUnlockWindowEnded is returned by OpenUnlockWindow when the window was
 // ended, or the phone removed, while the person confirmed it.
@@ -120,7 +120,7 @@ const (
 // secret.ErrCancelled, when the person did not confirm.
 func (g *Gateway) OpenUnlockWindow(deviceID string, length time.Duration) error {
 	if !slices.Contains(UnlockWindowLengths, length) {
-		return fmt.Errorf("unlock without asking is unlimited, or lasts 1, 4 or 8 hours, not %s", length)
+		return fmt.Errorf("unlock without asking is unlimited, or lasts 1, 4, 8, 12 or 24 hours, not %s", length)
 	}
 	d, err := g.device(deviceID)
 	if err != nil {
@@ -381,9 +381,23 @@ func (g *Gateway) windowUnlock(l *lease, approvalID string, held bool) windowRes
 	return windowUnlocked
 }
 
+// windowEnd says when an unlock window ends, for the step of an unlock at
+// start: the time, and the date before it when the window ends on another
+// day, as a 12 or 24 hour one often does. The step is read later, in the
+// person's language (gwtext), so the words stay free of "tomorrow".
+func windowEnd(start, until time.Time) string {
+	start, until = start.Local(), until.Local()
+	y1, m1, d1 := start.Date()
+	y2, m2, d2 := until.Date()
+	if y1 == y2 && m1 == m2 && d1 == d2 {
+		return until.Format("15:04")
+	}
+	return until.Format("2006-01-02 15:04")
+}
+
 // recordWindowUnlock adds an unlock without asking to the lease's task.
 func (g *Gateway) recordWindowUnlock(l *lease, start, until time.Time, err error) {
-	st := StepView{Text: fmt.Sprintf("Unlocked without asking (until %s)", until.Local().Format("15:04")),
+	st := StepView{Text: fmt.Sprintf("Unlocked without asking (until %s)", windowEnd(start, until)),
 		Status: string(StatusSettled), At: start, Elapsed: time.Since(start)}
 	switch {
 	case errors.Is(err, driver.ErrLocked):
