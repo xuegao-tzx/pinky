@@ -54,6 +54,25 @@ func (st *automationState) draft(app string) *protoDraft {
 	return d
 }
 
+// onOffButtons is a pair of explicit actions. The side that matches on
+// is drawn as the primary button. Clicking that side does nothing.
+func onOffButtons(c *mg.Context, key string, on bool, set func(bool)) {
+	onOpt, offOpt := btnOpt{small: true}, btnOpt{small: true}
+	if on {
+		onOpt.kind = btnPrimary
+	} else {
+		offOpt.kind = btnPrimary
+	}
+	mg.Row(c).Gap(6).AlignItems(mg.Center).Children(func() {
+		if button(c.Key(key+"-on"), locales.SwitchOn(), onOpt).Clicked() && !on {
+			set(true)
+		}
+		if button(c.Key(key+"-off"), locales.SwitchOff(), offOpt).Clicked() && on {
+			set(false)
+		}
+	})
+}
+
 func (a *app) settingsAutomation(c *mg.Context) {
 	p := pal(c)
 	settingsTitle(c, locales.SettingsAutomationTitle(), locales.SettingsAutomationDesc())
@@ -94,20 +113,9 @@ func (a *app) settingsAutomation(c *mg.Context) {
 				group(c).Children(func() {
 					settingRow(c, sk.Name, sk.Description, true, func() {
 						mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
-							word := locales.SettingsSkillsOff()
-							if sk.Enabled {
-								word = locales.SettingsSkillsOn()
-							}
-							if button(c, word, btnOpt{small: true}).Clicked() {
-								_ = au.Skills.SetEnabled(sk.ID, !sk.Enabled)
-							}
-							cr := locales.SettingsSkillsCROff()
-							if sk.ForCodeReview {
-								cr = locales.SettingsSkillsCROn()
-							}
-							if button(c, cr, btnOpt{small: true}).Clicked() {
-								_ = au.Skills.SetCodeReview(sk.ID, !sk.ForCodeReview)
-							}
+							onOffButtons(c, "skill-"+sk.ID, sk.Enabled, func(on bool) {
+								_ = au.Skills.SetEnabled(sk.ID, on)
+							})
 							if button(c, locales.SettingsSkillsSync(), btnOpt{small: true}).Clicked() {
 								if err := au.Skills.Sync(sk.ID); err != nil {
 									st.note = err.Error()
