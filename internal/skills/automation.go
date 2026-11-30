@@ -6,9 +6,32 @@ import (
 	"strings"
 )
 
+// reviewSkillMatch reports whether an enabled skill is for code review.
+func reviewSkillMatch(s Skill) bool {
+	if !s.Enabled {
+		return false
+	}
+	for _, field := range []string{strings.ToLower(s.ID), strings.ToLower(s.Name)} {
+		if strings.Contains(field, "code-review") || strings.Contains(field, "code_review") {
+			return true
+		}
+		if strings.HasPrefix(field, "cr-") || strings.Contains(field, "/cr-") {
+			return true
+		}
+		for _, part := range strings.FieldsFunc(field, func(r rune) bool {
+			return r == '/' || r == '-' || r == '_' || r == ' '
+		}) {
+			if part == "review" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // AutomationSkillIDs are enabled skills Automation CR tasks must read first.
-// review picks code-review and cr-* helpers; auto-test always names
-// test-case-rag-plan first, then riding-tools and h5-ai-auto-test when on.
+// review picks code-review, cr-* and review-segment helpers; auto-test always
+// names test-case-rag-plan first, then riding-tools and h5-ai-auto-test when on.
 func (l *Library) AutomationSkillIDs(review bool) []string {
 	if l == nil {
 		return nil
@@ -26,11 +49,7 @@ func (l *Library) AutomationSkillIDs(review bool) []string {
 	}
 	if review {
 		for _, s := range all {
-			if !s.Enabled {
-				continue
-			}
-			id := strings.ToLower(s.ID)
-			if strings.HasPrefix(id, "code-review") || strings.HasPrefix(id, "cr-") {
+			if reviewSkillMatch(s) {
 				add(s.ID)
 			}
 		}
@@ -62,6 +81,9 @@ func (l *Library) AutomationBrief(review bool) string {
 	}
 	ids := l.AutomationSkillIDs(review)
 	if len(ids) == 0 {
+		if review {
+			return ""
+		}
 		return l.Prompt()
 	}
 	return l.Brief(ids)
@@ -76,11 +98,14 @@ func AutomationPreamble(review bool, ids []string) string {
 	var b strings.Builder
 	if review {
 		b.WriteString("Code review workflow for this merge request.\n")
+		b.WriteString("The merge request source is checked out on disk. Do not use any phone_* tools.\n")
+		b.WriteString("Call skill_read once for each required skill id below, then skill_run on that checked-out tree as each skill describes, before you finish.\n")
+		b.WriteString("Do not skip skill_read even if you think you already know the skill.\n")
 	} else {
 		b.WriteString("Automated test workflow for this merge request.\n")
+		b.WriteString("Before phone_launch, phone_tap, or any other phone_* tool, call skill_read once for each required skill id below and follow what you read with skill_run when the skill tells you to.\n")
+		b.WriteString("Do not skip skill_read even if you think you already know the skill.\n")
 	}
-	b.WriteString("Before phone_launch, phone_tap, or any other phone_* tool, call skill_read once for each required skill id below and follow what you read with skill_run when the skill tells you to.\n")
-	b.WriteString("Do not skip skill_read even if you think you already know the skill.\n")
 	b.WriteString("Required skill ids (in order):\n")
 	for _, id := range ids {
 		fmt.Fprintf(&b, "- %s\n", id)

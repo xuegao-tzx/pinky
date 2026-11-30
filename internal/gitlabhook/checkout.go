@@ -37,21 +37,21 @@ func Checkout(ctx context.Context, repoURL, token, branch, sha, dir string) erro
 	if branch != "" {
 		args = []string{"clone", "--depth", "50", "--branch", branch, repoURL, dir}
 	}
-	if err := runGit(ctx, "", args...); err != nil {
+	if err := runGit(ctx, "", token, args...); err != nil {
 		return err
 	}
 	if sha != "" {
-		if err := runGit(ctx, dir, "fetch", "origin", sha); err != nil {
+		if err := runGit(ctx, dir, token, "fetch", "origin", sha); err != nil {
 			return err
 		}
-		if err := runGit(ctx, dir, "checkout", sha); err != nil {
+		if err := runGit(ctx, dir, token, "checkout", sha); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func runGit(ctx context.Context, dir string, args ...string) error {
+func runGit(ctx context.Context, dir, redact string, args ...string) error {
 	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
@@ -61,7 +61,8 @@ func runGit(ctx context.Context, dir string, args ...string) error {
 		if text == "" {
 			text = err.Error()
 		}
-		return fmt.Errorf("git %s: %s", strings.Join(args, " "), text)
+		text = sanitizeGitOutput(text, redact)
+		return fmt.Errorf("git %s: %s", sanitizeGitArgs(args), text)
 	}
 	return nil
 }

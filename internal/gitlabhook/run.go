@@ -91,6 +91,7 @@ func (r *Runner) Handle(ctx context.Context, proj Project, ev Event) {
 		parts = append(parts, "这个项目没有打开代码 CR，也没有打开自动化测试。")
 	}
 	summary := strings.Join(parts, "\n\n")
+	summary = redactPublication(summary, proj.Token, proj.Secret)
 	reportURL := ""
 	if r.Reports != nil {
 		id := fmt.Sprintf("mr-%d-%s", ev.IID, short(ev.SHA))
@@ -120,12 +121,10 @@ func (r *Runner) Handle(ctx context.Context, proj Project, ev Event) {
 		}
 	}
 	note := comment(summary, reportURL)
-	note = strings.ReplaceAll(note, proj.Token, "[redacted]")
-	note = strings.ReplaceAll(note, proj.Secret, "[redacted]")
 	if proj.Token != "" {
 		if err := client.PostNote(ctx, ev.IID, note); err != nil {
 			log.Warn("gitlab note", "project", proj.Project, "mr", ev.IID, "err", err.Error())
-			summary += "\n\n评论没有发出：" + err.Error()
+			summary += "\n\n评论没有发出：" + redactPublication(err.Error(), proj.Token, proj.Secret)
 		}
 	}
 	if r.Projects != nil {
@@ -179,15 +178,20 @@ func (r *Runner) oneReview(ctx context.Context, proj Project, ev Event, snap Sna
 		return "没有接到应用内的模型。", nil, nil, ""
 	}
 	client := &Client{Base: proj.BaseURL, Project: proj.Project, Token: proj.Token}
-	workDir, err := r.prepareCheckout(ctx, client, ev)
-	if err != nil {
-		return "检出合并请求源码失败：" + err.Error(), nil, nil, ""
-	}
-	defer os.RemoveAll(workDir)
-	var brief string
 	var skillIDs []string
 	if r.Skills != nil {
 		skillIDs = r.Skills.AutomationSkillIDs(true)
+	}
+	if len(skillIDs) == 0 {
+		return "没有可用的 CR 技能，请先在设置里导入并启用代码审查相关 Skill。", nil, nil, ""
+	}
+	workDir, err := r.prepareCheckout(ctx, client, ev)
+	if err != nil {
+		return "检出合并请求源码失败：" + redactPublication(err.Error(), proj.Token, proj.Secret), nil, nil, ""
+	}
+	defer os.RemoveAll(workDir)
+	brief := ""
+	if r.Skills != nil {
 		brief = r.Skills.AutomationBrief(true)
 	}
 	task := promptForReview(proj, ev, snap, workDir, skillIDs)
