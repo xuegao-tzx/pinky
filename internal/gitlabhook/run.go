@@ -215,13 +215,14 @@ func promptFor(proj Project, ev Event, snap Snapshot, review bool, routes *appro
 		b.WriteString("Review this merge request with the enabled skills listed below. Follow a skill when it applies. End the summary with a line `verdict: pass` or `verdict: fail`.\n\n")
 	} else {
 		b.WriteString("Run the automated test flow for this merge request. Use the skill test-case-rag-plan to turn the requirements below into cases, then execute the cases on the app. Other imported skills apply when they fit. Every required flow must pass. End the summary with `verdict: pass` or `verdict: fail`, and one line per required flow: `flow: <words>: pass` or `flow: <words>: fail`.\n\n")
-		if proj.AppID != "" {
-			fmt.Fprintf(&b, "App id: %s\n", proj.AppID)
-			if routes != nil {
-				for _, a := range routes.List() {
-					if strings.EqualFold(a.Name, proj.AppID) || a.AndroidPackage == proj.AppID {
-						fmt.Fprintf(&b, "App name: %s\nPackage: %s\nScheme: %s\n", a.Name, a.AndroidPackage, a.Scheme)
-					}
+		for _, id := range proj.Apps() {
+			fmt.Fprintf(&b, "App id: %s\n", id)
+			if routes == nil {
+				continue
+			}
+			for _, a := range routes.List() {
+				if strings.EqualFold(a.Name, id) || a.AndroidPackage == id || a.IOSBundleID == id {
+					fmt.Fprintf(&b, "App name: %s\nPackage: %s\nBundle: %s\nScheme: %s\n", a.Name, a.AndroidPackage, a.IOSBundleID, a.Scheme)
 				}
 			}
 		}

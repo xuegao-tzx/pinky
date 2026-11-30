@@ -23,18 +23,25 @@ const DefaultBase = "https://gitlab.hellobike.cn"
 // HookPath is the webhook on the remote MCP listener.
 const HookPath = "/gitlab/hooks"
 
+// ErrInstanceHasProjects is returned when a GitLab still has projects.
+var ErrInstanceHasProjects = errors.New("automation cr: gitlab still has projects")
+
 // Project is one GitLab project. Token and Secret are kept in the same
 // file as the rest, mode 0600, and are never written to the log.
 type Project struct {
-	ID            string `json:"id"`
-	BaseURL       string `json:"base_url"`
-	Project       string `json:"project"`
-	Token         string `json:"token,omitempty"`
-	Secret        string `json:"secret"`
-	CodeReview    bool   `json:"code_review"`
-	AutoTest      bool   `json:"auto_test"`
-	AppID         string `json:"app_id,omitempty"`
-	RequiredFlows string `json:"required_flows,omitempty"`
+	ID         string `json:"id"`
+	BaseURL    string `json:"base_url"`
+	Project    string `json:"project"`
+	Token      string `json:"token,omitempty"`
+	Secret     string `json:"secret"`
+	CodeReview bool   `json:"code_review"`
+	AutoTest   bool   `json:"auto_test"`
+	// InstanceID is the GitLab this project belongs to.
+	InstanceID string `json:"instance_id,omitempty"`
+	// AppID is the single test app from older files. AppIDs is the list.
+	AppID         string   `json:"app_id,omitempty"`
+	AppIDs        []string `json:"app_ids,omitempty"`
+	RequiredFlows string   `json:"required_flows,omitempty"`
 	// Devices are the phones that run this project's automated tests.
 	// Empty means none were chosen.
 	Devices []string  `json:"devices,omitempty"`
@@ -43,12 +50,14 @@ type Project struct {
 
 // Draft is what the form saves. An empty Token on update keeps the saved one.
 type Draft struct {
+	InstanceID    string
 	BaseURL       string
 	Project       string
 	Token         string
 	CodeReview    bool
 	AutoTest      bool
 	AppID         string
+	AppIDs        []string
 	RequiredFlows string
 	Devices       []string
 }
@@ -65,19 +74,21 @@ type Run struct {
 	ReportURL string    `json:"report_url,omitempty"`
 }
 
-// Instance is one GitLab: the address and the access token every project
-// uses to read merge requests and post comments.
+// Instance is one GitLab: its address and the access token its projects
+// use to read merge requests and post comments.
 type Instance struct {
+	ID      string `json:"id,omitempty"`
 	BaseURL string `json:"base_url,omitempty"`
 	Token   string `json:"token,omitempty"`
 }
 
 type fileState struct {
-	PublicBase string    `json:"public_base,omitempty"`
-	GitLab     Instance  `json:"gitlab,omitempty"`
-	Projects   []Project `json:"projects"`
-	Seen       []string  `json:"seen,omitempty"`
-	Runs       []Run     `json:"runs,omitempty"`
+	PublicBase string     `json:"public_base,omitempty"`
+	GitLab     Instance   `json:"gitlab,omitempty"` // one GitLab, from builds before instances
+	Instances  []Instance `json:"instances,omitempty"`
+	Projects   []Project  `json:"projects"`
+	Seen       []string   `json:"seen,omitempty"`
+	Runs       []Run      `json:"runs,omitempty"`
 }
 
 // Projects is the Automation CR file.
@@ -107,25 +118,68 @@ func Open(path string) (*Projects, error) {
 	return p, nil
 }
 
-// migrate copies a GitLab address and token saved on a project (the
-// 2026.1130 form asked for them on every project) onto the instance, once.
+// migrate turns the single gitlab object, and project-level addresses
+// from older files, into instances. It also copies app_id into app_ids.
+// Projects, secrets, devices and runs stay.
 func (p *Projects) migrate() {
-	g := &p.file.GitLab
-	if strings.TrimSpace(g.BaseURL) != "" && strings.TrimSpace(g.Token) != "" {
-		return
-	}
-	for _, proj := range p.file.Projects {
-		if strings.TrimSpace(g.BaseURL) == "" {
-			g.BaseURL = strings.TrimRight(strings.TrimSpace(proj.BaseURL), "/")
-		}
-		if strings.TrimSpace(g.Token) == "" {
-			g.Token = strings.TrimSpace(proj.Token)
+	changed := false
+	for i := range p.file.Projects {
+		proj := &p.file.Projects[i]
+		if len(proj.AppIDs) == 0 && strings.TrimSpace(proj.AppID) != "" {
+			proj.AppIDs = []string{strings.TrimSpace(proj.AppID)}
+			changed = true
 		}
 	}
-	if strings.TrimSpace(g.BaseURL) == "" && strings.TrimSpace(g.Token) == "" {
-		return
+	if len(p.file.Instances) == 0 {
+		changed = p.migrateInstances() || changed
+	} else {
+		for i := range p.file.Projects {
+			if p.file.Projects[i].InstanceID == "" && len(p.file.Instances) == 1 {
+				p.file.Projects[i].InstanceID = p.file.Instances[0].ID
+				changed = true
+			}
+		}
 	}
-	_ = p.save()
+	if changed {
+		p.file.GitLab = Instance{}
+		_ = p.save()
+	}
+}
+
+// migrateInstances groups projects that still carry their own address
+// into instances, and uses the single gitlab object for the rest.
+func (p *Projects) migrateInstances() bool {
+	type key struct{ base, token string }
+	index := map[key]string{}
+	add := func(base, token string) string {
+		base = strings.TrimRight(strings.TrimSpace(base), "/")
+		token = strings.TrimSpace(token)
+		if base == "" && token == "" {
+			return ""
+		}
+		k := key{base, token}
+		if id, ok := index[k]; ok {
+			return id
+		}
+		id := newID()
+		index[k] = id
+		p.file.Instances = append(p.file.Instances, Instance{ID: id, BaseURL: base, Token: token})
+		return id
+	}
+	shared := add(p.file.GitLab.BaseURL, p.file.GitLab.Token)
+	for i := range p.file.Projects {
+		proj := &p.file.Projects[i]
+		if proj.InstanceID != "" {
+			continue
+		}
+		if strings.TrimSpace(proj.BaseURL) != "" || strings.TrimSpace(proj.Token) != "" {
+			proj.InstanceID = add(proj.BaseURL, proj.Token)
+			proj.BaseURL, proj.Token = "", ""
+			continue
+		}
+		proj.InstanceID = shared
+	}
+	return len(p.file.Instances) > 0 || shared != ""
 }
 
 // List returns the projects, oldest first. An empty address or token is
@@ -140,39 +194,133 @@ func (p *Projects) List() []Project {
 	return out
 }
 
-// GitLab returns the instance address and whether an access token is saved.
+// GitLab returns the first instance's address and whether it has a token.
 // The token itself stays in the file.
 func (p *Projects) GitLab() (base string, hasToken bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.file.GitLab.BaseURL, strings.TrimSpace(p.file.GitLab.Token) != ""
+	g := p.firstInstanceLocked()
+	return g.BaseURL, strings.TrimSpace(g.Token) != ""
 }
 
-// SetGitLab saves the instance. An empty token keeps the one already saved.
+// Instances returns every GitLab, oldest first. Tokens stay in the result
+// so a save can keep one; the page does not show them.
+func (p *Projects) Instances() []Instance {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return append([]Instance(nil), p.file.Instances...)
+}
+
+// SetGitLab updates the first instance, or adds one. It does not change
+// projects, secrets, devices or runs. An empty token keeps the saved one.
 func (p *Projects) SetGitLab(base, token string) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if len(p.file.Instances) == 0 {
+		_, err := p.addInstanceLocked(base, token)
+		return err
+	}
+	return p.updateInstanceLocked(p.file.Instances[0].ID, base, token)
+}
+
+// AddInstance adds a GitLab. It does not change the ones already saved.
+func (p *Projects) AddInstance(base, token string) (Instance, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.addInstanceLocked(base, token)
+}
+
+// UpdateInstance changes one GitLab. An empty token keeps the saved one.
+// Other instances and their projects stay.
+func (p *Projects) UpdateInstance(id, base, token string) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.updateInstanceLocked(id, base, token)
+}
+
+// DeleteInstance removes a GitLab that has no projects.
+func (p *Projects) DeleteInstance(id string) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	i := p.instanceIndex(id)
+	if i < 0 {
+		return fmt.Errorf("automation cr: no gitlab %q", id)
+	}
+	n := 0
+	for _, proj := range p.file.Projects {
+		if proj.InstanceID == id {
+			n++
+		}
+	}
+	if n > 0 {
+		return ErrInstanceHasProjects
+	}
+	p.file.Instances = append(p.file.Instances[:i], p.file.Instances[i+1:]...)
+	return p.save()
+}
+
+func (p *Projects) addInstanceLocked(base, token string) (Instance, error) {
+	base = strings.TrimRight(strings.TrimSpace(base), "/")
+	token = strings.TrimSpace(token)
+	if base == "" {
+		return Instance{}, errors.New("automation cr: GitLab needs an address")
+	}
+	if token == "" {
+		return Instance{}, errors.New("automation cr: GitLab needs an access token")
+	}
+	g := Instance{ID: newID(), BaseURL: base, Token: token}
+	p.file.Instances = append(p.file.Instances, g)
+	return g, p.save()
+}
+
+func (p *Projects) updateInstanceLocked(id, base, token string) error {
 	base = strings.TrimRight(strings.TrimSpace(base), "/")
 	if base == "" {
 		return errors.New("automation cr: GitLab needs an address")
 	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
+	i := p.instanceIndex(id)
+	if i < 0 {
+		return fmt.Errorf("automation cr: no gitlab %q", id)
+	}
 	token = strings.TrimSpace(token)
 	if token == "" {
-		token = p.file.GitLab.Token
+		token = p.file.Instances[i].Token
 	}
 	if token == "" {
 		return errors.New("automation cr: GitLab needs an access token")
 	}
-	p.file.GitLab.BaseURL = base
-	p.file.GitLab.Token = token
+	p.file.Instances[i].BaseURL = base
+	p.file.Instances[i].Token = token
 	return p.save()
 }
 
-// Ready reports whether a project can be added: the instance has an
+func (p *Projects) firstInstanceLocked() Instance {
+	if len(p.file.Instances) > 0 {
+		return p.file.Instances[0]
+	}
+	return p.file.GitLab
+}
+
+func (p *Projects) instanceIndex(id string) int {
+	for i, g := range p.file.Instances {
+		if g.ID == id {
+			return i
+		}
+	}
+	return -1
+}
+
+// Ready reports whether a project can be added: some GitLab has an
 // address and an access token.
 func (p *Projects) Ready() bool {
-	base, ok := p.GitLab()
-	return ok && strings.TrimSpace(base) != ""
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, g := range p.file.Instances {
+		if strings.TrimSpace(g.BaseURL) != "" && strings.TrimSpace(g.Token) != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // PublicBase is the origin GitLab can reach, without a path. Empty means
@@ -338,6 +486,18 @@ func (p *Projects) Recent() []Run {
 	return out
 }
 
+// Project returns one saved project with its GitLab address and token
+// filled in. The ID is empty when id is not saved.
+func (p *Projects) Project(id string) Project {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	i := p.index(id)
+	if i < 0 {
+		return Project{}
+	}
+	return p.fill(p.file.Projects[i])
+}
+
 func (p *Projects) index(id string) int {
 	for i, proj := range p.file.Projects {
 		if proj.ID == id {
@@ -369,49 +529,105 @@ func (p *Projects) save() error {
 // instance and does not copy the token onto the project. A draft that
 // still carries them (older callers) keeps them on the project.
 func (p *Projects) clean(d Draft, old Project) (Project, error) {
-	base := strings.TrimRight(strings.TrimSpace(d.BaseURL), "/")
-	token := strings.TrimSpace(d.Token)
-	inherit := base == "" && token == ""
-	if inherit {
-		if strings.TrimSpace(p.file.GitLab.BaseURL) == "" || strings.TrimSpace(p.file.GitLab.Token) == "" {
-			return Project{}, errors.New("automation cr: configure GitLab before adding a project")
-		}
-	} else if base == "" {
-		base = DefaultBase
+	inst, err := p.resolveInstance(d.InstanceID, old.InstanceID)
+	if err != nil {
+		return Project{}, err
 	}
-	normBase := base
-	if normBase == "" {
-		normBase = p.file.GitLab.BaseURL
-	}
-	project := NormalizeProject(normBase, d.Project)
+	base := inst.BaseURL
+	project := NormalizeProject(base, d.Project)
 	if project == "" {
 		return Project{}, errors.New("automation cr: a project needs a URL or path")
 	}
-	if !inherit && token == "" {
-		token = old.Token
+	apps := d.AppIDs
+	if apps == nil && strings.TrimSpace(d.AppID) != "" {
+		apps = []string{strings.TrimSpace(d.AppID)}
+	}
+	if apps == nil {
+		apps = append([]string(nil), old.AppIDs...)
+	}
+	var keepApps []string
+	seenApp := map[string]bool{}
+	for _, id := range apps {
+		id = strings.TrimSpace(id)
+		if id == "" || seenApp[id] {
+			continue
+		}
+		seenApp[id] = true
+		keepApps = append(keepApps, id)
 	}
 	devices := d.Devices
 	if devices == nil {
 		devices = append([]string(nil), old.Devices...)
 	}
+	appID := ""
+	if len(keepApps) > 0 {
+		appID = keepApps[0]
+	}
 	return Project{
-		BaseURL: base, Project: project, Token: token,
+		InstanceID: inst.ID, Project: project,
 		CodeReview: d.CodeReview, AutoTest: d.AutoTest,
-		AppID: strings.TrimSpace(d.AppID), RequiredFlows: strings.TrimSpace(d.RequiredFlows),
+		AppID: appID, AppIDs: keepApps, RequiredFlows: strings.TrimSpace(d.RequiredFlows),
 		Devices: devices,
 	}, nil
+}
+
+func (p *Projects) resolveInstance(id, fallback string) (Instance, error) {
+	if id == "" {
+		id = fallback
+	}
+	if id != "" {
+		if i := p.instanceIndex(id); i >= 0 {
+			g := p.file.Instances[i]
+			if strings.TrimSpace(g.BaseURL) == "" || strings.TrimSpace(g.Token) == "" {
+				return Instance{}, errors.New("automation cr: configure GitLab before adding a project")
+			}
+			return g, nil
+		}
+		return Instance{}, fmt.Errorf("automation cr: no gitlab %q", id)
+	}
+	if len(p.file.Instances) == 1 {
+		g := p.file.Instances[0]
+		if strings.TrimSpace(g.BaseURL) == "" || strings.TrimSpace(g.Token) == "" {
+			return Instance{}, errors.New("automation cr: configure GitLab before adding a project")
+		}
+		return g, nil
+	}
+	if len(p.file.Instances) == 0 {
+		return Instance{}, errors.New("automation cr: configure GitLab before adding a project")
+	}
+	return Instance{}, errors.New("automation cr: choose a GitLab")
 }
 
 // fill copies the instance address and token onto a project that does not
 // keep its own. The stored record is unchanged.
 func (p *Projects) fill(proj Project) Project {
-	if strings.TrimSpace(proj.BaseURL) == "" {
-		proj.BaseURL = p.file.GitLab.BaseURL
+	if i := p.instanceIndex(proj.InstanceID); i >= 0 {
+		g := p.file.Instances[i]
+		if strings.TrimSpace(proj.BaseURL) == "" {
+			proj.BaseURL = g.BaseURL
+		}
+		if strings.TrimSpace(proj.Token) == "" {
+			proj.Token = g.Token
+		}
 	}
-	if strings.TrimSpace(proj.Token) == "" {
-		proj.Token = p.file.GitLab.Token
+	if len(proj.AppIDs) == 0 && strings.TrimSpace(proj.AppID) != "" {
+		proj.AppIDs = []string{strings.TrimSpace(proj.AppID)}
+	}
+	if proj.AppID == "" && len(proj.AppIDs) > 0 {
+		proj.AppID = proj.AppIDs[0]
 	}
 	return proj
+}
+
+// Apps are the test apps selected for the project.
+func (proj Project) Apps() []string {
+	if len(proj.AppIDs) > 0 {
+		return append([]string(nil), proj.AppIDs...)
+	}
+	if strings.TrimSpace(proj.AppID) != "" {
+		return []string{strings.TrimSpace(proj.AppID)}
+	}
+	return nil
 }
 
 // NormalizeProject returns path_with_namespace from a URL or a path.
