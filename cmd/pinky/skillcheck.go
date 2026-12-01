@@ -28,6 +28,18 @@ type skillCheckService struct {
 	running bool
 }
 
+func attachSkillEnv(lib *skills.Library, dataDir string, log *slog.Logger) *skills.EnvStore {
+	if lib == nil {
+		return nil
+	}
+	env, err := skills.OpenEnvStore(filepath.Join(dataDir, "skill-env.json"))
+	if err != nil && log != nil {
+		log.Warn("skill env store", "err", err)
+	}
+	lib.SetEnvStore(env)
+	return env
+}
+
 func openSkillCheck(lib *skills.Library, dataDir string, usage *pilot.Usage, askCfg func() (ui.Settings, bool), log *slog.Logger) *skillCheckService {
 	if lib == nil {
 		return nil
@@ -36,10 +48,7 @@ func openSkillCheck(lib *skills.Library, dataDir string, usage *pilot.Usage, ask
 	if err != nil && log != nil {
 		log.Warn("skill check store", "err", err)
 	}
-	env, err := skills.OpenEnvStore(filepath.Join(dataDir, "skill-env.json"))
-	if err != nil && log != nil {
-		log.Warn("skill env store", "err", err)
-	}
+	env := attachSkillEnv(lib, dataDir, log)
 	s := &skillCheckService{lib: lib, store: st, env: env, usage: usage, askCfg: askCfg}
 	s.checker = skills.Checker{Env: env}
 	s.checker.Complete = s.completeText
@@ -104,7 +113,7 @@ func (s *skillCheckService) runAll(ctx context.Context, onItem func(skills.Skill
 	s.mu.Lock()
 	if s.running {
 		s.mu.Unlock()
-		return skills.CheckReport{}, errSkillCheckBusy
+		return skills.CheckReport{}, skills.ErrCheckBusy
 	}
 	s.running = true
 	s.mu.Unlock()
@@ -129,7 +138,7 @@ func (s *skillCheckService) runOne(ctx context.Context, id string) (skills.Skill
 	s.mu.Lock()
 	if s.running {
 		s.mu.Unlock()
-		return skills.SkillCheckItem{}, errSkillCheckBusy
+		return skills.SkillCheckItem{}, skills.ErrCheckBusy
 	}
 	s.running = true
 	s.mu.Unlock()
@@ -171,5 +180,3 @@ func (s *skillCheckService) modelOK() bool {
 	set, ok := s.askCfg()
 	return ok && set.AskPinky && strings.TrimSpace(set.PilotConfig().Normalize().Model) != ""
 }
-
-var errSkillCheckBusy = errors.New("skill check already running")

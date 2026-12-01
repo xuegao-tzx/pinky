@@ -74,6 +74,17 @@ type Run struct {
 	ReportURL string    `json:"report_url,omitempty"`
 }
 
+// RunDeletable reports whether a history entry may be removed from Activity.
+// Runs still in progress are kept until they finish.
+func RunDeletable(r Run) bool {
+	switch strings.ToLower(strings.TrimSpace(r.Status)) {
+	case "", "done", "failed", "error":
+		return true
+	default:
+		return false
+	}
+}
+
 // Instance is one GitLab: its address and the access token its projects
 // use to read merge requests and post comments.
 type Instance struct {

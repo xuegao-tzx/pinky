@@ -57,6 +57,45 @@ func (s *EnvStore) Get(skillID, name string) string {
 	return ""
 }
 
+// AppendUnset adds stored vars for skillID that the process env does not set.
+func (s *EnvStore) AppendUnset(environ []string, skillID string) []string {
+	if s == nil {
+		return environ
+	}
+	s.mu.Lock()
+	vars := s.m[skillID]
+	s.mu.Unlock()
+	if len(vars) == 0 {
+		return environ
+	}
+	skip := map[string]bool{}
+	for k := range vars {
+		if strings.TrimSpace(os.Getenv(k)) != "" {
+			skip[k] = true
+		}
+	}
+	var out []string
+	for _, e := range environ {
+		key, _, ok := strings.Cut(e, "=")
+		if ok && skip[key] {
+			continue
+		}
+		if ok {
+			if _, replace := vars[key]; replace && strings.TrimSpace(os.Getenv(key)) == "" {
+				continue
+			}
+		}
+		out = append(out, e)
+	}
+	for k, v := range vars {
+		if skip[k] {
+			continue
+		}
+		out = append(out, k+"="+v)
+	}
+	return out
+}
+
 // Resolve checks the process environment first, then the store.
 func (s *EnvStore) Resolve(skillID, name string) string {
 	if v := strings.TrimSpace(os.Getenv(name)); v != "" {

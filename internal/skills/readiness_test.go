@@ -8,7 +8,7 @@ import (
 
 func TestHeuristicRequirements(t *testing.T) {
 	body := "Run `pip install pandas` and use $FOO\n"
-	req := heuristicRequirements(body)
+	req := heuristicRequirements(body, SkillRequirements{})
 	if !req.NeedsPy || len(req.Pip) == 0 || len(req.Env) == 0 {
 		t.Fatalf("%+v", req)
 	}

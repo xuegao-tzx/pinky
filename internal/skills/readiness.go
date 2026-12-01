@@ -22,10 +22,10 @@ const (
 
 // Fix kinds the UI understands for interactive repair.
 const (
-	FixSetEnv       = "set_env"
-	FixCopyInstall  = "copy_install"
-	FixRunInstall   = "run_install"
-	FixRecheck      = "recheck"
+	FixSetEnv      = "set_env"
+	FixCopyInstall = "copy_install"
+	FixRunInstall  = "run_install"
+	FixRecheck     = "recheck"
 )
 
 // CheckBlocker is one missing runtime requirement.
@@ -53,37 +53,70 @@ type EnvLookup func(skillID, name string) string
 // heuristics in SKILL.md. It never judges writing quality.
 func ParseRequirements(body string) SkillRequirements {
 	var req SkillRequirements
-	req.Bins = append(req.Bins, splitCSV(frontValue(body, "requires_bins"))...)
-	req.Bins = append(req.Bins, splitCSV(frontValue(body, "requires-bins"))...)
-	req.Env = append(req.Env, splitCSV(frontValue(body, "requires_env"))...)
-	req.Env = append(req.Env, splitCSV(frontValue(body, "requires-env"))...)
-	req.Pip = append(req.Pip, splitCSV(frontValue(body, "requires_pip"))...)
-	req.Pip = append(req.Pip, splitCSV(frontValue(body, "requires-pip"))...)
-	if v := frontValue(body, "requires_python"); strings.EqualFold(v, "true") || v == "1" {
-		req.NeedsPy = true
+	declared := SkillRequirements{
+		Bins:    splitCSV(frontValue(body, "requires_bins")),
+		Env:     splitCSV(frontValue(body, "requires_env")),
+		Pip:     splitCSV(frontValue(body, "requires_pip")),
+		Files:   splitCSV(frontValue(body, "requires_files")),
+		NeedsPy: strings.EqualFold(frontValue(body, "requires_python"), "true") || frontValue(body, "requires_python") == "1",
 	}
-	req.Files = append(req.Files, splitCSV(frontValue(body, "requires_files"))...)
-	heur := heuristicRequirements(body)
+	declared.Bins = append(declared.Bins, splitCSV(frontValue(body, "requires-bins"))...)
+	declared.Env = append(declared.Env, splitCSV(frontValue(body, "requires-env"))...)
+	declared.Pip = append(declared.Pip, splitCSV(frontValue(body, "requires-pip"))...)
+
+	req = declared
+	heur := heuristicRequirements(body, declared)
 	if len(req.Bins) == 0 {
-		req.Bins = append(req.Bins, heur.Bins...)
+		req.Bins = heur.Bins
 	}
 	if len(req.Env) == 0 {
-		req.Env = append(req.Env, heur.Env...)
+		req.Env = heur.Env
 	}
 	if len(req.Pip) == 0 {
-		req.Pip = append(req.Pip, heur.Pip...)
+		req.Pip = heur.Pip
 	}
 	if !req.NeedsPy {
 		req.NeedsPy = heur.NeedsPy
 	}
 	if len(req.Files) == 0 {
-		req.Files = append(req.Files, heur.Files...)
+		req.Files = heur.Files
 	}
-	req.Bins = uniq(req.Bins)
-	req.Env = uniq(req.Env)
-	req.Pip = uniq(req.Pip)
-	req.Files = uniq(req.Files)
+	req = sanitizeRequirements(req)
 	return req
+}
+
+func sanitizeRequirements(req SkillRequirements) SkillRequirements {
+	var bins, pip []string
+	for _, b := range req.Bins {
+		if ValidateBinName(b) == nil {
+			bins = append(bins, b)
+		}
+	}
+	for _, p := range req.Pip {
+		if ValidatePipPackage(p) == nil {
+			pip = append(pip, p)
+		}
+	}
+	req.Bins = uniq(bins)
+	req.Env = uniq(req.Env)
+	req.Pip = uniq(pip)
+	req.Files = uniq(validRequiredFiles(req.Files))
+	return req
+}
+
+func validRequiredFiles(files []string) []string {
+	var out []string
+	for _, f := range files {
+		f = strings.TrimSpace(f)
+		if f == "" || strings.HasPrefix(f, "/") || strings.Contains(f, "://") {
+			continue
+		}
+		if strings.Contains(f, "..") {
+			continue
+		}
+		out = append(out, f)
+	}
+	return out
 }
 
 func frontValue(body, key string) string {
@@ -134,54 +167,56 @@ func uniq(in []string) []string {
 }
 
 var (
-	envNameRE    = regexp.MustCompile(`\$\{([A-Z][A-Z0-9_]*)\}|\$([A-Z][A-Z0-9_]*)`)
-	pipInstallRE = regexp.MustCompile(`(?i)\bpip(?:3)?\s+install\b[^\n]*\b([a-zA-Z0-9_.-]+)`)
-	refPathRE    = regexp.MustCompile(`(?m)(?:^|\s)([\w./-]+\.(?:md|yaml|yml|json|sh|py|js|ts|txt))\b`)
+	envNameRE       = regexp.MustCompile(`\$\{([A-Z][A-Z0-9_]*)\}|\$([A-Z][A-Z0-9_]*)`)
+	pipInstallRE    = regexp.MustCompile(`(?i)\bpip(?:3)?\s+install(?:\s+-[^\s]+)*\s+([A-Za-z0-9][A-Za-z0-9._-]*)`)
+	pyInvokeRE      = regexp.MustCompile(`(?i)(?:^|[\s` + "`" + `'"$])(python3?)\s+(?:-m\s+\w+|-c\s+|[\w./-]*\.py\b)`)
+	pyShebangRE     = regexp.MustCompile(`(?m)^#!.*\bpython(?:3)?\b`)
+	gitCmdRE          = regexp.MustCompile(`(?i)(?:^|[\s` + "`" + `'"$])(git)\s+(?:clone|pull|push|fetch|checkout|status|diff|log|add|commit|rev-parse)\b`)
+	adbCmdRE          = regexp.MustCompile(`(?i)(?:^|[\s` + "`" + `'"$])(adb)\s+[\w-]+`)
+	npmCmdRE          = regexp.MustCompile(`(?i)(?:^|[\s` + "`" + `'"$])(npm)\s+(?:install|run|ci|exec)\b`)
+	nodeCmdRE         = regexp.MustCompile(`(?i)(?:^|[\s` + "`" + `'"$])(node)\s+[\w./-]+\.(?:js|mjs|cjs)\b`)
+	dockerCmdRE       = regexp.MustCompile(`(?i)(?:^|[\s` + "`" + `'"$])(docker)\s+(?:run|build|compose)\b`)
+	uvCmdRE           = regexp.MustCompile(`(?i)(?:^|[\s` + "`" + `'"$])(uv)\s+(?:run|pip|sync)\b`)
+	ffmpegCmdRE       = regexp.MustCompile(`(?i)(?:^|[\s` + "`" + `'"$])(ffmpeg)\s+`)
 )
 
-func missingReferences(dir, body string) []string {
-	seen := map[string]bool{}
-	var miss []string
-	for _, m := range refPathRE.FindAllStringSubmatch(body, -1) {
-		if len(m) < 2 {
-			continue
-		}
-		rel := filepath.Clean(m[1])
-		if strings.HasPrefix(rel, "..") || seen[rel] {
-			continue
-		}
-		seen[rel] = true
-		full := filepath.Join(dir, rel)
-		if _, err := os.Stat(full); err != nil {
-			miss = append(miss, rel)
-		}
-	}
-	return miss
-}
-
-func heuristicRequirements(body string) SkillRequirements {
+func heuristicRequirements(body string, declared SkillRequirements) SkillRequirements {
 	var req SkillRequirements
-	low := strings.ToLower(body)
-	if strings.Contains(low, "python") || strings.Contains(low, "pip install") || strings.Contains(low, ".py") {
-		req.NeedsPy = true
-	}
-	for _, m := range envNameRE.FindAllStringSubmatch(body, -1) {
-		name := m[1]
-		if name == "" {
-			name = m[2]
+	if len(declared.Bins) == 0 {
+		addBin := func(re *regexp.Regexp, name string) {
+			if re.MatchString(body) {
+				req.Bins = append(req.Bins, name)
+			}
 		}
-		if name != "" {
-			req.Env = append(req.Env, name)
+		addBin(gitCmdRE, "git")
+		addBin(adbCmdRE, "adb")
+		addBin(npmCmdRE, "npm")
+		addBin(nodeCmdRE, "node")
+		addBin(dockerCmdRE, "docker")
+		addBin(uvCmdRE, "uv")
+		addBin(ffmpegCmdRE, "ffmpeg")
+	}
+	if len(declared.Env) == 0 {
+		for _, m := range envNameRE.FindAllStringSubmatch(body, -1) {
+			name := m[1]
+			if name == "" {
+				name = m[2]
+			}
+			if name != "" {
+				req.Env = append(req.Env, name)
+			}
 		}
 	}
-	for _, m := range pipInstallRE.FindAllStringSubmatch(body, -1) {
-		if len(m) > 1 && m[1] != "" {
-			req.Pip = append(req.Pip, m[1])
+	if len(declared.Pip) == 0 {
+		for _, m := range pipInstallRE.FindAllStringSubmatch(body, -1) {
+			if len(m) > 1 && ValidatePipPackage(m[1]) == nil {
+				req.Pip = append(req.Pip, m[1])
+			}
 		}
 	}
-	for _, word := range []string{"ffmpeg", "node", "npm", "adb", "git", "docker", "uv"} {
-		if strings.Contains(low, word) {
-			req.Bins = append(req.Bins, word)
+	if !declared.NeedsPy {
+		if pyInvokeRE.MatchString(body) || pyShebangRE.MatchString(body) || len(req.Pip) > 0 {
+			req.NeedsPy = true
 		}
 	}
 	return req
@@ -193,17 +228,16 @@ func MergeRequirementsJSON(req SkillRequirements, jsonText string) SkillRequirem
 	if jsonText == "" {
 		return req
 	}
-	// Strip markdown fences if present.
 	jsonText = strings.TrimPrefix(jsonText, "```json")
 	jsonText = strings.TrimPrefix(jsonText, "```")
 	jsonText = strings.TrimSuffix(jsonText, "```")
 	jsonText = strings.TrimSpace(jsonText)
 	var ext struct {
-		Bins []string `json:"bins"`
-		Env  []string `json:"env"`
-		Pip  []string `json:"pip"`
-		Python bool   `json:"python"`
-		Files []string `json:"files"`
+		Bins   []string `json:"bins"`
+		Env    []string `json:"env"`
+		Pip    []string `json:"pip"`
+		Python bool     `json:"python"`
+		Files  []string `json:"files"`
 	}
 	if err := json.Unmarshal([]byte(jsonText), &ext); err != nil {
 		return req
@@ -216,7 +250,7 @@ func MergeRequirementsJSON(req SkillRequirements, jsonText string) SkillRequirem
 		req.NeedsPy = true
 	}
 	req.Inferred = true
-	return req
+	return sanitizeRequirements(req)
 }
 
 // ProbeReadiness checks requirements on this machine. env resolves stored skill env.
@@ -244,13 +278,17 @@ func ProbeReadiness(skillID string, sk Skill, body string, req SkillRequirements
 		}
 	}
 	for _, b := range req.Bins {
+		if ValidateBinName(b) != nil {
+			blockers = append(blockers, CheckBlocker{Kind: "bin", Name: b, Detail: "invalid binary name", Fix: FixRecheck})
+			continue
+		}
 		if b == "python" || b == "python3" {
 			if findPython() == "" {
 				blockers = append(blockers, CheckBlocker{Kind: "bin", Name: b, Detail: "not found on PATH", Fix: FixCopyInstall})
 			}
 			continue
 		}
-		if _, err := exec.LookPath(b); err != nil {
+		if _, ok := findBinary(b); !ok {
 			blockers = append(blockers, CheckBlocker{Kind: "bin", Name: b, Detail: "not found on PATH", Fix: FixCopyInstall})
 		}
 	}
@@ -267,6 +305,10 @@ func ProbeReadiness(skillID string, sk Skill, body string, req SkillRequirements
 	}
 	py := findPython()
 	for _, pkg := range req.Pip {
+		if err := ValidatePipPackage(pkg); err != nil {
+			blockers = append(blockers, CheckBlocker{Kind: "pip", Name: pkg, Detail: "invalid package name", Fix: FixRecheck})
+			continue
+		}
 		if py == "" {
 			blockers = append(blockers, CheckBlocker{Kind: "pip", Name: pkg, Detail: "install Python first", Fix: FixCopyInstall})
 			continue
@@ -278,12 +320,6 @@ func ProbeReadiness(skillID string, sk Skill, body string, req SkillRequirements
 			})
 		}
 	}
-	// Referenced skill files still required for execution.
-	if refs := missingReferences(sk.Dir, body); len(refs) > 0 {
-		for _, r := range refs {
-			blockers = append(blockers, CheckBlocker{Kind: "file", Name: r, Detail: "referenced file missing", Fix: FixRecheck})
-		}
-	}
 	if len(blockers) == 0 && req.Inferred {
 		notes = append(notes, "some requirements were inferred from the skill text")
 	}
@@ -292,7 +328,7 @@ func ProbeReadiness(skillID string, sk Skill, body string, req SkillRequirements
 
 func findPython() string {
 	for _, name := range []string{"python3", "python"} {
-		if p, err := exec.LookPath(name); err == nil {
+		if p, err := execLookPath(name); err == nil {
 			return p
 		}
 	}
@@ -300,11 +336,10 @@ func findPython() string {
 }
 
 func pipHas(py, pkg string) bool {
-	importName := pkg
-	if i := strings.Index(importName, "["); i >= 0 {
-		importName = importName[:i]
+	importName, err := PyImportName(pkg)
+	if err != nil {
+		return false
 	}
-	importName = strings.ReplaceAll(importName, "-", "_")
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, py, "-c", "import "+importName)
@@ -325,6 +360,9 @@ func PythonInstallHint() string {
 
 // PipInstallCommand builds the command the person can confirm to install a package.
 func PipInstallCommand(pkg string) string {
+	if ValidatePipPackage(pkg) != nil {
+		return ""
+	}
 	py := findPython()
 	if py == "" {
 		return "python3 -m pip install --user " + pkg
@@ -334,6 +372,9 @@ func PipInstallCommand(pkg string) string {
 
 // RunPipInstall runs a user-confirmed pip install for one package.
 func RunPipInstall(ctx context.Context, pkg string) error {
+	if err := ValidatePipPackage(pkg); err != nil {
+		return err
+	}
 	py := findPython()
 	if py == "" {
 		return fmt.Errorf("skills: python not on PATH")
@@ -344,8 +385,9 @@ func RunPipInstall(ctx context.Context, pkg string) error {
 	cmd := exec.CommandContext(ctx, py, "-m", "pip", "install", "--user", pkg)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		return fmt.Errorf("skills: pip install %s: %w: %s", pkg, err, strings.TrimSpace(string(out)))
+		return fmt.Errorf("skills: pip install %s: %w", pkg, err)
 	}
+	_ = out
 	return nil
 }
 

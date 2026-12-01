@@ -2254,6 +2254,7 @@
   "settingsSkillsSelfCheckCopyCmd": "复制命令",
   "settingsSkillsSelfCheckCopied": "已复制",
   "settingsSkillsSelfCheckPipConfirm": "是否为当前用户安装 Python 包「{pkg}」？Pinky 仅在您确认后运行 pip。",
+  "settingsSkillsSelfCheckBusy": "技能就绪检查正在运行中。",
   "settingsSkillsSelfCheckNoneEnabled": "没有已启用的 Skill，请先至少开启一个。",
   "settingsSkillsSelfCheckNoModel": "请先在「设置 › 智能体 › 交给 Pinky」中配置模型。",
   "settingsSkillsSelfCheckAt": "上次检查：{when}",

@@ -13428,6 +13428,10 @@
   "@settingsSkillsSelfCheckPipConfirm": {
     "description": "Confirm pip install from skill readiness."
   },
+  "settingsSkillsSelfCheckBusy": "A skill readiness check is already running.",
+  "@settingsSkillsSelfCheckBusy": {
+    "description": "Shown when a second readiness check is started while one is in progress."
+  },
   "settingsSkillsSelfCheckNoneEnabled": "No skills are enabled. Turn on at least one skill first.",
   "@settingsSkillsSelfCheckNoneEnabled": {
     "description": "Skill self-check with no enabled skills."

@@ -2254,6 +2254,7 @@
   "settingsSkillsSelfCheckCopyCmd": "コマンドをコピー",
   "settingsSkillsSelfCheckCopied": "コピーしました",
   "settingsSkillsSelfCheckPipConfirm": "Python パッケージ「{pkg}」を現在のユーザー向けにインストールしますか？Pinky は確認後にのみ pip を実行します。",
+  "settingsSkillsSelfCheckBusy": "スキルの実行可否チェックがすでに実行中です。",
   "settingsSkillsSelfCheckNoneEnabled": "有効なスキルがありません。先に 1 つ以上オンにしてください。",
   "settingsSkillsSelfCheckNoModel": "先に「設定 › エージェント › Pinky に任せる」でモデルを設定してください。",
   "settingsSkillsSelfCheckAt": "前回の確認: {when}",

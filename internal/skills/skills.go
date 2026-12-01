@@ -55,6 +55,7 @@ type Library struct {
 	imports   []importRec
 	disabled  map[string]bool
 	skills    []Skill
+	env       *EnvStore
 }
 
 type importRec struct {

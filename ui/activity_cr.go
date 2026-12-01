@@ -58,9 +58,10 @@ func (a *app) activityCrList(c *mg.Context) {
 			if st.picked == nil {
 				st.picked = map[string]bool{}
 			}
+			deletable := gitlabhook.RunDeletable(run)
 			picked := st.picked[run.ID]
-			if mg.Checkbox(c.Key("cr-pick-"+run.ID), &picked, "").Changed() {
-				st.picked[run.ID] = picked
+			if mg.Checkbox(c.Key("cr-pick-"+run.ID), &picked, "").Disabled(!deletable).Changed() {
+				st.picked[run.ID] = picked && deletable
 			}
 		}
 		row.Children(func() {

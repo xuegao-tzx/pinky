@@ -156,7 +156,7 @@ func (a *app) skillBlockerRow(c *mg.Context, sc *SkillCheck, skillID string, b s
 			}
 			if d.skillID == skillID && d.envName == b.Name {
 				mg.Row(c.Key("env-in-"+b.Name)).Gap(6).Margin(4, 0, 0, 0).Children(func() {
-					mg.TextInput(c.Key("env-v-"+b.Name), &d.value).Placeholder(b.Name).Grow(1)
+					mg.TextInput(c.Key("env-v-"+b.Name), &d.value).Placeholder(b.Name).Password().Grow(1)
 					if button(c, locales.SettingsSkillsSelfCheckSave(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
 						if sc.SetEnv != nil {
 							if err := sc.SetEnv(skillID, b.Name, d.value); err != nil {
@@ -310,6 +310,9 @@ func (a *app) startSkillCheck(sc *SkillCheck) {
 func skillCheckErrText(err error) string {
 	if errors.Is(err, skills.ErrNoEnabledSkills) {
 		return locales.SettingsSkillsSelfCheckNoneEnabled()
+	}
+	if errors.Is(err, skills.ErrCheckBusy) {
+		return locales.SettingsSkillsSelfCheckBusy()
 	}
 	return fmt.Sprintf("%v", err)
 }

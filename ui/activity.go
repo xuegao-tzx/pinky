@@ -13,6 +13,7 @@ import (
 
 	"github.com/DIYgod/pinky/cmd/pinky/locales"
 	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/DIYgod/pinky/internal/gitlabhook"
 	"github.com/DIYgod/pinky/internal/reports"
 )
 
@@ -106,9 +107,15 @@ func (a *app) activityPage(c *mg.Context) {
 		pageTitle(c, locales.ActivityTitle())
 		mg.Row(c).Gap(6).Children(func() {
 			if button(c.Key("act-tab-sessions"), locales.ActivityTabSessions(), btnOpt{small: true, kind: tabKind(s.tab == "sessions")}).Clicked() {
+				if s.tab != "sessions" {
+					s.clearBatchPick()
+				}
 				s.tab = "sessions"
 			}
 			if button(c.Key("act-tab-cr"), locales.ActivityTabCr(), btnOpt{small: true, kind: tabKind(s.tab == "cr")}).Clicked() {
+				if s.tab != "cr" {
+					s.clearBatchPick()
+				}
 				s.tab = "cr"
 			}
 		})
@@ -345,6 +352,13 @@ func allowedLater(t gateway.TaskView) bool {
 	return false
 }
 
+func (s *activityState) clearBatchPick() {
+	s.pickMode = false
+	s.picked = nil
+	s.batchAsking = false
+	s.batchCount = 0
+}
+
 func (a *app) activitySelectAll() {
 	s := &a.act
 	if s.picked == nil {
@@ -356,7 +370,9 @@ func (a *app) activitySelectAll() {
 			return
 		}
 		for _, r := range au.Review.Recent() {
-			s.picked[r.ID] = true
+			if gitlabhook.RunDeletable(r) {
+				s.picked[r.ID] = true
+			}
 		}
 		return
 	}
@@ -368,21 +384,43 @@ func (a *app) activitySelectAll() {
 	}
 }
 
+func (a *app) batchDeleteIDs() []string {
+	s := &a.act
+	if s.picked == nil {
+		return nil
+	}
+	valid := map[string]bool{}
+	if s.tab == "cr" {
+		if au := a.opt.Automation; au != nil && au.Review != nil {
+			for _, r := range au.Review.Recent() {
+				if gitlabhook.RunDeletable(r) {
+					valid[r.ID] = true
+				}
+			}
+		}
+	} else {
+		for _, t := range s.tasks {
+			if !a.taskRunning(t.ID) {
+				valid[t.ID] = true
+			}
+		}
+	}
+	var ids []string
+	for id, on := range s.picked {
+		if on && valid[id] {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
 func (a *app) startBatchDelete() {
 	s := &a.act
 	if s.picked == nil {
 		return
 	}
-	n := 0
-	for id, on := range s.picked {
-		if !on {
-			continue
-		}
-		if s.tab != "cr" && a.taskRunning(id) {
-			continue
-		}
-		n++
-	}
+	ids := a.batchDeleteIDs()
+	n := len(ids)
 	if n == 0 {
 		a.toasts = append(a.toasts, locales.ActivitySelectRunningSkipped())
 		return
@@ -395,15 +433,7 @@ func (a *app) confirmBatchDelete() {
 	if s.picked == nil {
 		return
 	}
-	var ids []string
-	for id, on := range s.picked {
-		if on {
-			if s.tab != "cr" && a.taskRunning(id) {
-				continue
-			}
-			ids = append(ids, id)
-		}
-	}
+	ids := a.batchDeleteIDs()
 	if len(ids) == 0 {
 		return
 	}

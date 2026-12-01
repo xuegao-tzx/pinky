@@ -2,6 +2,7 @@ package skills
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -18,6 +19,9 @@ const (
 
 // ErrNoEnabledSkills means every skill is turned off.
 var ErrNoEnabledSkills = fmt.Errorf("skills: no enabled skills")
+
+// ErrCheckBusy means a skill readiness check is already running.
+var ErrCheckBusy = errors.New("skills: check already running")
 
 // CompleteText calls the configured model once (for tests, inject a stub).
 type CompleteText func(ctx context.Context, system, user string) (string, error)

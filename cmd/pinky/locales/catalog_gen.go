@@ -36883,6 +36883,20 @@ func (msgs Messages) SettingsSkillsSelfCheckPipConfirm(pkg string) string {
 	return Catalog.Format(msgs.locale, "settingsSkillsSelfCheckPipConfirm", map[string]any{"pkg": pkg})
 }
 
+// SettingsSkillsSelfCheckBusy says "A skill readiness check is already running."
+// in the language the app shows.
+//
+// Shown when a second readiness check is started while one is in progress.
+func SettingsSkillsSelfCheckBusy() string { return In(i18n.Locale()).SettingsSkillsSelfCheckBusy() }
+
+// SettingsSkillsSelfCheckBusy says "A skill readiness check is already running."
+// in the language of msgs.
+//
+// Shown when a second readiness check is started while one is in progress.
+func (msgs Messages) SettingsSkillsSelfCheckBusy() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsSelfCheckBusy", nil)
+}
+
 // SettingsSkillsSelfCheckNoneEnabled says "No skills are enabled. Turn on at least one skill first."
 // in the language the app shows.
 //
