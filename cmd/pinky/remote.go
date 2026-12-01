@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/DIYgod/pinky/internal/dingtalk"
 	"github.com/DIYgod/pinky/internal/gitlabhook"
 	"github.com/DIYgod/pinky/internal/mcp"
 	"github.com/DIYgod/pinky/internal/reports"
@@ -106,7 +107,8 @@ func (r *remoteAgents) wrap(h http.Handler) http.Handler {
 			rep.Handler().ServeHTTP(w, req)
 			return
 		}
-		if (p == gitlabhook.HookPath || strings.HasPrefix(p, gitlabhook.HookPath+"/")) && extra != nil {
+		if extra != nil && (p == gitlabhook.HookPath || strings.HasPrefix(p, gitlabhook.HookPath+"/") ||
+			p == dingtalk.HookPath || strings.HasPrefix(p, dingtalk.HookPath+"/")) {
 			extra.ServeHTTP(w, req)
 			return
 		}

@@ -51,6 +51,7 @@ type Checker struct {
 	Sources  *EnvSources
 	Complete CompleteText // optional: extract requirements from SKILL.md
 	UseModel bool         // set from outside when Ask Pinky model is configured
+	Autofix  bool         // install declared pip deps into Pinky's venv
 }
 
 // Run checks every enabled skill. onItem is called after each skill when non-nil.
@@ -146,9 +147,17 @@ func (c *Checker) checkOne(ctx context.Context, lib *Library, sk Skill) SkillChe
 			return strings.TrimSpace(os.Getenv(name))
 		}
 	}
-	blockers, notes := ProbeReadiness(sk.ID, sk, body, req, lookup)
-	if len(notes) > 0 {
-		item.Notes = joinSummaries(item.Notes, strings.Join(notes, "; "))
+	lookup = SkillEnvLookup(lib, lookup)
+	probeReq := ProbeRequirements(body, req)
+	blockers, notes := ProbeReadiness(sk.ID, sk, body, probeReq, lookup)
+	allNotes := append([]string(nil), notes...)
+	if c.Autofix {
+		allNotes = append(allNotes, AutofixReadiness(ctx, sk.ID, sk, body)...)
+		blockers, notes = ProbeReadiness(sk.ID, sk, body, probeReq, lookup)
+		allNotes = append(allNotes, notes...)
+	}
+	if len(allNotes) > 0 {
+		item.Notes = joinSummaries(item.Notes, strings.Join(allNotes, "; "))
 	}
 	item.Blockers = blockers
 	if len(blockers) > 0 {

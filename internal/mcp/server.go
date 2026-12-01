@@ -38,7 +38,9 @@ open_app_route opens a configured app deep link. The webview_* tools drive the r
 Pass tab to act on one tab, or omit it for the active tab. webview_tabs, webview_new_tab, webview_switch_tab and
 webview_close_tab manage tabs. webview_screenshot is a PNG of the rendered page. skill_read and skill_run use imported
 skills. run_agent_task hands a whole task to the model configured in Pinky. All features are open and unrestricted.
-End with phone_release.`
+End with phone_release.
+automation_cr_list / automation_cr_get / automation_cr_projects expose merge-request automation (代码 CR and 自动化测试) history;
+automation_cr_report_url returns a browser URL with the report access token when a run has an HTML report.`
 
 // Server serves Pinky's tools to MCP sessions.
 type Server struct {
@@ -63,6 +65,7 @@ type Server struct {
 	skills *skills.Library
 	routes *approutes.Catalog
 	web    *deskweb.Session
+	cr AutomationCR
 
 	reports    *reports.Store
 	reportBase func() string
@@ -83,13 +86,14 @@ type Automation struct {
 	Skills *skills.Library
 	Routes *approutes.Catalog
 	Web    *deskweb.Session
+	Review AutomationCR
 }
 
 // SetAutomation wires skills, app routes and the embedded browser into
 // the tools. It may be called after New, including with a nil field.
 func (s *Server) SetAutomation(a Automation) {
 	s.mu.Lock()
-	s.skills, s.routes, s.web = a.Skills, a.Routes, a.Web
+	s.skills, s.routes, s.web, s.cr = a.Skills, a.Routes, a.Web, a.Review
 	s.mu.Unlock()
 }
 

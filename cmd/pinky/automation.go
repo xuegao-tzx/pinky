@@ -2,11 +2,14 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"path/filepath"
+	"strings"
 
 	"github.com/DIYgod/pinky/internal/approutes"
+	"github.com/DIYgod/pinky/internal/dingtalk"
 	"github.com/DIYgod/pinky/internal/deskweb"
 	"github.com/DIYgod/pinky/internal/gateway"
 	"github.com/DIYgod/pinky/internal/gitlabhook"
@@ -29,17 +32,20 @@ type automation struct {
 	Reports    *reports.Store
 	Projects   *gitlabhook.Projects
 	Hook       *gitlabhook.Handler
+	Dingtalk   *dingtalk.Store
+	DingBot    *dingtalk.Handler
 	Runner     *gitlabhook.Runner
 	skillCheck *skillCheckService
-	dataDir    string
-	uiSnap     *ui.Automation
+	dataDir     string
+	remoteBase  func() string
+	uiSnap      *ui.Automation
 }
 
 func (a *automation) mcp() mcp.Automation {
 	if a == nil {
 		return mcp.Automation{}
 	}
-	return mcp.Automation{Skills: a.Skills, Routes: a.Routes, Web: a.Web}
+	return mcp.Automation{Skills: a.Skills, Routes: a.Routes, Web: a.Web, Review: a.mcpReview()}
 }
 
 func (a *automation) Close() {
@@ -61,6 +67,8 @@ func (a *automation) ReloadFromDisk(rg *runningGateway, log *slog.Logger) {
 		log.Warn("skills reload", "err", err)
 	} else {
 		a.Skills = lib
+		skills.SetLogger(log)
+		skills.SetPythonDataDir(a.dataDir)
 		attachSkillEnv(a.Skills, a.dataDir, log)
 	}
 	routes, err := approutes.Open(filepath.Join(rg.Dirs.Config, "app-routes.yaml"))
@@ -103,6 +111,9 @@ func (a *automation) refreshUISnap() {
 	if a.skillCheck != nil {
 		a.uiSnap.SkillCheck = a.skillCheck.uiHooks()
 	}
+	if a.Dingtalk != nil {
+		a.uiSnap.DingTalk = dingTalkUI(a)
+	}
 }
 
 func (a *automation) ui() *ui.Automation {
@@ -121,6 +132,8 @@ func openAutomation(rg *runningGateway, log *slog.Logger) *automation {
 		log.Warn("skills", "err", err)
 		lib, _ = skills.Open("")
 	}
+	skills.SetLogger(log)
+	skills.SetPythonDataDir(data)
 	attachSkillEnv(lib, data, log)
 	routes, err := approutes.Open(filepath.Join(rg.Dirs.Config, "app-routes.yaml"))
 	if err != nil {
@@ -143,11 +156,14 @@ func openAutomation(rg *runningGateway, log *slog.Logger) *automation {
 		projects, _ = gitlabhook.Open("")
 	}
 	hook := &gitlabhook.Handler{Projects: projects, Log: log}
-	a := &automation{Skills: lib, Routes: routes, Web: web, Reports: rep, Projects: projects, Hook: hook, dataDir: data}
+	dtStore, dtHandler := openDingTalk(data, log)
+	a := &automation{Skills: lib, Routes: routes, Web: web, Reports: rep, Projects: projects, Hook: hook, Dingtalk: dtStore, DingBot: dtHandler, dataDir: data}
+	a.remoteBase = func() string { return rg.Remote.LocalBase() }
+	a.wireDingTalk(dtHandler, a.remoteBase)
 	rg.MCP.SetAutomation(a.mcp())
 	rg.MCP.SetReports(rep, func() string { return rg.Remote.LocalBase() })
 	rg.G.SetReports(rep, func() string { return rg.Remote.LocalBase() })
-	rg.Remote.SetSide(rep, hook)
+	rg.Remote.SetSide(rep, hooksMux{gitlab: hook, ding: dtHandler})
 	return a
 }
 
@@ -163,6 +179,27 @@ func (a *automation) WireSkillCheck(usage *pilot.Usage, ask func() (ui.Settings,
 // modelAPIKey reads an Ask Pinky model API key from the keychain.
 func modelAPIKey(ctx context.Context, name string) (string, error) {
 	return secret.Get(ctx, secret.System(), secret.ModelKeyAccount(name))
+}
+
+func mrClassifyComplete(askCfg func() (ui.Settings, bool)) gitlabhook.TextComplete {
+	return func(ctx context.Context, system, user string) (string, error) {
+		set, ok := askCfg()
+		if !ok || !set.AskPinky {
+			return "", errors.New("gitlabhook: model not configured")
+		}
+		cfg := set.PilotConfig().Normalize()
+		if strings.TrimSpace(cfg.Model) == "" {
+			return "", errors.New("gitlabhook: model not configured")
+		}
+		key := ""
+		if k, err := modelAPIKey(ctx, cfg.KeyName()); err == nil {
+			key = k
+		} else if !cfg.KeyOptional() {
+			return "", err
+		}
+		text, _, err := pilot.CompleteText(ctx, cfg, key, http.DefaultClient, system, user)
+		return text, err
+	}
 }
 
 // WireReportHTML connects Ask Pinky's one-shot HTML report generator to the store.
@@ -186,13 +223,13 @@ func WireReportHTML(rep *reports.Store, askCfg func() (pilot.Config, bool), key 
 }
 
 // useAgent runs GitLab merge requests on the in-app model.
-func (a *automation) useAgent(tasks mcp.Tasks, phone func() string, phones func() []gitlabhook.Handset, origin func() string) {
+func (a *automation) useAgent(tasks mcp.Tasks, phone func() string, phones func() []gitlabhook.Handset, origin func() string, complete gitlabhook.TextComplete) {
 	if a == nil || a.Hook == nil {
 		return
 	}
 	a.Runner = &gitlabhook.Runner{
 		Tasks: tasks, Skills: a.Skills, Routes: a.Routes, Reports: a.Reports, Projects: a.Projects,
-		Phone: phone, Phones: phones, Origin: origin,
+		Phone: phone, Phones: phones, Origin: origin, Complete: complete,
 		WorkRoot: func() string { return filepath.Join(a.dataDir, "mr-checkout") },
 		Locale:   func() string { return string(i18n.Locale()) },
 		Log:      slog.Default(),
@@ -240,7 +277,7 @@ func startDaemonPilot(rg *runningGateway, auto *automation, s ui.Settings) *pilo
 			base = auto.Projects.PublicBase()
 		}
 		return gitlabhook.Origin(base, remoteAddr(s))
-	})
+	}, mrClassifyComplete(func() (ui.Settings, bool) { return cfg, cfg.AskPinky }))
 	return ask
 }
 

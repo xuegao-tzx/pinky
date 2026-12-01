@@ -61,6 +61,11 @@ func withSub(line, sub string) string {
 	return line + "\n" + sub
 }
 
+// stepFullText is the full step body for detail views.
+func stepFullText(text, sub string) string {
+	return withSub(strings.TrimSpace(text), strings.TrimSpace(sub))
+}
+
 func running(s gateway.TaskState) bool {
 	return s == gateway.TaskWorking || s == gateway.TaskWaiting || s == gateway.TaskPaused
 }
@@ -226,6 +231,8 @@ func virtualKind(pf driver.Platform) string {
 
 // dayLabel groups Activity by day.
 func dayLabel(t, now time.Time) string {
+	t = t.Local()
+	now = now.Local()
 	y1, m1, d1 := t.Date()
 	y2, m2, d2 := now.Date()
 	if y1 == y2 && m1 == m2 && d1 == d2 {

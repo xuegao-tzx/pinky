@@ -641,9 +641,6 @@ func (s *Session) Connect(ctx context.Context, req ConnectRequest) *Result {
 	if title == "" {
 		return errResult(ErrInvalidArgument, "task is required: one line naming the task, shown to the person.")
 	}
-	if r := []rune(title); len(r) > 200 {
-		title = string(r[:200])
-	}
 	way, ok := TaskConnection(req.Connection)
 	if !ok {
 		return errResult(ErrInvalidArgument, "connection must be auto, helper or coredevice, not %q.", req.Connection)

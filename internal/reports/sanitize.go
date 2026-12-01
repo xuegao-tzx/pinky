@@ -96,6 +96,33 @@ func trimHTMLDocument(s string) string {
 	return strings.TrimSpace(s)
 }
 
+// FixHiddenLangPanels makes a CSS-only language switcher visible when the
+// radios and the panels are not siblings. Model HTML often hides every
+// .panel and only reveals one with "#id:checked ~ .panels", which matches
+// nothing once .panels sits inside a wrapper.
+func FixHiddenLangPanels(html string) string {
+	if strings.Contains(html, "pinky-lang-fix") {
+		return html
+	}
+	lower := strings.ToLower(html)
+	if !strings.Contains(lower, "panel-zh") {
+		return html
+	}
+	compact := strings.ReplaceAll(strings.ReplaceAll(lower, " ", ""), "\n", "")
+	if !strings.Contains(compact, ".panel{display:none}") && !strings.Contains(compact, "display:none") {
+		return html
+	}
+	const fix = `<style id="pinky-lang-fix">
+#lang-zh:checked ~ * #panel-zh,
+#lang-en:checked ~ * #panel-en,
+#lang-ja:checked ~ * #panel-ja{display:block !important}
+</style>`
+	if i := strings.LastIndex(lower, "</head>"); i >= 0 {
+		return html[:i] + fix + html[i:]
+	}
+	return fix + html
+}
+
 // PublicReportURL is safe to show in UI, comments, and logs (no ?t= token).
 func PublicReportURL(full string) string {
 	full = strings.TrimSpace(full)
@@ -114,6 +141,27 @@ func PublicReportURL(full string) string {
 		base += "/"
 	}
 	return base
+}
+
+// RebaseReportURL keeps the report id (and ?t= when present) but uses base for the host.
+func RebaseReportURL(base, raw string) string {
+	id := ReportIDFromURL(raw)
+	if id == "" {
+		return PublicReportURL(raw)
+	}
+	base = strings.TrimRight(strings.TrimSpace(base), "/")
+	if base == "" {
+		base = "http://127.0.0.1:7465"
+	}
+	u, err := url.Parse(raw)
+	tok := ""
+	if err == nil {
+		tok = strings.TrimSpace(u.Query().Get("t"))
+	}
+	if tok != "" {
+		return base + "/reports/" + id + "/?t=" + tok
+	}
+	return base + "/reports/" + id + "/"
 }
 
 // ReportIDFromURL reads the report id from a public or private report URL.

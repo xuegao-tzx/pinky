@@ -25,6 +25,7 @@ type skillCheckService struct {
 	checker skills.Checker
 	usage   *pilot.Usage
 	askCfg  func() (ui.Settings, bool)
+	data    string
 
 	mu         sync.Mutex
 	runningAll bool
@@ -54,12 +55,13 @@ func openSkillCheck(lib *skills.Library, dataDir string, usage *pilot.Usage, ask
 	if lib == nil {
 		return nil
 	}
+	skills.SetPythonDataDir(dataDir)
 	st, err := skills.OpenCheckStore(filepath.Join(dataDir, "skill-check.json"))
 	if err != nil && log != nil {
 		log.Warn("skill check store", "err", err)
 	}
 	env, global, src := attachSkillEnv(lib, dataDir, log)
-	s := &skillCheckService{lib: lib, store: st, env: env, global: global, sources: src, usage: usage, askCfg: askCfg}
+	s := &skillCheckService{lib: lib, store: st, env: env, global: global, sources: src, usage: usage, askCfg: askCfg, data: dataDir}
 	s.checker = skills.Checker{Env: env, Sources: src}
 	s.checker.Complete = s.completeText
 	return s
@@ -177,8 +179,30 @@ func (s *skillCheckService) uiHooks() *ui.SkillCheck {
 		ApplyRepair: func(a skills.RepairAction) error {
 			return exec.Apply(a)
 		},
-		RunPipInstall: func(ctx context.Context, pkg string) error {
+		RunPipInstall: func(ctx context.Context, skillID, pkg string) error {
+			if pkg == "requirements.txt" {
+				if s.lib == nil {
+					return errors.New("skills: library unavailable")
+				}
+				dir, err := s.lib.Dir(skillID)
+				if err != nil {
+					return err
+				}
+				return skills.RunPipInstallRequirements(ctx, skillID, dir)
+			}
 			return skills.RunPipInstall(ctx, pkg)
+		},
+		SkillEnvNames: func(skillID string) []string {
+			if s.env == nil {
+				return nil
+			}
+			return s.env.Names(skillID)
+		},
+		SkillEnvDelete: func(skillID, name string) error {
+			if s.env == nil {
+				return errors.New("skills: env store unavailable")
+			}
+			return s.env.Delete(skillID, name)
 		},
 		PythonHint: skills.PythonInstallHint,
 		PipCommand: skills.PipInstallCommand,
@@ -199,7 +223,18 @@ func (s *skillCheckService) runAll(ctx context.Context, onItem func(skills.Skill
 		s.mu.Unlock()
 	}()
 	chk := s.checkerForRun()
+	enabled := 0
+	if s.lib != nil {
+		for _, sk := range s.lib.List() {
+			if sk.Enabled {
+				enabled++
+			}
+		}
+	}
+	skills.LogEnvSources(s.sources)
+	skills.LogSkillCheckStart("all", chk.UseModel, enabled)
 	rep, err := chk.Run(ctx, s.lib, onItem)
+	skills.LogSkillCheckEnd("all", rep, err)
 	if err != nil {
 		return rep, err
 	}
@@ -213,6 +248,7 @@ func (s *skillCheckService) checkerForRun() skills.Checker {
 	chk := s.checker
 	chk.Locale = string(i18n.Locale())
 	chk.UseModel = s.modelOK()
+	chk.Autofix = strings.TrimSpace(s.data) != ""
 	return chk
 }
 
@@ -238,7 +274,18 @@ func (s *skillCheckService) runOne(ctx context.Context, id string) (skills.Skill
 		s.mu.Unlock()
 	}()
 	chk := s.checkerForRun()
+	skills.LogEnvSources(s.sources)
+	skills.LogSkillCheckStart("one:"+id, chk.UseModel, 1)
 	item, err := chk.CheckSkill(ctx, s.lib, id)
+	rep := skills.CheckReport{Model: "skipped"}
+	if chk.UseModel {
+		rep.Model = "used"
+	}
+	if err == nil {
+		rep.Items = []skills.SkillCheckItem{item}
+		rep.Summary = item.Summary
+	}
+	skills.LogSkillCheckEnd("one:"+id, rep, err)
 	if err != nil {
 		return item, err
 	}

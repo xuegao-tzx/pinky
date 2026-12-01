@@ -21,6 +21,7 @@ var extraToolNames = []string{
 	"webview_navigate", "webview_back", "webview_forward", "webview_reload", "webview_state",
 	"webview_content", "webview_click", "webview_type", "webview_scroll", "webview_eval", "webview_screenshot",
 	"webview_tabs", "webview_new_tab", "webview_switch_tab", "webview_close_tab",
+	"automation_cr_list", "automation_cr_get", "automation_cr_projects", "automation_cr_report_url",
 }
 
 func (s *Server) addExtraTools(srv *sdk.Server, remote bool) {
@@ -274,6 +275,8 @@ func (s *Server) addExtraTools(srv *sdk.Server, remote bool) {
 				return "closed", nil
 			}), nil, nil
 		})
+
+	s.addAutomationCRTools(srv)
 }
 
 type webTabIn struct {

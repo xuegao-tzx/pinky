@@ -5,11 +5,43 @@ import (
 	"strings"
 
 	mg "github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/markdown"
 
 	"github.com/DIYgod/pinky/cmd/pinky/locales"
 	"github.com/DIYgod/pinky/internal/gitlabhook"
 	"github.com/DIYgod/pinky/internal/reports"
 )
+
+func crRunSection(run gitlabhook.Run) string {
+	if s := strings.TrimSpace(run.Section); s != "" {
+		return s
+	}
+	if first, _, ok := strings.Cut(run.Summary, "\n"); ok {
+		return strings.TrimSpace(first)
+	}
+	return strings.TrimSpace(run.Summary)
+}
+
+func crRunSummaryMarkdown(run gitlabhook.Run) string {
+	section := crRunSection(run)
+	sum := strings.TrimSpace(run.Summary)
+	if section != "" && strings.TrimSpace(run.Section) != "" {
+		if body, ok := strings.CutPrefix(sum, section+"\n"); ok {
+			return strings.TrimSpace(body)
+		}
+	}
+	return sum
+}
+
+func activityCrMarkdown(c *mg.Context, md string) {
+	md = strings.TrimSpace(md)
+	if md == "" {
+		return
+	}
+	mg.Scroll(c).Grow(1).FillWidth().Children(func() {
+		markdown.View(c, md, nil)
+	})
+}
 
 func tabKind(on bool) btnKind {
 	if on {
@@ -44,12 +76,14 @@ func (a *app) activityCrList(c *mg.Context) {
 			}
 			mg.Text(c, group).FontSize(fsCaption).FontWeight(fwSemibold).TextColor(p.ink3).Padding(pad, rowInset, 6, rowInset)
 		}
+		at := run.At.Local()
+		section := crRunSection(run)
 		title := fmt.Sprintf("!%d", run.MRIID)
-		sub := strings.Join(nonBlank(run.At.Format("15:04")), " · ")
+		sub := strings.Join(nonBlank(section, at.Format("15:04")), " · ")
 		for _, proj := range projects {
 			if proj.ID == run.ProjectID {
 				title = proj.Project + " · !" + fmt.Sprint(run.MRIID)
-				sub = strings.Join(nonBlank(proj.BaseURL, run.At.Format("15:04")), " · ")
+				sub = strings.Join(nonBlank(section, proj.BaseURL, at.Format("15:04")), " · ")
 				break
 			}
 		}
@@ -122,10 +156,14 @@ func (a *app) activityCrDetail(c *mg.Context) {
 		}
 	}
 	mg.Text(c, fmt.Sprintf("%s · !%d", projName, run.MRIID)).FontSize(fsHeadline).FontWeight(fwSemibold)
-	when := dayLabel(run.At, c.Now()) + " " + run.At.Format("15:04")
+	at := run.At.Local()
+	when := dayLabel(at, c.Now()) + " " + at.Format("15:04")
 	mg.Text(c, when).FontSize(fsCaption).TextColor(p.ink3)
 	if st.crDetail == "overview" {
-		mg.Text(c, run.Summary).FontSize(fsSmall).TextColor(p.ink2)
+		if s := crRunSection(*run); s != "" && run.Section != "" {
+			mg.Text(c, s).FontSize(fsBody).FontWeight(fwSemibold)
+		}
+		activityCrMarkdown(c, crRunSummaryMarkdown(*run))
 		if pub := reports.PublicReportURL(run.ReportURL); pub != "" {
 			mg.Row(c).Gap(8).Children(func() {
 				if button(c, locales.ActivityReportOpen(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
@@ -142,7 +180,10 @@ func (a *app) activityCrDetail(c *mg.Context) {
 		}
 		return
 	}
-	mg.Text(c, run.Summary).FontSize(fsSmall).TextColor(p.ink2)
+	if s := strings.TrimSpace(run.Section); s != "" {
+		mg.Text(c, s).FontSize(fsBody).FontWeight(fwSemibold)
+	}
+	activityCrMarkdown(c, strings.TrimSpace(run.Summary))
 	if pub := reports.PublicReportURL(run.ReportURL); pub != "" {
 		mg.Text(c, pub).FontSize(fsCaption).TextColor(p.ink3).Selectable()
 	}

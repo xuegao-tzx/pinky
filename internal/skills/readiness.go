@@ -3,6 +3,7 @@ package skills
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -114,6 +115,10 @@ func validRequiredFiles(files []string) []string {
 		if strings.Contains(f, "..") {
 			continue
 		}
+		// Globs and template paths (L3-{id}.md, registry/*.json) are examples, not files that must exist before a run.
+		if strings.ContainsAny(f, "*?{}") {
+			continue
+		}
 		out = append(out, f)
 	}
 	return out
@@ -167,18 +172,52 @@ func uniq(in []string) []string {
 }
 
 var (
-	envNameRE       = regexp.MustCompile(`\$\{([A-Z][A-Z0-9_]*)\}|\$([A-Z][A-Z0-9_]*)`)
-	pipInstallRE    = regexp.MustCompile(`(?i)\bpip(?:3)?\s+install(?:\s+-[^\s]+)*\s+([A-Za-z0-9][A-Za-z0-9._-]*)`)
-	pyInvokeRE      = regexp.MustCompile(`(?i)(?:^|[\s` + "`" + `'"$])(python3?)\s+(?:-m\s+\w+|-c\s+|[\w./-]*\.py\b)`)
-	pyShebangRE     = regexp.MustCompile(`(?m)^#!.*\bpython(?:3)?\b`)
-	gitCmdRE          = regexp.MustCompile(`(?i)(?:^|[\s` + "`" + `'"$])(git)\s+(?:clone|pull|push|fetch|checkout|status|diff|log|add|commit|rev-parse)\b`)
-	adbCmdRE          = regexp.MustCompile(`(?i)(?:^|[\s` + "`" + `'"$])(adb)\s+[\w-]+`)
-	npmCmdRE          = regexp.MustCompile(`(?i)(?:^|[\s` + "`" + `'"$])(npm)\s+(?:install|run|ci|exec)\b`)
-	nodeCmdRE         = regexp.MustCompile(`(?i)(?:^|[\s` + "`" + `'"$])(node)\s+[\w./-]+\.(?:js|mjs|cjs)\b`)
-	dockerCmdRE       = regexp.MustCompile(`(?i)(?:^|[\s` + "`" + `'"$])(docker)\s+(?:run|build|compose)\b`)
-	uvCmdRE           = regexp.MustCompile(`(?i)(?:^|[\s` + "`" + `'"$])(uv)\s+(?:run|pip|sync)\b`)
-	ffmpegCmdRE       = regexp.MustCompile(`(?i)(?:^|[\s` + "`" + `'"$])(ffmpeg)\s+`)
+	envNameRE    = regexp.MustCompile(`\$\{([A-Z][A-Z0-9_]*)\}|\$([A-Z][A-Z0-9_]*)`)
+	pipInstallRE = regexp.MustCompile(`(?i)\bpip(?:3)?\s+install(?:\s+-[^\s]+)*\s+([A-Za-z0-9][A-Za-z0-9._-]*)`)
+	pyInvokeRE   = regexp.MustCompile(`(?i)(?:^|[\s` + "`" + `'"$])(python3?)\s+(?:-m\s+\w+|-c\s+|[\w./-]*\.py\b)`)
+	pyShebangRE  = regexp.MustCompile(`(?m)^#!.*\bpython(?:3)?\b`)
+	gitCmdRE     = regexp.MustCompile(`(?i)(?:^|[\s` + "`" + `'"$])(git)\s+(?:clone|pull|push|fetch|checkout|status|diff|log|add|commit|rev-parse)\b`)
+	adbCmdRE     = regexp.MustCompile(`(?i)(?:^|[\s` + "`" + `'"$])(adb)\s+[\w-]+`)
+	npmCmdRE     = regexp.MustCompile(`(?i)(?:^|[\s` + "`" + `'"$])(npm)\s+(?:install|run|ci|exec)\b`)
+	nodeCmdRE    = regexp.MustCompile(`(?i)(?:^|[\s` + "`" + `'"$])(node)\s+[\w./-]+\.(?:js|mjs|cjs)\b`)
+	dockerCmdRE  = regexp.MustCompile(`(?i)(?:^|[\s` + "`" + `'"$])(docker)\s+(?:run|build|compose)\b`)
+	uvCmdRE      = regexp.MustCompile(`(?i)(?:^|[\s` + "`" + `'"$])(uv)\s+(?:run|pip|sync)\b`)
+	ffmpegCmdRE  = regexp.MustCompile(`(?i)(?:^|[\s` + "`" + `'"$])(ffmpeg)\s+`)
 )
+
+// shellRuntimeEnv are script locals and process defaults, not credentials
+// a skill must be given before it can run.
+var shellRuntimeEnv = map[string]bool{
+	"RK": true, "ROOT": true, "FOUND": true, "SERVICE": true,
+	"TARGET_DIR": true, "SKILL_DIR": true, "SKILL_HOOKS_DIR": true,
+	"SKILL_STEERING_DIR": true, "TMPDIR": true, "PATH": true, "HOME": true,
+	"USER": true, "PWD": true, "SHELL": true, "OLDPWD": true, "SHLVL": true,
+	"TERM": true, "LANG": true, "LC_ALL": true, "IFS": true, "HOSTNAME": true,
+}
+
+// heuristicEnvName keeps credential-like names found in skill text.
+// Shell locals ($RK, $ROOT) and SKILL_* paths are filled when the command runs.
+func heuristicEnvName(name string) bool {
+	name = strings.TrimSpace(name)
+	if name == "" || shellRuntimeEnv[name] || strings.HasPrefix(name, "SKILL_") {
+		return false
+	}
+	switch {
+	case strings.Contains(name, "TOKEN"),
+		strings.Contains(name, "SECRET"),
+		strings.Contains(name, "PASSWORD"),
+		strings.Contains(name, "PASSWD"),
+		strings.HasSuffix(name, "_KEY"),
+		strings.Contains(name, "ACCESS_KEY"),
+		strings.HasSuffix(name, "_ENV"),
+		strings.Contains(name, "PROXY"),
+		strings.Contains(name, "CERT"),
+		strings.Contains(name, "REGISTRY"):
+		return true
+	default:
+		return false
+	}
+}
 
 func heuristicRequirements(body string, declared SkillRequirements) SkillRequirements {
 	var req SkillRequirements
@@ -202,7 +241,7 @@ func heuristicRequirements(body string, declared SkillRequirements) SkillRequire
 			if name == "" {
 				name = m[2]
 			}
-			if name != "" {
+			if heuristicEnvName(name) {
 				req.Env = append(req.Env, name)
 			}
 		}
@@ -269,6 +308,9 @@ func ProbeReadiness(skillID string, sk Skill, body string, req SkillRequirements
 		}
 	}
 	if req.NeedsPy {
+		if findPython() == "" && pythonDataDir != "" {
+			_ = EnsureAppVenv(context.Background())
+		}
 		if py := findPython(); py == "" {
 			blockers = append(blockers, CheckBlocker{
 				Kind: "python", Name: "python3",
@@ -305,6 +347,24 @@ func ProbeReadiness(skillID string, sk Skill, body string, req SkillRequirements
 	}
 	py := findPython()
 	for _, pkg := range req.Pip {
+		if pkg == "requirements.txt" {
+			reqFile := filepath.Join(sk.Dir, "requirements.txt")
+			if _, err := os.Stat(reqFile); err != nil {
+				blockers = append(blockers, CheckBlocker{Kind: "file", Name: "requirements.txt", Detail: "required file not found", Fix: FixRecheck})
+				continue
+			}
+			if py == "" {
+				blockers = append(blockers, CheckBlocker{Kind: "pip", Name: pkg, Detail: "install Python first", Fix: FixCopyInstall})
+				continue
+			}
+			if !pipRequirementsInstalled(skillID, sk.Dir) {
+				blockers = append(blockers, CheckBlocker{
+					Kind: "pip", Name: pkg, Detail: "Python requirements not installed",
+					Fix: FixRunInstall,
+				})
+			}
+			continue
+		}
 		if err := ValidatePipPackage(pkg); err != nil {
 			blockers = append(blockers, CheckBlocker{Kind: "pip", Name: pkg, Detail: "invalid package name", Fix: FixRecheck})
 			continue
@@ -316,7 +376,7 @@ func ProbeReadiness(skillID string, sk Skill, body string, req SkillRequirements
 		if !pipHas(py, pkg) {
 			blockers = append(blockers, CheckBlocker{
 				Kind: "pip", Name: pkg, Detail: "Python package not installed",
-				Fix:  FixRunInstall,
+				Fix: FixRunInstall,
 			})
 		}
 	}
@@ -327,6 +387,9 @@ func ProbeReadiness(skillID string, sk Skill, body string, req SkillRequirements
 }
 
 func findPython() string {
+	if py := appPythonPath(); py != "" {
+		return py
+	}
 	for _, name := range []string{"python3", "python"} {
 		if p, err := skillLookPath(name); err == nil {
 			return p
@@ -348,6 +411,11 @@ func pipHas(py, pkg string) bool {
 
 // PythonInstallHint returns copyable guidance when Python is missing.
 func PythonInstallHint() string {
+	if pythonDataDir != "" {
+		if err := EnsureAppVenv(context.Background()); err == nil && appPythonPath() != "" {
+			return "Pinky can use its own Python environment. Run skill readiness again to create or refresh it."
+		}
+	}
 	switch runtime.GOOS {
 	case "darwin":
 		return "Install Python 3 from https://www.python.org/downloads/ or run: brew install python"
@@ -360,20 +428,48 @@ func PythonInstallHint() string {
 
 // PipInstallCommand builds the command the person can confirm to install a package.
 func PipInstallCommand(pkg string) string {
+	if pkg == "requirements.txt" {
+		if py := appPythonPath(); py != "" {
+			return py + " -m pip install -r requirements.txt"
+		}
+		return "python3 -m pip install -r requirements.txt"
+	}
 	if ValidatePipPackage(pkg) != nil {
 		return ""
 	}
 	py := findPython()
 	if py == "" {
-		return "python3 -m pip install --user " + pkg
+		return "python3 -m pip install " + pkg
 	}
-	return py + " -m pip install --user " + pkg
+	return py + " -m pip install " + pkg
 }
 
-// RunPipInstall runs a user-confirmed pip install for one package.
+// RunPipInstall runs a user-confirmed pip install for one package into the app venv when configured.
 func RunPipInstall(ctx context.Context, pkg string) error {
+	if pkg == "requirements.txt" {
+		return errors.New("skills: use RunPipInstallRequirements for requirements.txt")
+	}
 	if err := ValidatePipPackage(pkg); err != nil {
 		return err
+	}
+	if pythonDataDir != "" {
+		args, err := venvPipArgs("install", pkg)
+		if err != nil {
+			return err
+		}
+		if ctx == nil {
+			ctx = context.Background()
+		}
+		ctx, cancel := context.WithTimeout(ctx, 10*time.Minute)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, args[0], args[1:]...)
+		cmd.Env = augmentPath(os.Environ())
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			return fmt.Errorf("skills: pip install %s: %w", pkg, err)
+		}
+		_ = out
+		return nil
 	}
 	py := findPython()
 	if py == "" {
@@ -382,7 +478,7 @@ func RunPipInstall(ctx context.Context, pkg string) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	cmd := exec.CommandContext(ctx, py, "-m", "pip", "install", "--user", pkg)
+	cmd := exec.CommandContext(ctx, py, "-m", "pip", "install", pkg)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("skills: pip install %s: %w", pkg, err)

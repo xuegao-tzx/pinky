@@ -56,24 +56,83 @@ func (l *Library) envSources() *EnvSources {
 	return NewEnvSources(per, global)
 }
 
+// SkillEnvLookup wraps a resolver with SKILL_DIR and HBCLI_BIN defaults.
+func SkillEnvLookup(lib *Library, base EnvLookup) EnvLookup {
+	return func(skillID, name string) string {
+		if base != nil {
+			if v := strings.TrimSpace(base(skillID, name)); v != "" {
+				return v
+			}
+		}
+		switch strings.TrimSpace(name) {
+		case "SKILL_DIR":
+			if lib != nil {
+				if dir, err := lib.Dir(skillID); err == nil {
+					return dir
+				}
+			}
+		case "HBCLI_BIN":
+			if p, ok := findBinary("hbcli"); ok {
+				return p
+			}
+		}
+		return ""
+	}
+}
+
 func (l *Library) skillEnviron(skillID string) []string {
 	if l == nil {
 		return augmentPath(os.Environ())
 	}
-	return l.envSources().BuildEnviron(skillID)
+	env := l.envSources().BuildEnviron(skillID)
+	if dir, err := l.Dir(skillID); err == nil && dir != "" {
+		env = appendSkillDefault(env, "SKILL_DIR", dir)
+	}
+	if p, ok := findBinary("hbcli"); ok {
+		env = appendSkillDefault(env, "HBCLI_BIN", p)
+	}
+	return env
+}
+
+func appendSkillDefault(environ []string, key, value string) []string {
+	key = strings.TrimSpace(key)
+	value = strings.TrimSpace(value)
+	if key == "" || value == "" {
+		return environ
+	}
+	prefix := key + "="
+	for _, e := range environ {
+		if strings.HasPrefix(e, prefix) && strings.TrimSpace(e[len(prefix):]) != "" {
+			return environ
+		}
+	}
+	return append(environ, prefix+value)
 }
 
 func augmentPath(environ []string) []string {
+	if dir := appVenvBinDir(); dir != "" {
+		environ = mergePathDirs(environ, []string{dir})
+	}
 	environ = mergePathDirs(environ, HostEnvFor().PathDirs())
 	adbPath, err := adb.FindADB()
 	if err != nil {
+		if vdir := venvDir(); vdir != "" {
+			environ = append(environ, "VIRTUAL_ENV="+vdir)
+		}
 		return environ
 	}
 	dir := filepath.Dir(adbPath)
 	if dir == "" {
+		if vdir := venvDir(); vdir != "" {
+			environ = append(environ, "VIRTUAL_ENV="+vdir)
+		}
 		return environ
 	}
-	return mergePathDirs(environ, []string{dir})
+	environ = mergePathDirs(environ, []string{dir})
+	if vdir := venvDir(); vdir != "" {
+		environ = append(environ, "VIRTUAL_ENV="+vdir)
+	}
+	return environ
 }
 
 func mergePathDirs(environ []string, dirs []string) []string {

@@ -87,19 +87,30 @@ func (h *HostEnv) AppendUnset(environ []string, skip func(string) bool) []string
 
 func loadHostEnv() (map[string]string, []string) {
 	if strings.TrimSpace(os.Getenv("PINKY_SKILLS_HOST_ENV")) == "stub" {
-		return map[string]string{}, usualSkillDirs()
+		path := usualSkillDirs()
+		hostEnvLoadDiag(true, false, false, 0, nil, path)
+		return map[string]string{}, path
 	}
 	vars := map[string]string{}
-	if runtime.GOOS != "windows" {
-		for k, v := range loginShellEnviron() {
-			vars[k] = v
-		}
+	loginAttempted := runtime.GOOS != "windows"
+	var loginMs float64
+	loginOK := false
+	if loginAttempted {
+		start := time.Now()
+		vars, loginOK = loadLoginShellVars()
+		loginMs = float64(time.Since(start).Milliseconds())
 	}
 	path := pathFromVars(vars)
 	path = append(path, filepath.SplitList(os.Getenv("PATH"))...)
 	path = append(path, usualSkillDirs()...)
 	path = uniqueDirs(path)
+	hostEnvLoadDiag(false, loginAttempted, loginOK, loginMs, vars, path)
 	return vars, path
+}
+
+func loadLoginShellVars() (map[string]string, bool) {
+	vars := loginShellEnviron()
+	return vars, len(vars) > 0
 }
 
 func pathFromVars(vars map[string]string) []string {

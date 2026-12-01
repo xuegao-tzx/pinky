@@ -85,20 +85,16 @@ func (g *Gateway) reportAccessURL(stored string) string {
 	if stored == "" {
 		return ""
 	}
-	if strings.Contains(stored, "?t=") {
-		return stored
-	}
+	base := g.reportBaseURL()
 	g.mu.Lock()
 	rep := g.reports
 	g.mu.Unlock()
-	if rep == nil {
-		return stored
+	if rep != nil {
+		if id := reports.ReportIDFromURL(stored); id != "" {
+			return rep.AccessURL(base, id)
+		}
 	}
-	id := reports.ReportIDFromURL(stored)
-	if id == "" {
-		return stored
-	}
-	return rep.AccessURL(g.reportBaseURL(), id)
+	return reports.RebaseReportURL(base, stored)
 }
 
 // maybeWriteTaskReportLocked writes the H5 report for a task ending. The

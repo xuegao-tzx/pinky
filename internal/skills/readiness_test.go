@@ -7,9 +7,9 @@ import (
 )
 
 func TestHeuristicRequirements(t *testing.T) {
-	body := "Run `pip install pandas` and use $FOO\n"
+	body := "Run `pip install pandas` and use $API_TOKEN. $FOO is a shell local.\n"
 	req := heuristicRequirements(body, SkillRequirements{})
-	if !req.NeedsPy || len(req.Pip) == 0 || len(req.Env) == 0 {
+	if !req.NeedsPy || len(req.Pip) == 0 || len(req.Env) != 1 || req.Env[0] != "API_TOKEN" {
 		t.Fatalf("%+v", req)
 	}
 }

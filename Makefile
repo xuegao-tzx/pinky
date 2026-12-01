@@ -13,9 +13,9 @@ VERSION := $(shell TZ=Asia/Taipei date +%Y.%m%d.%H%M)
 endif
 # name in mygo.json is the .app and the executable (OhoPinky.app).
 APP_NAME := $(shell sed -n 's/^[[:space:]]*"name": *"\([^"]*\)".*/\1/p' cmd/pinky/mygo.json)
-APP := build/pinky/darwin-$(GOARCH)/$(APP_NAME).app
 UNAME := $(shell uname -s)
 GOARCH := $(shell go env GOARCH)
+APP := build/pinky/darwin-$(GOARCH)/$(APP_NAME).app
 
 # FFmpeg's libraries for Pinky.app (make ffmpeg).
 FFMPEG := build/ffmpeg

@@ -25,6 +25,7 @@ type Automation struct {
 	Web        *deskweb.Session
 	Review     *gitlabhook.Projects
 	SkillCheck *SkillCheck
+	DingTalk   *DingTalk
 }
 
 // automationState is what the person is typing in Settings › Automation
@@ -44,6 +45,7 @@ type automationState struct {
 	skillExpand                       map[string]bool
 	skillRepair                       *skillRepairDraft
 	skillGlobal                       *skillGlobalDraft
+	dingTalk                          *dingTalkDraft
 }
 
 type skillGlobalDraft struct {
@@ -135,6 +137,11 @@ func (a *app) settingsAutomation(c *mg.Context) {
 				})
 			}
 		}
+		if au.SkillCheck != nil {
+			group(c).Children(func() {
+				a.skillGlobalEnvInline(c, au.SkillCheck)
+			})
+		}
 	})
 	mg.Column(c).Gap(10).Children(func() {
 		settingsHeading(c, locales.SettingsRoutesHeading(), locales.SettingsRoutesDesc())
@@ -208,6 +215,7 @@ func (a *app) settingsAutomation(c *mg.Context) {
 			}
 		}
 	})
+	a.dingTalkSection(c, au.DingTalk, st)
 	on := !a.settings.RemoteOpen
 	if a.toggleRowFor(c, "remote-auth", locales.RemoteAuthToggle(), locales.RemoteAuthDesc(), true, &on) {
 		a.settings.RemoteOpen = !on

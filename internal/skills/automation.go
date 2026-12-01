@@ -73,6 +73,74 @@ func (l *Library) AutomationSkillIDs(review bool) []string {
 	return out
 }
 
+func pcAutoTestSkillMatch(s Skill) bool {
+	if !s.Enabled {
+		return false
+	}
+	id := strings.ToLower(strings.TrimSpace(s.ID))
+	return id == "pc-auto-test" || strings.Contains(id, "pc-auto-test")
+}
+
+// AutomationSkillIDsDeskAutoTest lists skills for PC backend web tests.
+func (l *Library) AutomationSkillIDsDeskAutoTest() []string {
+	if l == nil {
+		return nil
+	}
+	var out []string
+	seen := map[string]bool{}
+	add := func(id string) {
+		id = strings.TrimSpace(id)
+		if id == "" || seen[id] {
+			return
+		}
+		seen[id] = true
+		out = append(out, id)
+	}
+	for _, s := range l.List() {
+		if pcAutoTestSkillMatch(s) {
+			add(s.ID)
+			break
+		}
+	}
+	for _, s := range l.List() {
+		if s.Enabled && s.ID == "test-case-rag-plan" {
+			add(s.ID)
+			break
+		}
+	}
+	return out
+}
+
+// AutomationBriefDeskAutoTest is the skill catalog for desk web auto tests.
+func (l *Library) AutomationBriefDeskAutoTest() string {
+	if l == nil {
+		return ""
+	}
+	ids := l.AutomationSkillIDsDeskAutoTest()
+	if len(ids) == 0 {
+		return ""
+	}
+	return l.Brief(ids)
+}
+
+// AutomationPreambleDeskAutoTest introduces pc-auto-test for merge requests.
+func AutomationPreambleDeskAutoTest(ids []string) string {
+	if len(ids) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("PC backend web automated test for this merge request.\n")
+	b.WriteString("No phone is connected. Do not call phone_* tools.\n")
+	b.WriteString("Call skill_read once for each required skill id below, then skill_run on the checked-out tree and/or use webview_* in Pinky to exercise backend pages as pc-auto-test describes.\n")
+	b.WriteString("Required skill ids (in order):\n")
+	for _, id := range ids {
+		fmt.Fprintf(&b, "- %s\n", id)
+	}
+	b.WriteString("Start with pc-auto-test for SSO login, case execution, and the test report.\n")
+	b.WriteString("Use test-case-rag-plan when the skill asks, with the merge request source on disk.\n")
+	return strings.TrimRight(b.String(), "\n")
+}
+
 // AutomationBrief is the skill catalog for an Automation CR task, limited
 // to AutomationSkillIDs when any apply.
 func (l *Library) AutomationBrief(review bool) string {

@@ -31,6 +31,8 @@ type TaskRequest struct {
 	ReadOnly bool
 	// DeskReview runs a repository review without connecting a phone.
 	DeskReview bool
+	// DeskAutoTest runs PC backend web tests without a phone (pc-auto-test).
+	DeskAutoTest bool
 	// SkillText is appended to the model's first message: the skills the
 	// caller named, or the enabled ones. It is not the task name the
 	// person sees.

@@ -205,7 +205,13 @@ func runApp(args []string) error {
 			return gitlabhook.Origin(auto.Projects.PublicBase(), strings.TrimPrefix(u, "http://"))
 		}
 		return gitlabhook.Origin("", ui.DefaultRemoteAddr)
-	})
+	}, mrClassifyComplete(func() (ui.Settings, bool) {
+		s := askCfg.Load()
+		if s == nil {
+			return ui.Settings{}, false
+		}
+		return *s, s.AskPinky
+	}))
 	defer rg.MCP.SetTasks(nil)
 	// Agents come in only now: an agent that comes as Pinky starts would
 	// be told before SetTasks that tasks run only while the window is open.

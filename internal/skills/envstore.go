@@ -111,6 +111,53 @@ func dropKeys(environ []string, vars map[string]string, skip func(string) bool) 
 	return out
 }
 
+// Names returns sorted variable names stored for one skill (no values).
+func (s *EnvStore) Names(skillID string) []string {
+	if s == nil {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	vars := s.m[strings.TrimSpace(skillID)]
+	if len(vars) == 0 {
+		return nil
+	}
+	var out []string
+	for k, v := range vars {
+		if strings.TrimSpace(k) != "" && strings.TrimSpace(v) != "" {
+			out = append(out, k)
+		}
+	}
+	return uniq(out)
+}
+
+// Delete removes one per-skill variable.
+func (s *EnvStore) Delete(skillID, name string) error {
+	return s.Set(skillID, name, "")
+}
+
+// varStats counts skills and variable names in the store (no values).
+func (s *EnvStore) varStats() (skillCount, varCount int) {
+	if s == nil {
+		return 0, 0
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id, vars := range s.m {
+		if strings.TrimSpace(id) == "" || len(vars) == 0 {
+			continue
+		}
+		skillCount++
+		for name, val := range vars {
+			if strings.TrimSpace(name) == "" || strings.TrimSpace(val) == "" {
+				continue
+			}
+			varCount++
+		}
+	}
+	return skillCount, varCount
+}
+
 // Resolve checks the process environment first, then the per-skill store.
 // Full lookup (global, host) uses EnvSources.Resolve.
 func (s *EnvStore) Resolve(skillID, name string) string {

@@ -85,16 +85,22 @@ func (r *Runner) publishPath(ctx context.Context, client *Client, proj Project, 
 			reportURL = link.PublicURL
 		}
 	}
+	commentLink := reportURL
+	if r.Reports != nil && reportURL != "" {
+		if id := reports.ReportIDFromURL(reportURL); id != "" {
+			commentLink = r.Reports.AccessURL(base, id)
+		}
+	}
 	if proj.Token != "" && summary != "" {
-		note := pathComment(res.section, summary, reportURL)
+		note := pathComment(res.section, summary, commentLink)
 		if err := client.PostNote(ctx, ev.IID, note); err != nil {
 			log.Warn("gitlab note", "project", proj.Project, "mr", ev.IID, "path", res.idTail, "err", err.Error())
 		}
 	}
 	if r.Projects != nil && summary != "" {
 		r.Projects.AddRun(Run{
-			ID: newID(), ProjectID: proj.ID, MRIID: ev.IID, At: time.Now().UTC(),
-			Status: "done", Summary: trim(res.section+"\n"+summary, 2000), ReportURL: reportURL,
+			ID: newID(), ProjectID: proj.ID, MRIID: ev.IID, At: time.Now(),
+			Status: "done", Section: strings.TrimSpace(res.section), Summary: summary, ReportURL: reportURL,
 		})
 	}
 	if res.askNote != "" && proj.Token != "" {
@@ -115,12 +121,25 @@ func pathComment(section, summary, reportURL string) string {
 	}
 	b.WriteString(strings.TrimSpace(summary))
 	if reportURL != "" {
-		reportURL = reports.PublicReportURL(reportURL)
 		b.WriteString("\n\n---\n\n**报告** · ")
-		b.WriteString(reportURL)
-		b.WriteString("\n\n如果这个链接在局域网里，上面的文字就是结果，不打开链接也能看。")
+		b.WriteString(strings.TrimSpace(reportURL))
 	}
 	return b.String()
+}
+
+func autoTestPcSkillProblem(lib *skills.Library) string {
+	if lib == nil {
+		return "未加载 Skill 库，无法运行 pc-auto-test。"
+	}
+	for _, s := range lib.List() {
+		if strings.EqualFold(s.ID, "pc-auto-test") || strings.Contains(strings.ToLower(s.ID), "pc-auto-test") {
+			if !s.Enabled {
+				return "pc-auto-test 未启用，无法跑后台 Web 自动化测试。请先在设置里启用该 Skill。"
+			}
+			return ""
+		}
+	}
+	return "未导入 pc-auto-test，无法进行后台 Web 自动化测试。请在设置里导入该 Skill 后重试。"
 }
 
 func autoTestRagPlanProblem(lib *skills.Library) string {

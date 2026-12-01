@@ -222,7 +222,8 @@ func renderPageContent(html HTMLRenderer, localeFn func() string, log *slog.Logg
 		in.Locale = "en"
 	}
 	in.Summary = RedactLiterals(in.Summary, in.Redact)
-	ctx := context.Background()
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
 	if html != nil {
 		raw, err := html.RenderHTML(ctx, in, shots)
 		if err != nil && log != nil {
@@ -232,14 +233,18 @@ func renderPageContent(html HTMLRenderer, localeFn func() string, log *slog.Logg
 			raw = SanitizeHTML(raw)
 			raw = RedactLiterals(raw, in.Redact)
 			if HTMLUseful(raw) {
-				return raw, nil
+				return FixHiddenLangPanels(raw), nil
 			}
 			if log != nil {
 				log.Warn("report html model", "id", in.ID, "detail", "non-html or too short after sanitize")
 			}
 		}
 	}
-	return renderTemplatePage(in, shots)
+	page, err := renderTemplatePage(in, shots)
+	if err != nil {
+		return "", err
+	}
+	return FixHiddenLangPanels(page), nil
 }
 
 func (s *Store) commitWrite(id string, plan writePlan, pageHTML string) error {
@@ -302,6 +307,21 @@ func (s *Store) serve(w http.ResponseWriter, r *http.Request) {
 	root := filepath.Join(s.dir, id)
 	if !strings.HasPrefix(full, root+string(os.PathSeparator)) && full != root {
 		http.NotFound(w, r)
+		return
+	}
+	if rest == "index.html" {
+		b, err := os.ReadFile(full)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		page := FixHiddenLangPanels(string(b))
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		if r.Method == http.MethodHead {
+			w.Header().Set("Content-Length", fmt.Sprintf("%d", len(page)))
+			return
+		}
+		_, _ = io.WriteString(w, page)
 		return
 	}
 	http.ServeFile(w, r, full)

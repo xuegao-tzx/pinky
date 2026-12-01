@@ -36555,6 +36555,148 @@ func (msgs Messages) SettingsAutomationUnavailable() string {
 	return Catalog.Format(msgs.locale, "settingsAutomationUnavailable", nil)
 }
 
+// SettingsDingTalkHeading says "DingTalk robot"
+// in the language the app shows.
+//
+// Settings › Automation: DingTalk inbound commands and optional outbound
+// webhook.
+func SettingsDingTalkHeading() string { return In(i18n.Locale()).SettingsDingTalkHeading() }
+
+// SettingsDingTalkHeading says "DingTalk robot"
+// in the language of msgs.
+//
+// Settings › Automation: DingTalk inbound commands and optional outbound
+// webhook.
+func (msgs Messages) SettingsDingTalkHeading() string {
+	return Catalog.Format(msgs.locale, "settingsDingTalkHeading", nil)
+}
+
+// SettingsDingTalkDesc says "Configure credentials so teammates can DM or @mention the robot to read skill status or trigger a local GitLab replay…"
+// in the language the app shows.
+//
+// Settings › Automation: DingTalk group help text.
+func SettingsDingTalkDesc() string { return In(i18n.Locale()).SettingsDingTalkDesc() }
+
+// SettingsDingTalkDesc says "Configure credentials so teammates can DM or @mention the robot to read skill status or trigger a local GitLab replay…"
+// in the language of msgs.
+//
+// Settings › Automation: DingTalk group help text.
+func (msgs Messages) SettingsDingTalkDesc() string {
+	return Catalog.Format(msgs.locale, "settingsDingTalkDesc", nil)
+}
+
+// SettingsDingTalkEnabled says "Robot enabled"
+// in the language the app shows.
+//
+// Toggle for DingTalk callback handling.
+func SettingsDingTalkEnabled() string { return In(i18n.Locale()).SettingsDingTalkEnabled() }
+
+// SettingsDingTalkEnabled says "Robot enabled"
+// in the language of msgs.
+//
+// Toggle for DingTalk callback handling.
+func (msgs Messages) SettingsDingTalkEnabled() string {
+	return Catalog.Format(msgs.locale, "settingsDingTalkEnabled", nil)
+}
+
+// SettingsDingTalkCallback says "Callback URL"
+// in the language the app shows.
+//
+// URL to paste into the DingTalk app outgoing webhook.
+func SettingsDingTalkCallback() string { return In(i18n.Locale()).SettingsDingTalkCallback() }
+
+// SettingsDingTalkCallback says "Callback URL"
+// in the language of msgs.
+//
+// URL to paste into the DingTalk app outgoing webhook.
+func (msgs Messages) SettingsDingTalkCallback() string {
+	return Catalog.Format(msgs.locale, "settingsDingTalkCallback", nil)
+}
+
+// SettingsDingTalkClientID says "App Client ID"
+// in the language the app shows.
+//
+// Optional stream-mode client id.
+func SettingsDingTalkClientID() string { return In(i18n.Locale()).SettingsDingTalkClientID() }
+
+// SettingsDingTalkClientID says "App Client ID"
+// in the language of msgs.
+//
+// Optional stream-mode client id.
+func (msgs Messages) SettingsDingTalkClientID() string {
+	return Catalog.Format(msgs.locale, "settingsDingTalkClientID", nil)
+}
+
+// SettingsDingTalkClientSecret says "App Client secret"
+// in the language the app shows.
+//
+// Optional stream-mode client secret.
+func SettingsDingTalkClientSecret() string { return In(i18n.Locale()).SettingsDingTalkClientSecret() }
+
+// SettingsDingTalkClientSecret says "App Client secret"
+// in the language of msgs.
+//
+// Optional stream-mode client secret.
+func (msgs Messages) SettingsDingTalkClientSecret() string {
+	return Catalog.Format(msgs.locale, "settingsDingTalkClientSecret", nil)
+}
+
+// SettingsDingTalkSigningSecret says "Signing secret"
+// in the language the app shows.
+//
+// Validates inbound robot HTTP callbacks.
+func SettingsDingTalkSigningSecret() string { return In(i18n.Locale()).SettingsDingTalkSigningSecret() }
+
+// SettingsDingTalkSigningSecret says "Signing secret"
+// in the language of msgs.
+//
+// Validates inbound robot HTTP callbacks.
+func (msgs Messages) SettingsDingTalkSigningSecret() string {
+	return Catalog.Format(msgs.locale, "settingsDingTalkSigningSecret", nil)
+}
+
+// SettingsDingTalkWebhook says "Outgoing webhook URL"
+// in the language the app shows.
+//
+// Optional incoming webhook for Pinky to post replies.
+func SettingsDingTalkWebhook() string { return In(i18n.Locale()).SettingsDingTalkWebhook() }
+
+// SettingsDingTalkWebhook says "Outgoing webhook URL"
+// in the language of msgs.
+//
+// Optional incoming webhook for Pinky to post replies.
+func (msgs Messages) SettingsDingTalkWebhook() string {
+	return Catalog.Format(msgs.locale, "settingsDingTalkWebhook", nil)
+}
+
+// SettingsDingTalkSave says "Save robot settings"
+// in the language the app shows.
+//
+// Persist dingtalk-bot.json.
+func SettingsDingTalkSave() string { return In(i18n.Locale()).SettingsDingTalkSave() }
+
+// SettingsDingTalkSave says "Save robot settings"
+// in the language of msgs.
+//
+// Persist dingtalk-bot.json.
+func (msgs Messages) SettingsDingTalkSave() string {
+	return Catalog.Format(msgs.locale, "settingsDingTalkSave", nil)
+}
+
+// SettingsDingTalkSaved says "DingTalk settings saved."
+// in the language the app shows.
+//
+// Confirmation toast after save.
+func SettingsDingTalkSaved() string { return In(i18n.Locale()).SettingsDingTalkSaved() }
+
+// SettingsDingTalkSaved says "DingTalk settings saved."
+// in the language of msgs.
+//
+// Confirmation toast after save.
+func (msgs Messages) SettingsDingTalkSaved() string {
+	return Catalog.Format(msgs.locale, "settingsDingTalkSaved", nil)
+}
+
 // SettingsSkillsHeading says "Skills"
 // in the language the app shows.
 //
@@ -37163,6 +37305,22 @@ func SettingsSkillsGlobalEnvAdopt() string { return In(i18n.Locale()).SettingsSk
 // Copy var from login shell without showing it.
 func (msgs Messages) SettingsSkillsGlobalEnvAdopt() string {
 	return Catalog.Format(msgs.locale, "settingsSkillsGlobalEnvAdopt", nil)
+}
+
+// SettingsSkillsPerSkillEnvHeading says "Saved for this skill only"
+// in the language the app shows.
+//
+// Per-skill env vars already stored on disk.
+func SettingsSkillsPerSkillEnvHeading() string {
+	return In(i18n.Locale()).SettingsSkillsPerSkillEnvHeading()
+}
+
+// SettingsSkillsPerSkillEnvHeading says "Saved for this skill only"
+// in the language of msgs.
+//
+// Per-skill env vars already stored on disk.
+func (msgs Messages) SettingsSkillsPerSkillEnvHeading() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsPerSkillEnvHeading", nil)
 }
 
 // SettingsSkillsGlobalEnvAdopted says "Saved {name} from your login environment."
@@ -38339,13 +38497,13 @@ func (msgs Messages) CrAutoTest() string {
 	return Catalog.Format(msgs.locale, "crAutoTest", nil)
 }
 
-// CrAutoTestDesc says "test-case-rag-plan builds cases from the merge request. The model runs them on the app you pick."
+// CrAutoTestDesc says "Ask Pinky classifies each merge request: backend web changes use pc-auto-test on the desktop; other changes use test-…"
 // in the language the app shows.
 //
 // Automation CR: under Automated test flow.
 func CrAutoTestDesc() string { return In(i18n.Locale()).CrAutoTestDesc() }
 
-// CrAutoTestDesc says "test-case-rag-plan builds cases from the merge request. The model runs them on the app you pick."
+// CrAutoTestDesc says "Ask Pinky classifies each merge request: backend web changes use pc-auto-test on the desktop; other changes use test-…"
 // in the language of msgs.
 //
 // Automation CR: under Automated test flow.

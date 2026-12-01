@@ -82,6 +82,7 @@ func htmlSystemPrompt(locale string) string {
 	return fmt.Sprintf(`You write self-contained HTML report pages for OhoPinky/Pinky task results.
 The primary language is %s (headings, labels, status words). The page must also include full report content in English and Simplified Chinese (zh-Hans). When Japanese is listed below, include Japanese too.
 Use a CSS-only language switcher at the top (styled <input type="radio"> with <label>, no JavaScript): one panel per language. Default the panel that matches the primary language.
+The radio inputs and the panels must be siblings under the same parent, so a rule like "#lang-zh:checked ~ .panels #panel-zh {display:block}" actually matches. Do not wrap only the panels in an outer div while leaving the radios outside that div. The default language's text must be visible without a click.
 Return one complete HTML document only: start with <!DOCTYPE html>, include <html>, <head> with <meta charset="utf-8"> and inline CSS in <style>, and <body>.
 Use a polished, modern layout. Inline CSS is required; no external stylesheets.
 Embed screenshots with <img src="shots/FILENAME"> using only the relative paths given.

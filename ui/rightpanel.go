@@ -502,7 +502,7 @@ func (a *app) taskCard(c *mg.Context, t gateway.TaskView) {
 		if tech {
 			techList(c, t)
 		} else {
-			a.stepList(c, t, 8)
+			a.stepList(c, t, 0)
 		}
 		if a.settings.DeveloperMode {
 			mg.Row(c).Margin(12, 0, 0, 0).Padding(10, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(p.line).
@@ -524,7 +524,10 @@ func (a *app) taskCard(c *mg.Context, t gateway.TaskView) {
 // screenshot opens it under the step on a click.
 func (a *app) stepList(c *mg.Context, t gateway.TaskView, last int) {
 	p := pal(c)
-	from := max(0, len(t.Steps)-last)
+	from := 0
+	if last > 0 {
+		from = max(0, len(t.Steps)-last)
+	}
 	mg.Column(c).Gap(sp2).Margin(14, 0, 0, 0).Padding(sp3, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(p.line).Role(mg.RoleList).Children(func() {
 		if from > 0 {
 			mg.Text(c, locales.TasksEarlierSteps(from)).FontSize(fsCaption).TextColor(p.ink3).Padding(0, 0, 0, 28)
@@ -568,7 +571,7 @@ func (a *app) stepList(c *mg.Context, t gateway.TaskView, last int) {
 						for _, q := range s.Quotes {
 							quoteText(c, q, fsCaption, 3).Margin(0, 0, 2, 0)
 						}
-						tx := mg.Text(c, text).FontSize(fsSmall).LineHeight(1.45)
+						tx := mg.Text(c, stepFullText(text, sub)).FontSize(fsSmall).LineHeight(1.45).Selectable()
 						switch kind {
 						case stepWait:
 							tx.TextColor(p.amber).FontWeight(fwSemibold)
@@ -578,9 +581,6 @@ func (a *app) stepList(c *mg.Context, t gateway.TaskView, last int) {
 							if i == len(t.Steps)-1 && running(t.State) {
 								tx.FontWeight(fwSemibold)
 							}
-						}
-						if sub != "" {
-							mg.Text(c, sub).FontSize(fsCaption).TextColor(p.ink2)
 						}
 					})
 					if shot {

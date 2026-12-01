@@ -23,6 +23,8 @@ import (
 // it would the agent itself. Only Pinky's agent drives; the agent that
 // handed the task follows it, and may cancel it.
 
+func (req Request) deskOnly() bool { return req.DeskReview || req.DeskAutoTest }
+
 // Request is a task to start.
 type Request struct {
 	Device string // the phone's device id
@@ -36,6 +38,8 @@ type Request struct {
 	ReadOnly bool
 	// DeskReview runs without a phone: only skill_*, webview_* and finish.
 	DeskReview bool
+	// DeskAutoTest runs PC web automated tests without a phone.
+	DeskAutoTest bool
 	// SkillText is added to the model's first message, after the task.
 	SkillText string
 	// Extra is what the person gave besides the task's words (StartWith):
@@ -349,7 +353,10 @@ func (a agentTasks) Run(req mcp.TaskRequest) (mcp.Task, error) {
 		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrUnsupported,
 			Message: "Pinky's own agent has no API key for its model yet. Ask the person to add one in Pinky's Settings › Agents › Ask Pinky, or drive the phone with the phone_* tools."}
 	}
-	s, err := a.r.StartFor(cfg, Request{Device: req.Device, Task: req.Task, Agent: req.Agent, Apps: req.Apps, ReadOnly: req.ReadOnly, DeskReview: req.DeskReview, SkillText: req.SkillText})
+	s, err := a.r.StartFor(cfg, Request{
+		Device: req.Device, Task: req.Task, Agent: req.Agent, Apps: req.Apps, ReadOnly: req.ReadOnly,
+		DeskReview: req.DeskReview, DeskAutoTest: req.DeskAutoTest, SkillText: req.SkillText,
+	})
 	switch {
 	case errors.Is(err, ErrBusy):
 		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrDeviceBusy,

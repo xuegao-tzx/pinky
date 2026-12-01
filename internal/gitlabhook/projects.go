@@ -70,6 +70,7 @@ type Run struct {
 	MRIID     int       `json:"mr_iid"`
 	At        time.Time `json:"at"`
 	Status    string    `json:"status"`
+	Section   string    `json:"section,omitempty"`
 	Summary   string    `json:"summary"`
 	ReportURL string    `json:"report_url,omitempty"`
 }

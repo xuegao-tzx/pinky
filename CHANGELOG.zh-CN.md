@@ -4,6 +4,13 @@ Pinky 每个版本给用户带来了哪些变化，最新的在最前面。版�
 
 ## Unreleased
 
+- 就绪检查不再因模型臆造的环境变量名而受阻；检查与 skill_run 会自动提供 SKILL_DIR 与 hbcli 路径；自检 autofix 会把 requirements.txt 及保守推断的 pip 包装进 Pinky 自带 Python 虚拟环境。
+- Skill 就绪检查不再把模型编造的环境变量名、脚本局部变量（如 `$RK`、`$ROOT`）和带通配符的示例路径当成硬性缺失。`skill_run` 会把登录 shell 的 PATH 与应用自带 Python 交给命令，并在日志里记录 `~/.local/bin` 是否可见（不写密钥值）。声明的 `requirements.txt` 和启发式 pip 包会装进 Pinky 自己的虚拟环境。
+- 「设置 › 自动化」的钉钉机器人同时处理私聊和群里 @。回调在 `/dingtalk/hooks`，可查 Skill 状态，或在本机重放已保存的 GitLab MR webhook。群回复走 sessionWebhook。
+- 技能就绪检查与 skill_run 会把主机环境、环境层与检查摘要写入 pinky.log，不记录密钥或变量值。
+- 「设置 › 自动化」始终可编辑全局 Skill 环境变量；展开受阻 Skill 的修复面板时会列出该 Skill 已保存的变量名。
+- Pinky 在应用数据目录维护自带 Python 虚拟环境，供 skill_run 使用；自检时会将 front matter 里声明的 pip 依赖自动装进该环境。
+- 自动化 CR 的自动化测试会先判断合并请求类型：后台 Web 改动在桌面上用 pc-auto-test；其余仍走手机 App 与 test-case-rag-plan。
 - 「设置 › 自动化」可对每个已启用的 Skill 做技能自检，使用与「交给 Pinky」相同的模型阅读 SKILL.md，给出通过、有问题或失败，并保留最近一次结果。
 - 模型生成的 HTML 报告会去掉 markdown 围栏和 HTML 前言，仍会过滤不安全内容；无法使用时退回内置模板。
 - 这些 HTML 报告会要求模型提供英文与简体中文（适用时含日文）内容，并用纯 CSS 切换语言。

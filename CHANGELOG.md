@@ -4,6 +4,13 @@ What changed for people in each release of Pinky, newest first. A version is the
 
 ## Unreleased
 
+- Skill readiness checks ignore model-invented environment variable names and shell locals such as `$RK` or `$ROOT`; glob example paths are not missing files. SKILL_DIR and hbcli on PATH apply during checks and skill_run, which logs whether the child can see `~/.local/bin` without writing secret values. Missing requirements.txt and heuristic pip packages install into Pinky's Python venv during autofix.
+- DingTalk robot callbacks accept direct messages and group @mentions, reply on the session webhook, and can ask for skill status or replay the saved GitLab merge request hook on this computer.
+- Settings › Automation adds DingTalk robot settings and a /dingtalk/hooks callback beside GitLab on the remote agent port for status and local MR replay commands.
+- Skill readiness checks and skill_run log host environment, env layers, and check summaries to pinky.log without secret values.
+- Settings › Automation lists global skill environment variables always, and shows per-skill saved variables when you expand fixes.
+- Pinky keeps a managed Python virtual environment under its data folder for skill_run and installs declared pip dependencies there during readiness checks.
+- Automation CR automated tests classify each merge request: backend web work runs pc-auto-test on the desktop; other changes keep phone app tests with test-case-rag-plan.
 - Settings › Automation can run a skill self-check on every enabled skill using the same Ask Pinky model: it reads each SKILL.md, reports pass, issues, or failures, and keeps the last results on the page.
 - Model-generated HTML reports no longer keep markdown fences or non-HTML prefaces; unsafe content is still stripped, and the built-in template is used when the result is not valid HTML.
 - Those HTML reports ask the model for English and Simplified Chinese panels (and Japanese when applicable) with a CSS-only language switcher.

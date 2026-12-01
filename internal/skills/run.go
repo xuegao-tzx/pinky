@@ -53,6 +53,7 @@ func (l *Library) Run(ctx context.Context, id, command string) (RunResult, error
 	}
 	cmd.Dir = dir
 	cmd.Env = l.skillEnviron(id)
+	logSkillRunEnv(id, cmd.Env)
 	var out, errb bytes.Buffer
 	cmd.Stdout = &limitWriter{w: &out, n: MaxOutput}
 	cmd.Stderr = &limitWriter{w: &errb, n: MaxOutput}

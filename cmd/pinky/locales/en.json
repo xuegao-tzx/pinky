@@ -13340,6 +13340,46 @@
   "@settingsAutomationUnavailable": {
     "description": "Settings › Automation and the browser page when the libraries are not wired."
   },
+  "settingsDingTalkHeading": "DingTalk robot",
+  "@settingsDingTalkHeading": {
+    "description": "Settings › Automation: DingTalk inbound commands and optional outbound webhook."
+  },
+  "settingsDingTalkDesc": "Configure credentials so teammates can DM or @mention the robot to read skill status or trigger a local GitLab replay. Secrets stay on this Mac only.",
+  "@settingsDingTalkDesc": {
+    "description": "Settings › Automation: DingTalk group help text."
+  },
+  "settingsDingTalkEnabled": "Robot enabled",
+  "@settingsDingTalkEnabled": {
+    "description": "Toggle for DingTalk callback handling."
+  },
+  "settingsDingTalkCallback": "Callback URL",
+  "@settingsDingTalkCallback": {
+    "description": "URL to paste into the DingTalk app outgoing webhook."
+  },
+  "settingsDingTalkClientID": "App Client ID",
+  "@settingsDingTalkClientID": {
+    "description": "Optional stream-mode client id."
+  },
+  "settingsDingTalkClientSecret": "App Client secret",
+  "@settingsDingTalkClientSecret": {
+    "description": "Optional stream-mode client secret."
+  },
+  "settingsDingTalkSigningSecret": "Signing secret",
+  "@settingsDingTalkSigningSecret": {
+    "description": "Validates inbound robot HTTP callbacks."
+  },
+  "settingsDingTalkWebhook": "Outgoing webhook URL",
+  "@settingsDingTalkWebhook": {
+    "description": "Optional incoming webhook for Pinky to post replies."
+  },
+  "settingsDingTalkSave": "Save robot settings",
+  "@settingsDingTalkSave": {
+    "description": "Persist dingtalk-bot.json."
+  },
+  "settingsDingTalkSaved": "DingTalk settings saved.",
+  "@settingsDingTalkSaved": {
+    "description": "Confirmation toast after save."
+  },
   "settingsSkillsHeading": "Skills",
   "@settingsSkillsHeading": {
     "description": "Settings › Automation: the skills group heading."
@@ -13503,6 +13543,10 @@
   "settingsSkillsGlobalEnvAdopt": "Use login-shell value",
   "@settingsSkillsGlobalEnvAdopt": {
     "description": "Copy var from login shell without showing it."
+  },
+  "settingsSkillsPerSkillEnvHeading": "Saved for this skill only",
+  "@settingsSkillsPerSkillEnvHeading": {
+    "description": "Per-skill env vars already stored on disk."
   },
   "settingsSkillsGlobalEnvAdopted": "Saved {name} from your login environment.",
   "@settingsSkillsGlobalEnvAdopted": {
@@ -13852,7 +13896,7 @@
   "@crAutoTest": {
     "description": "Automation CR: run the in-app model against the app."
   },
-  "crAutoTestDesc": "test-case-rag-plan builds cases from the merge request. The model runs them on the app you pick.",
+  "crAutoTestDesc": "Ask Pinky classifies each merge request: backend web changes use pc-auto-test on the desktop; other changes use test-case-rag-plan and the app you pick on a phone.",
   "@crAutoTestDesc": {
     "description": "Automation CR: under Automated test flow."
   },

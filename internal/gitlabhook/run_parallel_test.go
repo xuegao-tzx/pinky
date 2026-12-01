@@ -68,7 +68,10 @@ func (g *gateTasks) Run(req mcp.TaskRequest) (mcp.Task, error) {
 	g.inRun--
 	g.mu.Unlock()
 	sum := "verdict: pass\nflow: unlock: pass\ncase: gen: pass"
-	if req.DeskReview {
+	switch {
+	case req.DeskAutoTest:
+		sum = "verdict: pass\ncase: login: pass"
+	case req.DeskReview:
 		sum = "verdict: pass\nreview ok"
 	}
 	return mcp.Task{ID: "t-" + req.Device, Task: req.Task, Ended: time.Now(), End: "done", Summary: sum}, nil

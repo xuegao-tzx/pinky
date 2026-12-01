@@ -586,7 +586,8 @@ func (a *app) activityDetail(c *mg.Context, t gateway.TaskView) {
 		appIcon(c, nonEmpty(app, t.Title), 44, 10, 19, col)
 		mg.Column(c).Basis(220).Grow(1).MinWidth(0).Gap(sp1).Children(func() {
 			mg.Text(c, t.Title).FontSize(fsTitle2).FontWeight(fwSemibold).LineHeight(1.3).Role(mg.RoleHeading)
-			when := dayLabel(t.Started, c.Now()) + " " + t.Started.Format("15:04")
+			started := t.Started.Local()
+			when := dayLabel(started, c.Now()) + " " + started.Format("15:04")
 			meta := nonBlank(t.Agent, t.DeviceName, when, elapsed(taskDuration(t, c.Now())))
 			mg.Text(c, strings.Join(meta, " · ")).FontSize(fsSmall).TextColor(p.ink2)
 			if line := taskTokenText(t, a.settings); line != "" {
@@ -641,7 +642,7 @@ func (a *app) activityDetail(c *mg.Context, t gateway.TaskView) {
 		})
 	})
 	if sum := summaryOf(t); sum != "" {
-		mg.Text(c, sum).FontSize(fsHeadline).LineHeight(1.55).MaxWidth(560)
+		mg.Text(c, sum).FontSize(fsHeadline).LineHeight(1.55).Selectable()
 	}
 	if a.act.replay {
 		if pl := a.rec.pl; pl != nil && pl.task == t.ID {
@@ -706,12 +707,10 @@ func (a *app) activityDetail(c *mg.Context, t gateway.TaskView) {
 							for _, q := range s.Quotes {
 								quoteText(c, q, fsSmall, 0).Margin(0, 0, 2, 0)
 							}
-							tx := mg.Text(c, text).FontSize(fsBody).LineHeight(1.4)
+							body := stepFullText(text, sub)
+							tx := mg.Text(c, body).FontSize(fsBody).LineHeight(1.4).Selectable()
 							if you {
 								tx.FontWeight(fwSemibold)
-							}
-							if sub != "" {
-								mg.Text(c, sub).FontSize(fsSmall).TextColor(p.ink2)
 							}
 						})
 						if open {

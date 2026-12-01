@@ -26,7 +26,9 @@ type SkillCheck struct {
 	ModelConfigured  func() bool
 	RepairChat       func(ctx context.Context, history []SkillRepairChatLine) (string, []skills.RepairAction, error)
 	ApplyRepair      func(skills.RepairAction) error
-	RunPipInstall    func(ctx context.Context, pkg string) error
+	RunPipInstall    func(ctx context.Context, skillID, pkg string) error
+	SkillEnvNames    func(skillID string) []string
+	SkillEnvDelete   func(skillID, name string) error
 	PythonHint       func() string
 	PipCommand       func(pkg string) string
 }
@@ -181,20 +183,9 @@ func (a *app) skillCheckFixPanel(c *mg.Context, sc *SkillCheck, id string) {
 			b := b
 			a.skillBlockerRow(c.Key("blk-"+id+"-"+b.Name), sc, id, b)
 		}
-		if hasEnvFix(it.Blockers) {
-			a.skillGlobalEnvInline(c, sc)
-		}
+		a.skillPerSkillEnv(c, sc, id)
 	})
 	a.skillRepairDialogs(c, sc)
-}
-
-func hasEnvFix(blockers []skills.CheckBlocker) bool {
-	for _, b := range blockers {
-		if b.Fix == skills.FixSetEnv {
-			return true
-		}
-	}
-	return false
 }
 
 func (a *app) skillBlockerRow(c *mg.Context, sc *SkillCheck, skillID string, b skills.CheckBlocker) {
@@ -306,7 +297,7 @@ func (a *app) skillRepairDialogs(c *mg.Context, sc *SkillCheck) {
 			if ctx == nil {
 				ctx = context.Background()
 			}
-			err := sc.RunPipInstall(ctx, pkg)
+			err := sc.RunPipInstall(ctx, d.skillID, pkg)
 			a.post(func() {
 				d.busy = false
 				d.pipOpen, d.pipPkg = false, ""

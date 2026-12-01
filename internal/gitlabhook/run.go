@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/DIYgod/pinky/internal/approutes"
 	"github.com/DIYgod/pinky/internal/gateway"
@@ -24,6 +25,8 @@ type Runner struct {
 	Routes   *approutes.Catalog
 	Reports  *reports.Store
 	Projects *Projects
+	// Complete calls Ask Pinky once to classify merge requests (optional).
+	Complete TextComplete
 	// Phone is a connected phone for code review when the project names
 	// none. Empty means no phone is connected.
 	Phone func() string
@@ -91,6 +94,18 @@ func (r *Runner) Handle(ctx context.Context, proj Project, ev Event) {
 
 func (r *Runner) runAutoTestPath(ctx context.Context, proj Project, ev Event, snap Snapshot, gate *checkoutGate) pathResult {
 	res := pathResult{section: "自动化测试", idTail: "autotest", kind: reports.KindAutoTest}
+	workDir, err := gate.dirOrErr()
+	if err != nil {
+		res.summary = "检出合并请求源码失败：" + redactPublication(err.Error(), proj.Token, proj.Secret)
+		return res
+	}
+	target, why, _ := ClassifyAutoTest(ctx, workDir, proj, ev, snap, r.Complete)
+	if r.Log != nil {
+		r.Log.Info("automation cr autotest route", "project", proj.Project, "mr", ev.IID, "target", target, "reason", why)
+	}
+	if target == AutoTestTargetBackendWeb {
+		return r.runDeskAutoTest(ctx, proj, ev, snap, workDir, why)
+	}
 	if appsProblem := autoTestAppsProblem(proj); appsProblem != "" {
 		if r.Log != nil {
 			r.Log.Warn("automation cr apps", "project", proj.Project, "mr", ev.IID, "err", appsProblem)
@@ -106,15 +121,13 @@ func (r *Runner) runAutoTestPath(ctx context.Context, proj Project, ev Event, sn
 		res.summary = problem
 		return res
 	}
-	workDir, err := gate.dirOrErr()
-	if err != nil {
-		res.summary = "检出合并请求源码失败：" + redactPublication(err.Error(), proj.Token, proj.Secret)
-		return res
-	}
 	ragWarn := autoTestRagPlanProblem(r.Skills)
 	var sums []string
 	var steps []reports.Step
 	var shots []string
+	if why != "" {
+		sums = append(sums, "路由：手机 App 自动化测试（"+why+"）")
+	}
 	for _, id := range phones {
 		sum, st, sh := r.oneOn(ctx, proj, ev, snap, id, workDir, ragWarn)
 		sums = append(sums, formatAutoTestSummary(id, sum))
@@ -124,6 +137,45 @@ func (r *Runner) runAutoTestPath(ctx context.Context, proj Project, ev Event, sn
 	res.summary = strings.Join(sums, "\n\n")
 	res.steps = steps
 	res.shots = shots
+	return res
+}
+
+func (r *Runner) runDeskAutoTest(ctx context.Context, proj Project, ev Event, snap Snapshot, workDir, routeNote string) pathResult {
+	res := pathResult{section: "自动化测试（后台 Web）", idTail: "autotest-web", kind: reports.KindAutoTest}
+	if prob := autoTestPcSkillProblem(r.Skills); prob != "" {
+		res.summary = prob
+		return res
+	}
+	if r.Tasks == nil {
+		res.summary = "没有接到应用内的模型。"
+		return res
+	}
+	var skillIDs []string
+	var brief string
+	if r.Skills != nil {
+		skillIDs = r.Skills.AutomationSkillIDsDeskAutoTest()
+		brief = r.Skills.AutomationBriefDeskAutoTest()
+	}
+	task := promptForDeskAutoTest(proj, ev, snap, skillIDs, workDir, routeNote)
+	agent := gateway.AgentInfo{Name: "OhoPinky", Client: "ohopinky-cr"}
+	started, err := r.Tasks.Run(mcp.TaskRequest{
+		Agent: agent, Device: "desk-autotest", DeskAutoTest: true,
+		Task: task, SkillText: brief,
+	})
+	if err != nil {
+		res.summary = err.Error()
+		return res
+	}
+	done := waitDone(ctx, r.Tasks, agent.Name, started)
+	res.steps, res.shots = stepsFromTask(done)
+	sum := summarizeTaskResult(done)
+	if routeNote != "" {
+		sum = "路由：后台 Web（pc-auto-test）— " + routeNote + "\n\n" + sum
+	}
+	if v := reports.Verdict(sum); v != "" && !strings.Contains(strings.ToLower(sum), "verdict:") && done.End != "stopped" && done.End != "cancelled" {
+		sum = "verdict: " + v + "\n" + sum
+	}
+	res.summary = sum
 	return res
 }
 
@@ -265,10 +317,26 @@ func (r *Runner) oneOn(ctx context.Context, proj Project, ev Event, snap Snapsho
 }
 
 func waitDone(ctx context.Context, tasks mcp.Tasks, agent string, t mcp.Task) mcp.Task {
-	for t.Running() {
-		next, err := tasks.Wait(ctx, agent, t.ID, t.Version)
+	tick := time.NewTicker(20 * time.Second)
+	defer tick.Stop()
+	wait := func(version int) (mcp.Task, bool) {
+		next, err := tasks.Wait(ctx, agent, t.ID, version)
 		if err != nil {
-			return t
+			return next, true
+		}
+		return next, false
+	}
+	for t.Running() {
+		select {
+		case <-tick.C:
+			if cur, ok := tasks.Task(agent, t.ID); ok && !cur.Running() {
+				return cur
+			}
+		default:
+		}
+		next, stop := wait(t.Version)
+		if stop {
+			return next
 		}
 		t = next
 	}
@@ -425,6 +493,29 @@ func promptForReview(proj Project, ev Event, snap Snapshot, workDir string, skil
 	b.WriteString(gitLabCommentFormatGuide)
 	b.WriteString("If you are blocked or need a decision from the author, start the summary with `ask_user:` and write your questions in 简体中文.\n\n")
 	fmt.Fprintf(&b, "Checked-out repository: %s\n", workDir)
+	appendMRContext(&b, proj, ev, snap)
+	return b.String()
+}
+
+func promptForDeskAutoTest(proj Project, ev Event, snap Snapshot, skillIDs []string, workDir, routeNote string) string {
+	var b strings.Builder
+	if pre := skills.AutomationPreambleDeskAutoTest(skillIDs); pre != "" {
+		b.WriteString(pre)
+		b.WriteString("\n\n")
+	}
+	b.WriteString("Automated PC backend web test only. Follow pc-auto-test for login, case generation/execution, screenshots, and the Markdown report.\n")
+	b.WriteString("Use skill_read and skill_run on the checked-out merge request tree. Use webview_* when the skill drives pages inside Pinky's browser.\n")
+	b.WriteString("Do not call phone_* tools.\n")
+	b.WriteString("End the summary with `verdict: pass` or `verdict: fail` and list cases as `case: <name>: pass|fail`.\n")
+	b.WriteString(gitLabCommentFormatGuide)
+	if strings.TrimSpace(workDir) != "" {
+		fmt.Fprintf(&b, "\nChecked-out repository: %s\n", workDir)
+	}
+	if routeNote != "" {
+		b.WriteString("\nClassification: backend web — ")
+		b.WriteString(routeNote)
+		b.WriteString("\n")
+	}
 	appendMRContext(&b, proj, ev, snap)
 	return b.String()
 }

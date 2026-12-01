@@ -114,6 +114,7 @@ func dataFiles(dirs api.Dirs) []fileItem {
 		{filepath.Join(dirs.Data, "skill-check.json"), "data/skill-check.json"},
 		{filepath.Join(dirs.Data, "skill-env.json"), "data/skill-env.json"},
 		{filepath.Join(dirs.Data, "skill-global-env.json"), "data/skill-global-env.json"},
+		{filepath.Join(dirs.Data, "dingtalk-bot.json"), "data/dingtalk-bot.json"},
 	}
 }
 

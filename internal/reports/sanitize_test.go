@@ -31,3 +31,28 @@ func TestPublicReportURLStripsToken(t *testing.T) {
 		t.Fatalf("got %q want %q", got, want)
 	}
 }
+
+func TestFixHiddenLangPanelsShowsWrappedPanel(t *testing.T) {
+	in := `<!DOCTYPE html><html><head><style>.panel{display:none}#lang-zh:checked ~ .panels #panel-zh{display:block}</style></head><body>
+<input id="lang-zh" type="radio" checked><div class="wrap"><div class="panels"><section class="panel" id="panel-zh">可见</section></div></div></body></html>`
+	out := FixHiddenLangPanels(in)
+	if !strings.Contains(out, "pinky-lang-fix") || !strings.Contains(out, "#lang-zh:checked ~ * #panel-zh") {
+		t.Fatalf("%s", out)
+	}
+	if FixHiddenLangPanels(out) != out {
+		t.Fatal("not idempotent")
+	}
+}
+
+func TestRebaseReportURL(t *testing.T) {
+	got := RebaseReportURL("http://127.0.0.1:7465", "http://172.20.42.73:7465/reports/mr-9-cr/?t=abc")
+	want := "http://127.0.0.1:7465/reports/mr-9-cr/?t=abc"
+	if got != want {
+		t.Fatalf("got %q want %q", got, want)
+	}
+	got = RebaseReportURL("http://127.0.0.1:7465", "http://172.20.42.73:7465/reports/mr-9-cr/")
+	want = "http://127.0.0.1:7465/reports/mr-9-cr/"
+	if got != want {
+		t.Fatalf("public got %q want %q", got, want)
+	}
+}
