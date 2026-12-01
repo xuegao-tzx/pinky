@@ -1,5 +1,7 @@
 # Automation: open actions, skills, app routes, remote tasks, embedded browser
 
+Simplified Chinese overview of this fork, with architecture diagrams: [docs/zh-CN/README.md](../zh-CN/README.md).
+
 This note is the build that removes Pinky's approval gates and adds skills, app deep links, a remote task tool and an embedded browser. The phone drivers, the gateway session and the existing `phone_*` tools are unchanged aside from the policy switch.
 
 ## What runs without asking

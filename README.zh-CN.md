@@ -32,6 +32,8 @@ Pinky 让任何 Agent（Claude Code、Claude Desktop、Codex、Cursor，或者�
 
 **状态**：pre-alpha。Claude Code 已经通过它在真机上完整跑通过（一台用 USB 连接的 Android 手机、一台 iOS 27 的 iPhone，和一台通过 Pinky 助手（iPhone 上的 Pinky 的前身）连接的 iOS 18.7.11 iPhone XS Max），Agent 可以通过 stdio 或 HTTP 连接。手机上的 Pinky 已经在 Mi 10 Pro（Android 17）和 iPhone 13 mini（iOS 27.0.1）上用真实模型完成过任务。从电脑解锁、Android 后台工作、录屏、导出、Wi-Fi 配对和手机文件都已经做好，其中一部分还在等人实际试用。现在哪些能用、怎么试，见 [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)。
 
+这条分支的桌面应用叫 OhoPinky。Skill、应用内模型、自动化 CR 和本机打包的中文说明（含架构图）在 [docs/zh-CN/README.md](docs/zh-CN/README.md)。
+
 ## 开始使用
 
 装好 Pinky，连上手机，再把 Pinky 接入你的 Agent。然后让 Agent 在手机上做点什么，在 Pinky 的窗口里看它干活。
@@ -261,7 +263,7 @@ Pinky 不发送使用统计，也不发送崩溃报告，应用里也没有「�
 - **远程 MCP。**「设置 › 智能体 › 远程智能体」，或 `pinky daemon --http 0.0.0.0:7465`，用 Streamable HTTP 提供同一组工具。`--http-open`，或在「设置 › 自动化」关掉「要求智能体令牌」，会在你信任的网络上不再检查令牌。`run_agent_task` 把一段自然语言任务、一台手机和可选的 Skill 交给 Pinky 里配置的模型。`agent_task_wait` 返回结构化结果：状态、摘要、步骤和截图路径。这一次任务里，模型可以同时使用已导入的 Skill、手机和内嵌浏览器。
 - **内嵌浏览器。**侧栏的「浏览器」是嵌在 Pinky 窗口里的真实网页视图（macOS 上是 WKWebView，Windows 上是 WebView2，Linux 上是 WebKit）。你可以在窗口里浏览、点击、输入并登录，支持多个标签页，以及地址栏、后退、前进、刷新和常用地址。Cookie 和登录态保存在网页引擎自己的持久存储里，退出 Pinky 再打开仍然在。工具操作的就是这个视图：`webview_navigate`、`webview_back`、`webview_forward`、`webview_reload`、`webview_state`、`webview_content`、`webview_click`、`webview_type`、`webview_scroll`、`webview_eval` 和 `webview_screenshot`（渲染结果的 PNG），以及 `webview_tabs`、`webview_new_tab`、`webview_switch_tab` 和 `webview_close_tab`。传入 `tab` 操作某一个标签页，不传则操作当前标签页。没有窗口的 `pinky daemon` 会说明要先打开 Pinky，而不会去抓网页。桌面应用自己的 MCP（包括远程 HTTP）控制的就是这个窗口里的视图。
 
-详情见 [docs/notes/automation.md](docs/notes/automation.md)。
+流程和架构图见 [docs/zh-CN/README.md](docs/zh-CN/README.md)。英文笔记见 [docs/notes/automation.md](docs/notes/automation.md)。
 
 ## 常见问题
 
@@ -362,11 +364,12 @@ App 也能看到手机开着 USB 调试或无线调试，Pinky 在每台安卓�
 
 ```sh
 make check   # 构建（CGO_ENABLED=0）、vet、测试
-make app     # macOS：带 FFmpeg 和手机上的 Pinky 的 Pinky.app，以及 .dmg
+make app     # macOS：带 FFmpeg 和手机上的 Pinky 的 OhoPinky.app，以及 .dmg
 ```
 
-各系统的构建步骤、FFmpeg 和 adb 的打包方式、测试和代码结构，见英文版的 [Build from source](README.md#build-from-source)、[Build and test](README.md#build-and-test) 和 [Code layout](README.md#code-layout)。开发文档都是英文的：
+各系统的构建步骤、FFmpeg 和 adb 的打包方式、测试和代码结构，见英文版的 [Build from source](README.md#build-from-source)、[Build and test](README.md#build-and-test) 和 [Code layout](README.md#code-layout)。这条分支现在怎么拼在一起，看中文的 [项目说明](docs/zh-CN/README.md)。设备协议和 MCP 参数仍是英文：
 
+- [中文项目说明](docs/zh-CN/README.md)
 - [验收清单](docs/ACCEPTANCE.md)
 - [设计](docs/DESIGN.md)
 - [Agent 指南（SKILL.md）](docs/SKILL.md)和 [MCP 参考](docs/mcp.md)

@@ -1,5 +1,7 @@
 # Pinky — Product and Technical Design
 
+This file is the upstream draft from before the product was built. For how the OhoPinky fork fits together now, see [docs/zh-CN/README.md](zh-CN/README.md).
+
 Source of truth while drafting: https://claude.ai/artifact/1tETTimeUQMqvjvQf5ALsn
 
 Nov 6, 2026 · @DIYgod · Draft
