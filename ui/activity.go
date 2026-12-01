@@ -515,18 +515,18 @@ func (a *app) activityRow(c *mg.Context, t gateway.TaskView) {
 		s.sel, s.replay = t.ID, false
 		a.closeRecording()
 	}
-	if s.pickMode {
-		if s.picked == nil {
-			s.picked = map[string]bool{}
-		}
-		run := a.taskRunning(t.ID)
-		picked := s.picked[t.ID]
-		if mg.Checkbox(c.Key("pick-"+t.ID), &picked, "").Disabled(run).Changed() {
-			s.picked[t.ID] = picked && !run
-		}
-	}
 	app := appOf(t)
 	row.Children(func() {
+		if s.pickMode {
+			if s.picked == nil {
+				s.picked = map[string]bool{}
+			}
+			run := a.taskRunning(t.ID)
+			picked := s.picked[t.ID]
+			if mg.Checkbox(c.Key("pick-"+t.ID), &picked, "").Disabled(run).Shrink(0).Changed() {
+				s.picked[t.ID] = picked && !run
+			}
+		}
 		appIcon(c, nonEmpty(app, t.Title), 32, rControl, 14, "")
 		mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 			mg.Text(c, t.Title).FontSize(fsBody).FontWeight(fwSemibold).SingleLine()

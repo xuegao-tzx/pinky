@@ -18,6 +18,14 @@ type SkillCheck struct {
 	Run           func(ctx context.Context, onItem func(skills.SkillCheckItem)) (skills.CheckReport, error)
 	RunOne        func(ctx context.Context, id string) (skills.SkillCheckItem, error)
 	SetEnv        func(skillID, name, value string) error
+	GlobalEnvNames func() []string
+	GlobalEnvGet   func(name string) string
+	GlobalEnvSet   func(name, value string) error
+	GlobalEnvDelete func(name string) error
+	HostEnvPresent func(name string) bool
+	ModelConfigured func() bool
+	RepairChat    func(ctx context.Context, history []SkillRepairChatLine) (string, []skills.RepairAction, error)
+	ApplyRepair   func(skills.RepairAction) error
 	RunPipInstall func(ctx context.Context, pkg string) error
 	PythonHint    func() string
 	PipCommand    func(pkg string) string
@@ -39,63 +47,67 @@ func (a *app) settingsSkillCheck(c *mg.Context, au *Automation) {
 	if sc == nil {
 		return
 	}
-	mg.Text(c, locales.SettingsSkillsSelfCheckDesc()).FontSize(fsCaption).TextColor(p.ink3).Margin(0, 0, sp2, 0)
-	mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
-		opt := btnOpt{small: true, kind: btnDefault}
-		if !st.skillCheckBusy {
-			opt.kind = btnPrimary
+	mg.Column(c).Gap(sp2).FillWidth().Grow(1).MinWidth(0).Children(func() {
+		mg.Row(c).Gap(8).AlignItems(mg.Center).Wrap().Children(func() {
+			opt := btnOpt{small: true, kind: btnDefault}
+			if !st.skillCheckBusy {
+				opt.kind = btnPrimary
+			}
+			label := locales.SettingsSkillsSelfCheck()
+			if st.skillCheckBusy {
+				label = locales.SettingsSkillsSelfChecking()
+			}
+			if button(c.Key("skill-self-check"), label, opt).Clicked() && !st.skillCheckBusy {
+				a.startSkillCheck(sc)
+			}
+			if st.skillCheckBusy {
+				spinner(c)
+			}
+		})
+		if st.skillCheckNote != "" {
+			mg.Text(c, st.skillCheckNote).FontSize(fsSmall).TextColor(p.red).LineHeight(1.4)
 		}
-		label := locales.SettingsSkillsSelfCheck()
-		if st.skillCheckBusy {
-			label = locales.SettingsSkillsSelfChecking()
+		showingLive := st.skillCheckBusy && len(st.skillCheckLive.Items) > 0
+		rep := skills.CheckReport{}
+		if !st.skillCheckBusy || showingLive {
+			rep = sc.Last()
+			if showingLive {
+				rep = st.skillCheckLive
+			}
 		}
-		if button(c.Key("skill-self-check"), label, opt).Clicked() && !st.skillCheckBusy {
-			a.startSkillCheck(sc)
+		if st.skillCheckBusy && !showingLive {
+			mg.Text(c, locales.SettingsSkillsSelfCheckRunning()).FontSize(fsSmall).TextColor(p.ink2)
+			return
 		}
-		if st.skillCheckBusy {
-			spinner(c)
+		if len(rep.Items) == 0 && !st.skillCheckBusy {
+			mg.Text(c, locales.SettingsSkillsSelfCheckEmpty()).FontSize(fsSmall).TextColor(p.ink3)
+			return
 		}
-	})
-	if st.skillCheckNote != "" {
-		mg.Text(c, st.skillCheckNote).FontSize(fsSmall).TextColor(p.red)
-	}
-	showingLive := st.skillCheckBusy && len(st.skillCheckLive.Items) > 0
-	rep := skills.CheckReport{}
-	if !st.skillCheckBusy || showingLive {
-		rep = sc.Last()
-		if showingLive {
-			rep = st.skillCheckLive
+		if len(rep.Items) == 0 {
+			return
 		}
-	}
-	if st.skillCheckBusy && !showingLive {
-		mg.Text(c, locales.SettingsSkillsSelfCheckRunning()).FontSize(fsSmall).TextColor(p.ink2).Margin(sp2, 0, 0, 0)
-		return
-	}
-	if len(rep.Items) == 0 && !st.skillCheckBusy {
-		mg.Text(c, locales.SettingsSkillsSelfCheckEmpty()).FontSize(fsSmall).TextColor(p.ink3).Margin(sp2, 0, 0, 0)
-		return
-	}
-	if len(rep.Items) == 0 {
-		return
-	}
-	when := ""
-	if !rep.At.IsZero() {
-		when = rep.At.Local().Format(time.RFC3339)
-	}
-	if when != "" && !st.skillCheckBusy {
-		mg.Text(c, locales.SettingsSkillsSelfCheckAt(when)).FontSize(fsCaption).TextColor(p.ink3)
-	}
-	if rep.Summary != "" && !st.skillCheckBusy {
-		mg.Text(c, rep.Summary).FontSize(fsSmall).TextColor(p.ink2)
-	}
-	if rep.Model == "skipped" && !st.skillCheckBusy {
-		mg.Text(c, locales.SettingsSkillsSelfCheckModelSkipped()).FontSize(fsCaption).TextColor(p.ink3)
-	}
-	mg.Column(c).Gap(sp2).Margin(sp2, 0, 0, 0).Children(func() {
-		for _, it := range rep.Items {
-			it := it
-			a.skillCheckCard(c.Key("skill-chk-"+it.ID), sc, it)
-		}
+		mg.Column(c).Gap(4).FillWidth().Children(func() {
+			when := ""
+			if !rep.At.IsZero() {
+				when = rep.At.Local().Format(time.RFC3339)
+			}
+			if when != "" && !st.skillCheckBusy {
+				mg.Text(c, locales.SettingsSkillsSelfCheckAt(when)).FontSize(fsCaption).TextColor(p.ink3).LineHeight(1.4)
+			}
+			if rep.Summary != "" && !st.skillCheckBusy {
+				mg.Text(c, rep.Summary).FontSize(fsSmall).TextColor(p.ink2).LineHeight(1.4)
+			}
+			if rep.Model == "skipped" && !st.skillCheckBusy {
+				mg.Text(c, locales.SettingsSkillsSelfCheckModelSkipped()).FontSize(fsCaption).TextColor(p.ink3).LineHeight(1.4)
+			}
+		})
+		a.settingsSkillRepairChat(c, sc, rep)
+		mg.Column(c).Gap(sp2).FillWidth().Children(func() {
+			for _, it := range rep.Items {
+				it := it
+				a.skillCheckCard(c.Key("skill-chk-"+it.ID), sc, it)
+			}
+		})
 	})
 	a.skillRepairDialogs(c, sc)
 }
@@ -113,28 +125,34 @@ func (a *app) skillCheckCard(c *mg.Context, sc *SkillCheck, it skills.SkillCheck
 	case skills.CheckBlocked:
 		color, icon, label = p.amber, icAlert, locales.SettingsSkillsSelfCheckBlocked()
 	}
-	mg.Column(c).Padding(sp2, sp3).Gap(sp1).Radius(rControl).Border(1, p.line).Background(p.bg).Children(func() {
-		mg.Row(c).Gap(8).AlignItems(mg.Start).Children(func() {
-			mg.Icon(c, icon).FontSize(iconSmall).TextColor(color).Margin(2, 0, 0, 0)
+	mg.Column(c).Padding(sp2, sp3).Gap(sp2).Radius(rControl).Border(1, p.line).Background(p.bg).FillWidth().Children(func() {
+		mg.Row(c).Gap(8).AlignItems(mg.Start).FillWidth().Children(func() {
+			mg.Icon(c, icon).FontSize(iconSmall).TextColor(color).Margin(2, 0, 0, 0).Shrink(0)
 			mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-				mg.Text(c, it.Name).FontSize(fsBody).FontWeight(fwSemibold)
-				mg.Text(c, label).FontSize(fsCaption).TextColor(color)
+				mg.Row(c).Gap(8).AlignItems(mg.Center).Wrap().Children(func() {
+					mg.Text(c, it.Name).FontSize(fsBody).FontWeight(fwSemibold).LineHeight(1.3)
+					mg.Text(c, label).FontSize(fsCaption).TextColor(color)
+				})
 				if it.Summary != "" {
-					mg.Text(c, it.Summary).FontSize(fsCaption).TextColor(p.ink3).Selectable()
+					mg.Text(c, it.Summary).FontSize(fsCaption).TextColor(p.ink3).LineHeight(1.4).Selectable()
 				}
 				if it.Notes != "" {
-					mg.Text(c, it.Notes).FontSize(fsCaption).TextColor(p.ink3)
+					mg.Text(c, it.Notes).FontSize(fsCaption).TextColor(p.ink3).LineHeight(1.4)
 				}
 			})
 			if status != skills.CheckReady && sc.RunOne != nil && !st.skillCheckBusy {
-				if button(c.Key("recheck-"+it.ID), locales.SettingsSkillsSelfCheckRecheck(), btnOpt{small: true}).Clicked() {
+				if button(c.Key("recheck-"+it.ID), locales.SettingsSkillsSelfCheckRecheck(), btnOpt{small: true}).Shrink(0).Clicked() {
 					a.recheckSkill(sc, it.ID)
 				}
 			}
 		})
-		for _, b := range it.Blockers {
-			b := b
-			a.skillBlockerRow(c, sc, it.ID, b)
+		if len(it.Blockers) > 0 {
+			mg.Column(c).Gap(sp2).FillWidth().Children(func() {
+				for _, b := range it.Blockers {
+					b := b
+					a.skillBlockerRow(c.Key("blk-"+it.ID+"-"+b.Name), sc, it.ID, b)
+				}
+			})
 		}
 	})
 }
@@ -146,45 +164,62 @@ func (a *app) skillBlockerRow(c *mg.Context, sc *SkillCheck, skillID string, b s
 		st.skillRepair = &skillRepairDraft{}
 	}
 	d := st.skillRepair
-	mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
-		mg.Text(c, b.Name).FontSize(fsSmall).FontWeight(fwSemibold).Basis(120)
-		mg.Text(c, b.Detail).FontSize(fsCaption).TextColor(p.ink2).Grow(1).MinWidth(0)
-		switch b.Fix {
-		case skills.FixSetEnv:
-			if button(c.Key("fix-env-"+skillID+"-"+b.Name), locales.SettingsSkillsSelfCheckSetEnv(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
-				d.skillID, d.envName, d.value = skillID, b.Name, ""
+	mg.Column(c).Gap(sp1).Padding(sp1, 0, 0, 0).FillWidth().Children(func() {
+		mg.Row(c).Gap(8).AlignItems(mg.Start).Wrap().Children(func() {
+			mg.Text(c, b.Name).FontSize(fsSmall).FontWeight(fwSemibold).LineHeight(1.3)
+			mg.Text(c, b.Detail).FontSize(fsCaption).TextColor(p.ink2).LineHeight(1.4).Grow(1).MinWidth(0)
+		})
+		mg.Row(c).Gap(8).AlignItems(mg.Center).Wrap().Children(func() {
+			switch b.Fix {
+			case skills.FixSetEnv:
+				if sc.HostEnvPresent != nil && sc.HostEnvPresent(b.Name) {
+					if button(c.Key("fix-adopt-"+skillID+"-"+b.Name), locales.SettingsSkillsSelfCheckAdoptEnv(), btnOpt{small: true}).Clicked() && sc.ApplyRepair != nil {
+						if err := sc.ApplyRepair(skills.RepairAction{Type: skills.RepairAdoptHostEnv, Name: b.Name}); err != nil {
+							st.skillCheckNote = err.Error()
+						} else {
+							a.recheckSkill(sc, skillID)
+						}
+					}
+				}
+				if button(c.Key("fix-env-"+skillID+"-"+b.Name), locales.SettingsSkillsSelfCheckSetEnv(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
+					d.skillID, d.envName, d.value = skillID, b.Name, ""
+				}
+			case skills.FixRunInstall:
+				if button(c.Key("fix-pip-"+skillID+"-"+b.Name), locales.SettingsSkillsSelfCheckInstall(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
+					d.pipOpen, d.pipPkg, d.skillID = true, b.Name, skillID
+				}
+			case skills.FixCopyInstall:
+				hint := skills.PythonInstallHint()
+				if b.Kind == "bin" && b.Name == "node" {
+					hint = locales.SettingsSkillsSelfCheckNodeHint()
+				} else if sc.PythonHint != nil && (b.Kind == "python" || b.Name == "python3") {
+					hint = sc.PythonHint()
+				}
+				if button(c.Key("fix-copy-"+skillID+"-"+b.Name), locales.SettingsSkillsSelfCheckCopyStep(), btnOpt{small: true}).Clicked() {
+					a.copy(c, hint, locales.SettingsSkillsSelfCheckCopied())
+				} else if b.Kind == "pip" && sc.PipCommand != nil {
+					if button(c.Key("fix-pip-cmd-"+skillID+"-"+b.Name), locales.SettingsSkillsSelfCheckCopyCmd(), btnOpt{small: true}).Clicked() {
+						a.copy(c, sc.PipCommand(b.Name), locales.SettingsSkillsSelfCheckCopied())
+					}
+				}
 			}
-			if d.skillID == skillID && d.envName == b.Name {
-				mg.Row(c.Key("env-in-"+b.Name)).Gap(6).Margin(4, 0, 0, 0).Children(func() {
-					mg.TextInput(c.Key("env-v-"+b.Name), &d.value).Placeholder(b.Name).Password().Grow(1)
+		})
+		if b.Fix == skills.FixSetEnv && d.skillID == skillID && d.envName == b.Name {
+			mg.Column(c).Gap(6).FillWidth().Children(func() {
+				mg.TextInput(c.Key("env-v-"+b.Name), &d.value).Placeholder(b.Name).Password().FillWidth()
+				mg.Row(c).Gap(6).Children(func() {
 					if button(c, locales.SettingsSkillsSelfCheckSave(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
 						if sc.SetEnv != nil {
 							if err := sc.SetEnv(skillID, b.Name, d.value); err != nil {
 								st.skillCheckNote = err.Error()
 							} else {
-								d.skillID, d.envName = "", ""
+								d.skillID, d.envName, d.value = "", "", ""
 								a.recheckSkill(sc, skillID)
 							}
 						}
 					}
 				})
-			}
-		case skills.FixRunInstall:
-			if button(c.Key("fix-pip-"+skillID+"-"+b.Name), locales.SettingsSkillsSelfCheckInstall(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
-				d.pipOpen, d.pipPkg, d.skillID = true, b.Name, skillID
-			}
-		case skills.FixCopyInstall:
-			hint := skills.PythonInstallHint()
-			if sc.PythonHint != nil {
-				hint = sc.PythonHint()
-			}
-			if button(c.Key("fix-copy-"+skillID+"-"+b.Name), locales.SettingsSkillsSelfCheckCopyStep(), btnOpt{small: true}).Clicked() {
-				a.copy(c, hint, locales.SettingsSkillsSelfCheckCopied())
-			} else if b.Kind == "pip" && sc.PipCommand != nil {
-				if button(c.Key("fix-pip-cmd-"+skillID+"-"+b.Name), locales.SettingsSkillsSelfCheckCopyCmd(), btnOpt{small: true}).Clicked() {
-					a.copy(c, sc.PipCommand(b.Name), locales.SettingsSkillsSelfCheckCopied())
-				}
-			}
+			})
 		}
 	})
 	_ = p

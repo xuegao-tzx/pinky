@@ -13456,6 +13456,134 @@
   "@settingsSkillsSelfCheckFailed": {
     "description": "Skill self-check: could not review this skill."
   },
+  "settingsSkillsGlobalEnvHeading": "Skill environment",
+  "@settingsSkillsGlobalEnvHeading": {
+    "description": "Settings › Automation: global env vars for all skills."
+  },
+  "settingsSkillsGlobalEnvDesc": "Variables here apply to every skill readiness check and skill_run, unless your login shell or a per-skill override already sets them. Values are stored only on this computer.",
+  "@settingsSkillsGlobalEnvDesc": {
+    "description": "Explains global skill env in Automation settings."
+  },
+  "settingsSkillsGlobalEnvEmpty": "No saved variables yet.",
+  "@settingsSkillsGlobalEnvEmpty": {
+    "description": "Global skill env list empty."
+  },
+  "settingsSkillsGlobalEnvName": "Variable name",
+  "@settingsSkillsGlobalEnvName": {
+    "description": "Label for global env var name field."
+  },
+  "settingsSkillsGlobalEnvValue": "Value",
+  "@settingsSkillsGlobalEnvValue": {
+    "description": "Label for global env var value field."
+  },
+  "settingsSkillsGlobalEnvSave": "Save variable",
+  "@settingsSkillsGlobalEnvSave": {
+    "description": "Save global skill env var."
+  },
+  "settingsSkillsGlobalEnvRemove": "Remove",
+  "@settingsSkillsGlobalEnvRemove": {
+    "description": "Delete saved global skill env var."
+  },
+  "settingsSkillsGlobalEnvNameRequired": "Enter a variable name.",
+  "@settingsSkillsGlobalEnvNameRequired": {
+    "description": "Validation when global env name empty."
+  },
+  "settingsSkillsGlobalEnvAdopt": "Use login-shell value",
+  "@settingsSkillsGlobalEnvAdopt": {
+    "description": "Copy var from login shell without showing it."
+  },
+  "settingsSkillsGlobalEnvAdopted": "Saved {name} from your login environment.",
+  "@settingsSkillsGlobalEnvAdopted": {
+    "description": "Toast after adopting login env var.",
+    "placeholders": {
+      "name": {
+        "description": "Environment variable name."
+      }
+    }
+  },
+  "settingsSkillsSelfCheckAdoptEnv": "Use login-shell value",
+  "@settingsSkillsSelfCheckAdoptEnv": {
+    "description": "Adopt env var from login shell on readiness card."
+  },
+  "settingsSkillsSelfCheckNodeHint": "Install Node.js from https://nodejs.org/ or with Homebrew: brew install node",
+  "@settingsSkillsSelfCheckNodeHint": {
+    "description": "Copyable hint when node is missing."
+  },
+  "settingsSkillsRepairChatHeading": "Repair with Ask Pinky",
+  "@settingsSkillsRepairChatHeading": {
+    "description": "Skill readiness repair chat section title."
+  },
+  "settingsSkillsRepairChatDesc": "Talk through blockers with your Ask Pinky model. It can suggest safe fixes (env vars, pip with confirmation, install hints) and never shows secret values.",
+  "@settingsSkillsRepairChatDesc": {
+    "description": "Repair chat section description."
+  },
+  "settingsSkillsRepairChatYou": "You",
+  "@settingsSkillsRepairChatYou": {
+    "description": "Repair chat user label."
+  },
+  "settingsSkillsRepairChatAssistant": "Ask Pinky",
+  "@settingsSkillsRepairChatAssistant": {
+    "description": "Repair chat assistant label."
+  },
+  "settingsSkillsRepairChatSuggested": "Suggested actions",
+  "@settingsSkillsRepairChatSuggested": {
+    "description": "Label above repair action buttons."
+  },
+  "settingsSkillsRepairChatDismiss": "Dismiss",
+  "@settingsSkillsRepairChatDismiss": {
+    "description": "Hide suggested repair actions."
+  },
+  "settingsSkillsRepairChatPlaceholder": "Describe what you want to fix…",
+  "@settingsSkillsRepairChatPlaceholder": {
+    "description": "Repair chat input placeholder."
+  },
+  "settingsSkillsRepairChatSend": "Send",
+  "@settingsSkillsRepairChatSend": {
+    "description": "Send repair chat message."
+  },
+  "settingsSkillsRepairActionAdopt": "Save {name} from login environment",
+  "@settingsSkillsRepairActionAdopt": {
+    "description": "Repair action button: adopt host env.",
+    "placeholders": {
+      "name": {
+        "description": "Variable name."
+      }
+    }
+  },
+  "settingsSkillsRepairActionSetGlobal": "Set global {name}",
+  "@settingsSkillsRepairActionSetGlobal": {
+    "description": "Repair action: set global env.",
+    "placeholders": {
+      "name": {
+        "description": "Variable name."
+      }
+    }
+  },
+  "settingsSkillsRepairActionSetSkill": "Set {name} for {skillID}",
+  "@settingsSkillsRepairActionSetSkill": {
+    "description": "Repair action: per-skill env.",
+    "placeholders": {
+      "name": {
+        "description": "Variable name."
+      },
+      "skillID": {
+        "description": "Skill id."
+      }
+    }
+  },
+  "settingsSkillsRepairActionPip": "Install {pkg} (confirm)",
+  "@settingsSkillsRepairActionPip": {
+    "description": "Repair action: pip install.",
+    "placeholders": {
+      "pkg": {
+        "description": "Python package."
+      }
+    }
+  },
+  "settingsSkillsRepairActionCopy": "Copy install hint",
+  "@settingsSkillsRepairActionCopy": {
+    "description": "Repair action: copy install steps."
+  },
   "settingsSkillsRemove": "Remove",
   "@settingsSkillsRemove": {
     "description": "Settings › Automation: the button that removes one skill."

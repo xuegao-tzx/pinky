@@ -58,37 +58,33 @@ func (s *EnvStore) Get(skillID, name string) string {
 }
 
 // AppendUnset adds stored vars for skillID that the process env does not set.
+// Prefer AppendUnsetForSkill and EnvSources.BuildEnviron for new code.
 func (s *EnvStore) AppendUnset(environ []string, skillID string) []string {
+	skip := func(name string) bool {
+		return strings.TrimSpace(os.Getenv(name)) != ""
+	}
+	return s.AppendUnsetForSkill(environ, skillID, skip)
+}
+
+// AppendUnsetForSkill adds per-skill vars not skipped by skip.
+func (s *EnvStore) AppendUnsetForSkill(environ []string, skillID string, skip func(string) bool) []string {
 	if s == nil {
 		return environ
 	}
 	s.mu.Lock()
-	vars := s.m[skillID]
+	vars := map[string]string{}
+	if vs := s.m[skillID]; vs != nil {
+		for k, v := range vs {
+			vars[k] = v
+		}
+	}
 	s.mu.Unlock()
 	if len(vars) == 0 {
 		return environ
 	}
-	skip := map[string]bool{}
-	for k := range vars {
-		if strings.TrimSpace(os.Getenv(k)) != "" {
-			skip[k] = true
-		}
-	}
-	var out []string
-	for _, e := range environ {
-		key, _, ok := strings.Cut(e, "=")
-		if ok && skip[key] {
-			continue
-		}
-		if ok {
-			if _, replace := vars[key]; replace && strings.TrimSpace(os.Getenv(key)) == "" {
-				continue
-			}
-		}
-		out = append(out, e)
-	}
+	out := dropKeys(environ, vars, skip)
 	for k, v := range vars {
-		if skip[k] {
+		if skip != nil && skip(k) {
 			continue
 		}
 		out = append(out, k+"="+v)
@@ -96,7 +92,27 @@ func (s *EnvStore) AppendUnset(environ []string, skillID string) []string {
 	return out
 }
 
-// Resolve checks the process environment first, then the store.
+func dropKeys(environ []string, vars map[string]string, skip func(string) bool) []string {
+	replace := map[string]bool{}
+	for k := range vars {
+		if skip != nil && skip(k) {
+			continue
+		}
+		replace[k] = true
+	}
+	var out []string
+	for _, e := range environ {
+		key, _, ok := strings.Cut(e, "=")
+		if ok && replace[key] {
+			continue
+		}
+		out = append(out, e)
+	}
+	return out
+}
+
+// Resolve checks the process environment first, then the per-skill store.
+// Full lookup (global, host) uses EnvSources.Resolve.
 func (s *EnvStore) Resolve(skillID, name string) string {
 	if v := strings.TrimSpace(os.Getenv(name)); v != "" {
 		return v

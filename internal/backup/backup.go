@@ -113,6 +113,7 @@ func dataFiles(dirs api.Dirs) []fileItem {
 		{filepath.Join(dirs.Data, "schedules.json"), "data/schedules.json"},
 		{filepath.Join(dirs.Data, "skill-check.json"), "data/skill-check.json"},
 		{filepath.Join(dirs.Data, "skill-env.json"), "data/skill-env.json"},
+		{filepath.Join(dirs.Data, "skill-global-env.json"), "data/skill-global-env.json"},
 	}
 }
 
@@ -125,7 +126,8 @@ var portableFiles = map[string]bool{
 	"data/model-apis.json":     true,
 	"data/schedules.json":      true,
 	"data/skill-check.json":    true,
-	"data/skill-env.json":      true,
+	"data/skill-env.json":          true,
+	"data/skill-global-env.json":   true,
 }
 
 // Import restores a backup from archivePath into dirs and keychain.

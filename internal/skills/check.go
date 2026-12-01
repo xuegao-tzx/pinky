@@ -48,6 +48,7 @@ type CheckReport struct {
 type Checker struct {
 	Locale   string
 	Env      *EnvStore
+	Sources  *EnvSources
 	Complete CompleteText // optional: extract requirements from SKILL.md
 	UseModel bool         // set from outside when Ask Pinky model is configured
 }
@@ -122,11 +123,16 @@ func (c *Checker) checkOne(ctx context.Context, lib *Library, sk Skill) SkillChe
 	} else if item.Notes == "" && (len(req.Bins)+len(req.Env)+len(req.Pip) == 0) && !req.NeedsPy {
 		item.Notes = "structured requires_* front matter not found; only conservative checks ran"
 	}
-	lookup := func(skillID, name string) string {
-		if c.Env != nil {
-			return c.Env.Resolve(skillID, name)
+	var lookup EnvLookup
+	switch {
+	case c.Sources != nil:
+		lookup = c.Sources.Lookup
+	case c.Env != nil:
+		lookup = c.Env.Resolve
+	default:
+		lookup = func(_, name string) string {
+			return strings.TrimSpace(os.Getenv(name))
 		}
-		return strings.TrimSpace(os.Getenv(name))
 	}
 	blockers, notes := ProbeReadiness(sk.ID, sk, body, req, lookup)
 	if len(notes) > 0 {
@@ -148,6 +154,11 @@ func (c *Checker) checkOne(ctx context.Context, lib *Library, sk Skill) SkillChe
 }
 
 func summarizeBlockers(blockers []CheckBlocker) string {
+	return strings.Join(SafeBlockerLines(blockers), "; ")
+}
+
+// SafeBlockerLines formats blockers for UI or reports without secret values.
+func SafeBlockerLines(blockers []CheckBlocker) []string {
 	var parts []string
 	for _, b := range blockers {
 		if b.Name != "" {
@@ -156,7 +167,7 @@ func summarizeBlockers(blockers []CheckBlocker) string {
 			parts = append(parts, b.Detail)
 		}
 	}
-	return strings.Join(parts, "; ")
+	return parts
 }
 
 func readySummary(locale string) string {
