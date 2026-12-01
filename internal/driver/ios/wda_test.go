@@ -431,12 +431,12 @@ type fakeWDA struct {
 	// sourceHold, when set before the request, holds /source until it is
 	// closed or the request ends: a tree the phone takes forever to build.
 	sourceHold chan struct{}
-	sourcesIn  int    // /source requests received, counted before they are held
-	png        []byte // /screenshot's picture; nil fails it
-	shots       int           // /screenshot requests
-	shotAt      time.Time     // the last one
-	sourceAt    time.Time     // when /source last answered
-	version     string        // /status's build version: "" is 16.17.6, "none" none
+	sourcesIn  int       // /source requests received, counted before they are held
+	png        []byte    // /screenshot's picture; nil fails it
+	shots      int       // /screenshot requests
+	shotAt     time.Time // the last one
+	sourceAt   time.Time // when /source last answered
+	version    string    // /status's build version: "" is 16.17.6, "none" none
 }
 
 func (f *fakeWDA) ServeHTTP(w http.ResponseWriter, r *http.Request) {

@@ -38,6 +38,11 @@ What changed for people in each release of Pinky, newest first. A version is the
 - A locked phone can be unlocked for a task with the saved PIN and no confirmation, including after Unlock without asking was turned off. If unlocking from this computer is off or no PIN is saved, the phone stays connected and Settings says why.
 - Each Automation CR project can choose which phones run its automated tests. If none are chosen, or every chosen phone is offline, the merge request comment says so.
 
+## 2026.1201.1 (2026-12-01)
+
+- When an iPhone says its screen is upright while the app in front is in landscape, Pinky now reads the screen the way the app shows it, so elements are where they appear. Taps and swipes are refused with the reason instead of landing in the wrong place, and work again once the iPhone is held upright. Thanks @getdatasurge for reporting it.
+- Pinky's log now records what an iPhone says about its screen when that disagrees with the app in front, and when Pinky can't read it, so a report sent with Help › Send Feedback… shows why.
+
 ## 2026.1130.2 (2026-11-30)
 
 - After an Ask Pinky task ends with Pinky's reply, you can quote part of the reply to follow up on it: select it, right-click and choose Quote, then add your words or just press Continue. You can quote several passages and remove any of them. Thanks @UFOyyds for the idea.
