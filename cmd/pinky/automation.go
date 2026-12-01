@@ -23,15 +23,16 @@ import (
 // automation is the skills library, app routes and embedded browser for
 // one process.
 type automation struct {
-	Skills   *skills.Library
-	Routes   *approutes.Catalog
-	Web      *deskweb.Session
-	Reports  *reports.Store
-	Projects *gitlabhook.Projects
-	Hook     *gitlabhook.Handler
-	Runner   *gitlabhook.Runner
-	dataDir  string
-	uiSnap   *ui.Automation
+	Skills     *skills.Library
+	Routes     *approutes.Catalog
+	Web        *deskweb.Session
+	Reports    *reports.Store
+	Projects   *gitlabhook.Projects
+	Hook       *gitlabhook.Handler
+	Runner     *gitlabhook.Runner
+	skillCheck *skillCheckService
+	dataDir    string
+	uiSnap     *ui.Automation
 }
 
 func (a *automation) mcp() mcp.Automation {
@@ -98,6 +99,9 @@ func (a *automation) refreshUISnap() {
 	a.uiSnap.Routes = a.Routes
 	a.uiSnap.Web = a.Web
 	a.uiSnap.Review = a.Projects
+	if a.skillCheck != nil {
+		a.uiSnap.SkillCheck = a.skillCheck.uiHooks()
+	}
 }
 
 func (a *automation) ui() *ui.Automation {
@@ -143,6 +147,15 @@ func openAutomation(rg *runningGateway, log *slog.Logger) *automation {
 	rg.G.SetReports(rep, func() string { return rg.Remote.LocalBase() })
 	rg.Remote.SetSide(rep, hook)
 	return a
+}
+
+// WireSkillCheck connects the Settings › Automation skill self-check to Ask Pinky.
+func (a *automation) WireSkillCheck(usage *pilot.Usage, ask func() (ui.Settings, bool), log *slog.Logger) {
+	if a == nil {
+		return
+	}
+	a.skillCheck = openSkillCheck(a.Skills, a.dataDir, usage, ask, log)
+	a.refreshUISnap()
 }
 
 // modelAPIKey reads an Ask Pinky model API key from the keychain.

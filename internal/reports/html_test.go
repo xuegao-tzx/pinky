@@ -99,6 +99,28 @@ func TestSanitizeHTML(t *testing.T) {
 	}
 }
 
+func TestModelHTMLStripsFenceAndPreface(t *testing.T) {
+	dir := t.TempDir()
+	st, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := "Here is the page:\n\n```html\n<!DOCTYPE html><html><head><meta charset=\"utf-8\"><style>body{font:16px sans-serif}</style></head><body><h1>OK</h1></body></html>\n```\nDone."
+	st.SetHTMLRenderer(&fakeHTML{html: raw})
+	link, err := st.Write("http://127.0.0.1:7465", Input{ID: "fence", Prompt: "p", Status: "done", Summary: "ok", Kind: KindCodeCR})
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, _ := os.ReadFile(filepath.Join(link.Dir, "index.html"))
+	body := string(page)
+	if strings.Contains(body, "```") || strings.Contains(body, "Here is") || strings.Contains(body, "Done") {
+		t.Fatalf("%s", body)
+	}
+	if !strings.Contains(body, "<h1>OK</h1>") {
+		t.Fatalf("%s", body)
+	}
+}
+
 func TestSessionReportUsesRenderer(t *testing.T) {
 	dir := t.TempDir()
 	st, err := Open(dir)

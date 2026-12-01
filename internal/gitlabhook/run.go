@@ -406,6 +406,13 @@ func oneLine(s string, max int) string {
 	return s
 }
 
+const gitLabCommentFormatGuide = `Format the summary for a GitLab merge request comment in clear Markdown: use **Verdict** and **Summary** labels, short sections with ### headings, and bullet lists for findings. Keep facts accurate; do not use HTML or scripts in the comment.
+`
+
+const ridingTestDataRules = `When preparing riding test data (造数), use only the simulator or virtual bike flows from riding-tools and h5-ai-auto-test—never a real bike (真车).
+If a bike is unavailable (including no response to 确认开锁), switch to a different simulator bike and retry up to 3 times after the first attempt (4 total), never reusing the same bike. If all fail, say why and end on the failure path.
+`
+
 func promptForReview(proj Project, ev Event, snap Snapshot, workDir string, skillIDs []string) string {
 	var b strings.Builder
 	if pre := skills.AutomationPreamble(true, skillIDs); pre != "" {
@@ -415,6 +422,7 @@ func promptForReview(proj Project, ev Event, snap Snapshot, workDir string, skil
 	b.WriteString("Code review only. Do not run automated tests or ride/unlock flows on a phone.\n")
 	b.WriteString("Review the checked-out source tree with the required skills above, not a pasted diff alone.\n")
 	b.WriteString("End the summary with `verdict: pass` or `verdict: fail`.\n")
+	b.WriteString(gitLabCommentFormatGuide)
 	b.WriteString("If you are blocked or need a decision from the author, start the summary with `ask_user:` and write your questions in 简体中文.\n\n")
 	fmt.Fprintf(&b, "Checked-out repository: %s\n", workDir)
 	appendMRContext(&b, proj, ev, snap)
@@ -439,7 +447,10 @@ func promptForAutoTest(proj Project, ev Event, snap Snapshot, skillIDs []string,
 		b.WriteString("\nStill run every required flow above and report them; do not skip required flows because test-case-rag-plan is unavailable.\n")
 	}
 	b.WriteString("Use phone_launch only with the Android package name or iOS bundle id listed below — never the app's display name.\n")
-	b.WriteString("End the summary with `verdict: pass` or `verdict: fail`.\n\n")
+	b.WriteString("End the summary with `verdict: pass` or `verdict: fail`.\n")
+	b.WriteString(ridingTestDataRules)
+	b.WriteString(gitLabCommentFormatGuide)
+	b.WriteString("\n")
 	for _, id := range launchIDs(proj, routes) {
 		fmt.Fprintf(&b, "Launch id (package or bundle): %s\n", id)
 	}

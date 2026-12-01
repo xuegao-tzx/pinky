@@ -75,8 +75,7 @@ func Export(ctx context.Context, destPath string, dirs api.Dirs, keys Keychain, 
 			return err
 		}
 	}
-	skillsRoot := filepath.Join(dirs.Data, "skills")
-	if err := addTree(zw, skillsRoot, "data/skills"); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := exportSkills(zw, dirs.Data); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	var sec secretsFile
@@ -418,6 +417,72 @@ func addFile(zw *zip.Writer, src, zipName string) error {
 	}
 	_, err = io.Copy(w, in)
 	return err
+}
+
+type skillImportRec struct {
+	Source string `json:"source"`
+	Dir    string `json:"dir,omitempty"`
+}
+
+type skillImportState struct {
+	Imports []skillImportRec `json:"imports,omitempty"`
+}
+
+func exportSkills(zw *zip.Writer, dataDir string) error {
+	ws := filepath.Join(dataDir, "skills")
+	added := map[string]bool{}
+	addPrefix := func(root, zipPrefix string) error {
+		if root == "" {
+			return nil
+		}
+		st, err := os.Stat(root)
+		if err != nil {
+			return err
+		}
+		if !st.IsDir() {
+			return nil
+		}
+		zipPrefix = strings.TrimSuffix(zipPrefix, "/")
+		if added[zipPrefix] {
+			return nil
+		}
+		added[zipPrefix] = true
+		return addTree(zw, root, zipPrefix)
+	}
+	if err := addPrefix(ws, "data/skills"); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	var st skillImportState
+	if err := readJSONFile(filepath.Join(dataDir, "skills.json"), &st); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	for _, im := range st.Imports {
+		dir := strings.TrimSpace(im.Dir)
+		if dir == "" {
+			continue
+		}
+		rel := filepath.Base(filepath.Clean(dir))
+		if st, err := os.Stat(dir); err != nil || !st.IsDir() {
+			continue
+		}
+		if strings.HasPrefix(filepath.Clean(dir), filepath.Clean(ws)+string(os.PathSeparator)) {
+			if relPath, err := filepath.Rel(ws, dir); err == nil {
+				rel = filepath.ToSlash(relPath)
+			}
+		}
+		if err := addPrefix(dir, "data/skills/"+filepath.ToSlash(rel)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func readJSONFile(path string, v any) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(data, v)
 }
 
 func addTree(zw *zip.Writer, root, zipPrefix string) error {

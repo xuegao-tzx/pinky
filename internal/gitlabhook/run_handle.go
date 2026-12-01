@@ -82,7 +82,7 @@ func (r *Runner) publishPath(ctx context.Context, client *Client, proj Project, 
 		if err != nil {
 			log.Warn("report", "mr", ev.IID, "path", res.idTail, "err", err.Error())
 		} else {
-			reportURL = link.URL
+			reportURL = link.PublicURL
 		}
 	}
 	if proj.Token != "" && summary != "" {
@@ -107,12 +107,16 @@ func (r *Runner) publishPath(ctx context.Context, client *Client, proj Project, 
 
 func pathComment(section, summary, reportURL string) string {
 	var b strings.Builder
-	b.WriteString("OhoPinky\n\n")
-	b.WriteString(strings.TrimSpace(section))
-	b.WriteString("\n")
+	b.WriteString("### OhoPinky\n\n")
+	if s := strings.TrimSpace(section); s != "" {
+		b.WriteString("**")
+		b.WriteString(s)
+		b.WriteString("**\n\n")
+	}
 	b.WriteString(strings.TrimSpace(summary))
 	if reportURL != "" {
-		b.WriteString("\n\n报告: ")
+		reportURL = reports.PublicReportURL(reportURL)
+		b.WriteString("\n\n---\n\n**报告** · ")
 		b.WriteString(reportURL)
 		b.WriteString("\n\n如果这个链接在局域网里，上面的文字就是结果，不打开链接也能看。")
 	}

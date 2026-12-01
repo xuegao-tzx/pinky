@@ -15,6 +15,7 @@ import (
 	"github.com/DIYgod/pinky/internal/driver"
 	"github.com/DIYgod/pinky/internal/history"
 	"github.com/DIYgod/pinky/internal/policy"
+	"github.com/DIYgod/pinky/internal/reports"
 	"github.com/DIYgod/pinky/internal/screen"
 )
 
@@ -230,7 +231,8 @@ func (g *Gateway) taskViewLocked(t *task) TaskView {
 	}
 	v := TaskView{ID: t.id, DeviceID: t.deviceID, DeviceName: t.deviceName, Agent: t.agent, Title: t.title,
 		State: t.state, Started: t.started, Ended: t.ended, Steps: append([]StepView(nil), t.steps...), ReadOnly: t.readOnly,
-		InputTokens: t.inputTokens, OutputTokens: t.outputTokens, Tokens: tokens, UsageKnown: t.usageKnown, ReportURL: t.reportURL}
+		InputTokens: t.inputTokens, OutputTokens: t.outputTokens, Tokens: tokens, UsageKnown: t.usageKnown,
+		ReportURL: reports.PublicReportURL(t.reportURL)}
 	if t.ended.IsZero() && t.agent != "" {
 		scope := g.opt.DefaultScope
 		if st, ok := g.agents[t.agent]; ok {
@@ -336,7 +338,7 @@ func (g *Gateway) History(ctx context.Context, q HistoryQuery) ([]TaskView, erro
 		v := TaskView{ID: t.ID, DeviceID: t.DeviceID, DeviceName: t.DeviceName, Agent: t.Agent, Title: t.Title,
 			State: TaskState(t.State), Started: t.Started, Ended: t.Ended,
 			InputTokens: t.InputTokens, OutputTokens: t.OutputTokens, Tokens: tokens, UsageKnown: t.UsageKnown,
-			ReportURL: t.ReportURL}
+			ReportURL: reports.PublicReportURL(t.ReportURL)}
 		for _, st := range steps {
 			v.Steps = append(v.Steps, StepView{Index: st.Index, Text: st.Text, Tool: st.Tool, Args: st.Args, Status: st.Status,
 				At: st.Started, Elapsed: st.Elapsed, Before: st.Before, After: st.After, Target: st.Target, Point: st.Point,

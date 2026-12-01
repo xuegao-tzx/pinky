@@ -304,7 +304,8 @@ func TestAutoTestPromptRequiresBoth(t *testing.T) {
 		Event{IID: 1}, Snapshot{Title: "t"}, []string{"test-case-rag-plan", "riding-tools"}, nil,
 		"/work/mr", "")
 	if !strings.Contains(s, "You must do both") || !strings.Contains(s, "/work/mr") ||
-		!strings.Contains(s, "test-case-rag-plan") || !strings.Contains(s, "case:") {
+		!strings.Contains(s, "test-case-rag-plan") || !strings.Contains(s, "case:") ||
+		!strings.Contains(s, "simulator") || !strings.Contains(s, "###") {
 		t.Fatalf("prompt:\n%s", s)
 	}
 	warn := "test-case-rag-plan 未启用"

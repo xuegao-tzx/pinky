@@ -4,6 +4,12 @@ What changed for people in each release of Pinky, newest first. A version is the
 
 ## Unreleased
 
+- Settings › Automation can run a skill self-check on every enabled skill using the same Ask Pinky model: it reads each SKILL.md, reports pass, issues, or failures, and keeps the last results on the page.
+- Model-generated HTML reports no longer keep markdown fences or non-HTML prefaces; unsafe content is still stripped, and the built-in template is used when the result is not valid HTML.
+- Those HTML reports ask the model for English and Simplified Chinese panels (and Japanese when applicable) with a CSS-only language switcher.
+- Activity, merge request comments, and automation CR logs show report links without the private `?t=` token; opening a report still works in your browser.
+- Full backups now include every imported skill folder listed in skills.json, including trees with large `output/` folders such as test-case-rag-plan.
+- Automation CR merge request comments ask the model for clearer Markdown sections; riding 造数 must use the simulator only, with up to four attempts on different simulator bikes before failing.
 - Settings › Advanced can export or import your whole setup in one archive: settings, skills, App routes, Automation CR projects and tokens, schedules, memories, model API configuration, and model keys saved on this computer. The file contains secrets; import replaces the portable parts of this setup after you confirm, drops skill folders that are not in the backup, and refreshes the open window without a restart.
 - The Pinky window (not only the background service) now uses Ask Pinky's model for one-shot HTML activity reports when it is on, with the same fallback template as before.
 - Writing an HTML report no longer holds internal locks while the model runs, so parallel automation runs can publish their reports without waiting on each other.

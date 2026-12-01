@@ -41,6 +41,9 @@ func TestAutomationSkillIDs(t *testing.T) {
 	if !strings.Contains(p, "skill_read") || !strings.Contains(p, "test-case-rag-plan") {
 		t.Fatalf("preamble:\n%s", p)
 	}
+	if !strings.Contains(p, "simulator") || !strings.Contains(p, "真车") || !strings.Contains(p, "4 attempts") {
+		t.Fatalf("riding constraints missing:\n%s", p)
+	}
 }
 
 func contains(ss []string, x string) bool {

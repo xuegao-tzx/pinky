@@ -13324,6 +13324,42 @@
   "@settingsSkillsRefresh": {
     "description": "Settings › Automation: the button that reloads skills from disk."
   },
+  "settingsSkillsSelfCheck": "Check skills",
+  "@settingsSkillsSelfCheck": {
+    "description": "Settings › Automation: runs a model review of every enabled skill."
+  },
+  "settingsSkillsSelfChecking": "Checking skills…",
+  "@settingsSkillsSelfChecking": {
+    "description": "Settings › Automation: label while skill self-check runs."
+  },
+  "settingsSkillsSelfCheckDesc": "Uses the model from Settings › Agents › Ask Pinky to read each enabled skill and flag missing files or unclear steps. Inspect-only; nothing is changed.",
+  "@settingsSkillsSelfCheckDesc": {
+    "description": "Settings › Automation: description of skill self-check."
+  },
+  "settingsSkillsSelfCheckNoneEnabled": "No skills are enabled. Turn on at least one skill first.",
+  "@settingsSkillsSelfCheckNoneEnabled": {
+    "description": "Skill self-check with no enabled skills."
+  },
+  "settingsSkillsSelfCheckNoModel": "Set up the model in Settings › Agents › Ask Pinky first.",
+  "@settingsSkillsSelfCheckNoModel": {
+    "description": "Skill self-check when Ask Pinky is off or has no model."
+  },
+  "settingsSkillsSelfCheckAt": "Last check: {when}",
+  "@settingsSkillsSelfCheckAt": {
+    "description": "Timestamp of the last skill self-check."
+  },
+  "settingsSkillsSelfCheckPass": "Pass",
+  "@settingsSkillsSelfCheckPass": {
+    "description": "Skill self-check: no issues."
+  },
+  "settingsSkillsSelfCheckIssues": "Issues found",
+  "@settingsSkillsSelfCheckIssues": {
+    "description": "Skill self-check: problems found."
+  },
+  "settingsSkillsSelfCheckFailed": "Check failed",
+  "@settingsSkillsSelfCheckFailed": {
+    "description": "Skill self-check: could not review this skill."
+  },
   "settingsSkillsRemove": "Remove",
   "@settingsSkillsRemove": {
     "description": "Settings › Automation: the button that removes one skill."

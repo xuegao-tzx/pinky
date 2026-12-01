@@ -36497,6 +36497,138 @@ func (msgs Messages) SettingsSkillsRefresh() string {
 	return Catalog.Format(msgs.locale, "settingsSkillsRefresh", nil)
 }
 
+// SettingsSkillsSelfCheck says "Check skills"
+// in the language the app shows.
+//
+// Settings › Automation: runs a model review of every enabled skill.
+func SettingsSkillsSelfCheck() string { return In(i18n.Locale()).SettingsSkillsSelfCheck() }
+
+// SettingsSkillsSelfCheck says "Check skills"
+// in the language of msgs.
+//
+// Settings › Automation: runs a model review of every enabled skill.
+func (msgs Messages) SettingsSkillsSelfCheck() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsSelfCheck", nil)
+}
+
+// SettingsSkillsSelfChecking says "Checking skills…"
+// in the language the app shows.
+//
+// Settings › Automation: label while skill self-check runs.
+func SettingsSkillsSelfChecking() string { return In(i18n.Locale()).SettingsSkillsSelfChecking() }
+
+// SettingsSkillsSelfChecking says "Checking skills…"
+// in the language of msgs.
+//
+// Settings › Automation: label while skill self-check runs.
+func (msgs Messages) SettingsSkillsSelfChecking() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsSelfChecking", nil)
+}
+
+// SettingsSkillsSelfCheckDesc says "Uses the model from Settings › Agents › Ask Pinky to read each enabled skill and flag missing files or unclear st…"
+// in the language the app shows.
+//
+// Settings › Automation: description of skill self-check.
+func SettingsSkillsSelfCheckDesc() string { return In(i18n.Locale()).SettingsSkillsSelfCheckDesc() }
+
+// SettingsSkillsSelfCheckDesc says "Uses the model from Settings › Agents › Ask Pinky to read each enabled skill and flag missing files or unclear st…"
+// in the language of msgs.
+//
+// Settings › Automation: description of skill self-check.
+func (msgs Messages) SettingsSkillsSelfCheckDesc() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsSelfCheckDesc", nil)
+}
+
+// SettingsSkillsSelfCheckNoneEnabled says "No skills are enabled. Turn on at least one skill first."
+// in the language the app shows.
+//
+// Skill self-check with no enabled skills.
+func SettingsSkillsSelfCheckNoneEnabled() string {
+	return In(i18n.Locale()).SettingsSkillsSelfCheckNoneEnabled()
+}
+
+// SettingsSkillsSelfCheckNoneEnabled says "No skills are enabled. Turn on at least one skill first."
+// in the language of msgs.
+//
+// Skill self-check with no enabled skills.
+func (msgs Messages) SettingsSkillsSelfCheckNoneEnabled() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsSelfCheckNoneEnabled", nil)
+}
+
+// SettingsSkillsSelfCheckNoModel says "Set up the model in Settings › Agents › Ask Pinky first."
+// in the language the app shows.
+//
+// Skill self-check when Ask Pinky is off or has no model.
+func SettingsSkillsSelfCheckNoModel() string {
+	return In(i18n.Locale()).SettingsSkillsSelfCheckNoModel()
+}
+
+// SettingsSkillsSelfCheckNoModel says "Set up the model in Settings › Agents › Ask Pinky first."
+// in the language of msgs.
+//
+// Skill self-check when Ask Pinky is off or has no model.
+func (msgs Messages) SettingsSkillsSelfCheckNoModel() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsSelfCheckNoModel", nil)
+}
+
+// SettingsSkillsSelfCheckAt says "Last check: {when}"
+// in the language the app shows.
+//
+// Timestamp of the last skill self-check.
+func SettingsSkillsSelfCheckAt(when string) string {
+	return In(i18n.Locale()).SettingsSkillsSelfCheckAt(when)
+}
+
+// SettingsSkillsSelfCheckAt says "Last check: {when}"
+// in the language of msgs.
+//
+// Timestamp of the last skill self-check.
+func (msgs Messages) SettingsSkillsSelfCheckAt(when string) string {
+	return Catalog.Format(msgs.locale, "settingsSkillsSelfCheckAt", map[string]any{"when": when})
+}
+
+// SettingsSkillsSelfCheckPass says "Pass"
+// in the language the app shows.
+//
+// Skill self-check: no issues.
+func SettingsSkillsSelfCheckPass() string { return In(i18n.Locale()).SettingsSkillsSelfCheckPass() }
+
+// SettingsSkillsSelfCheckPass says "Pass"
+// in the language of msgs.
+//
+// Skill self-check: no issues.
+func (msgs Messages) SettingsSkillsSelfCheckPass() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsSelfCheckPass", nil)
+}
+
+// SettingsSkillsSelfCheckIssues says "Issues found"
+// in the language the app shows.
+//
+// Skill self-check: problems found.
+func SettingsSkillsSelfCheckIssues() string { return In(i18n.Locale()).SettingsSkillsSelfCheckIssues() }
+
+// SettingsSkillsSelfCheckIssues says "Issues found"
+// in the language of msgs.
+//
+// Skill self-check: problems found.
+func (msgs Messages) SettingsSkillsSelfCheckIssues() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsSelfCheckIssues", nil)
+}
+
+// SettingsSkillsSelfCheckFailed says "Check failed"
+// in the language the app shows.
+//
+// Skill self-check: could not review this skill.
+func SettingsSkillsSelfCheckFailed() string { return In(i18n.Locale()).SettingsSkillsSelfCheckFailed() }
+
+// SettingsSkillsSelfCheckFailed says "Check failed"
+// in the language of msgs.
+//
+// Skill self-check: could not review this skill.
+func (msgs Messages) SettingsSkillsSelfCheckFailed() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsSelfCheckFailed", nil)
+}
+
 // SettingsSkillsRemove says "Remove"
 // in the language the app shows.
 //
