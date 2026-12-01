@@ -61,6 +61,11 @@ type usageFile struct {
 	Rows    []UsageRow `json:"rows"`
 }
 
+// Record counts a one-shot model call such as report HTML or skill self-check.
+func (u *Usage) Record(t time.Time, cfg Config, us usage) {
+	u.add(t, cfg, us)
+}
+
 // add counts a request's usage at t.
 func (u *Usage) add(t time.Time, cfg Config, us usage) {
 	if u == nil || us == (usage{}) {

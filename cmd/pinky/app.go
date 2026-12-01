@@ -142,6 +142,7 @@ func runApp(args []string) error {
 		c.Log.Error("memory", "err", err)
 		memories, _ = pilot.OpenMemories("")
 	}
+	modelUsage := pilot.OpenUsage(filepath.Join(dirs.Data, "model-usage.json"))
 	ask := pilot.New(pilot.Options{
 		Server:  rg.MCP,
 		Version: version,
@@ -150,7 +151,7 @@ func runApp(args []string) error {
 		},
 		Describe: ui.DescribePilot,
 		// What it used, by day, service and model, on this computer only.
-		Usage:    pilot.OpenUsage(filepath.Join(dirs.Data, "model-usage.json")),
+		Usage:    modelUsage,
 		Memories: memories,
 		// The OpenAI-compatible models that call tools only through the
 		// Responses API, as their services said.
@@ -180,6 +181,13 @@ func runApp(args []string) error {
 	// A copy: the client changes settings on its own thread.
 	first := settings
 	askCfg.Store(&first)
+	auto.WireSkillCheck(modelUsage, func() (ui.Settings, bool) {
+		s := askCfg.Load()
+		if s == nil {
+			return ui.Settings{}, false
+		}
+		return *s, s.AskPinky
+	}, c.Log)
 	agentTasks := ask.ForAgents(func() (pilot.Config, bool) {
 		s := askCfg.Load()
 		return s.PilotConfig(), s.AskPinky

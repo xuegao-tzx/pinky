@@ -4,6 +4,7 @@ What changed for people in each release of Pinky, newest first. A version is the
 
 ## Unreleased
 
+- Settings › Automation can run a skill self-check on every enabled skill using the same Ask Pinky model: it reads each SKILL.md, reports pass, issues, or failures, and keeps the last results on the page.
 - Model-generated HTML reports no longer keep markdown fences or non-HTML prefaces; unsafe content is still stripped, and the built-in template is used when the result is not valid HTML.
 - Those HTML reports ask the model for English and Simplified Chinese panels (and Japanese when applicable) with a CSS-only language switcher.
 - Activity, merge request comments, and automation CR logs show report links without the private `?t=` token; opening a report still works in your browser.

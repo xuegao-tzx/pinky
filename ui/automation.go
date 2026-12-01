@@ -19,10 +19,11 @@ import (
 // Automation is the skills library, app routes and embedded browser the
 // window shows and the model drives.
 type Automation struct {
-	Skills *skills.Library
-	Routes *approutes.Catalog
-	Web    *deskweb.Session
-	Review *gitlabhook.Projects
+	Skills     *skills.Library
+	Routes     *approutes.Catalog
+	Web        *deskweb.Session
+	Review     *gitlabhook.Projects
+	SkillCheck *SkillCheck
 }
 
 // automationState is what the person is typing in Settings › Automation
@@ -35,6 +36,10 @@ type automationState struct {
 	note                              string
 	busy                              bool
 	proto                             map[string]*protoDraft
+	skillCheckBusy                    bool
+	skillCheckNote                    string
+	skillCheckSeq                     int
+	skillCheckLive                    skills.CheckReport
 }
 
 type protoDraft struct {
@@ -100,6 +105,13 @@ func (a *app) settingsAutomation(c *mg.Context) {
 				})
 			})
 		})
+		if au.SkillCheck != nil {
+			group(c).Children(func() {
+				settingRow(c, locales.SettingsSkillsSelfCheck(), locales.SettingsSkillsSelfCheckDesc(), true, func() {
+					a.settingsSkillCheck(c, au)
+				})
+			})
+		}
 		if au.Skills != nil {
 			for _, problem := range au.Skills.Problems() {
 				mg.Text(c, problem).FontSize(fsSmall).TextColor(p.red)
