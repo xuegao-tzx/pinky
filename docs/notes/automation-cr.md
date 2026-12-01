@@ -1,5 +1,7 @@
 # Automation CR, reports, skill copies, app links
 
+Simplified Chinese overview of this fork, with the CR flowchart: [docs/zh-CN/flows.md](../zh-CN/flows.md).
+
 OhoPinky copies imported skills into `~/Library/Application Support/OhoPinky/skills/<id>/` and runs the copy. A `skills.json` that still lists `roots` is migrated on the next launch. A root that is missing stays in the file with an error. A second launch does not copy again. Disabled skills stay disabled. Sync from source copies that folder again.
 
 Remote MCP listens on every interface when the address is loopback, so GitLab can reach it. The URL shown in Settings stays the address that was typed. `run_agent_task` results include `report_url` once the task ends (`done`, error, or cancelled). The page is `http://<host>:7465/reports/<task-id>/?t=<token>`. The same Bearer token as MCP also opens it. Pages are stored under `reports/` in the app data directory.
