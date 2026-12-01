@@ -58,6 +58,34 @@ func (s *CheckStore) Save(rep CheckReport) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.saveLocked(rep)
+}
+
+// UpsertItem merges one skill result into the saved report under the store lock.
+func (s *CheckStore) UpsertItem(item SkillCheckItem, locale string) error {
+	if s == nil {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	rep := s.last
+	rep.At = time.Now().UTC()
+	found := false
+	for i := range rep.Items {
+		if rep.Items[i].ID == item.ID {
+			rep.Items[i] = item
+			found = true
+			break
+		}
+	}
+	if !found {
+		rep.Items = append(rep.Items, item)
+	}
+	rep.Summary = SummarizeCheck(rep.Items, locale)
+	return s.saveLocked(rep)
+}
+
+func (s *CheckStore) saveLocked(rep CheckReport) error {
 	s.last = rep
 	if s.path == "" {
 		return nil

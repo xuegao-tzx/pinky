@@ -131,34 +131,7 @@ func (a *app) settingsAutomation(c *mg.Context) {
 			for _, sk := range au.Skills.List() {
 				sk := sk
 				group(c).Children(func() {
-					settingRow(c, sk.Name, sk.Description, true, func() {
-						mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
-							if au.SkillCheck != nil {
-								a.skillCheckStatus(c, au.SkillCheck, sk.ID)
-							}
-							onOffButtons(c, "skill-"+sk.ID, sk.Enabled, func(on bool) {
-								_ = au.Skills.SetEnabled(sk.ID, on)
-								if on && au.SkillCheck != nil {
-									a.scheduleSkillCheck(au.SkillCheck, sk.ID)
-								}
-							})
-							if button(c, locales.SettingsSkillsSync(), btnOpt{small: true}).Clicked() {
-								if err := au.Skills.Sync(sk.ID); err != nil {
-									st.note = err.Error()
-								} else if au.SkillCheck != nil {
-									a.scheduleSkillCheck(au.SkillCheck, sk.ID)
-								}
-							}
-							if button(c, locales.SettingsSkillsRemove(), btnOpt{small: true}).Clicked() {
-								if err := au.Skills.Remove(sk.ID); err != nil {
-									st.note = err.Error()
-								}
-							}
-						})
-					})
-					if au.SkillCheck != nil {
-						a.skillCheckFixPanel(c, au.SkillCheck, sk.ID)
-					}
+					a.skillListRow(c, au, sk)
 				})
 			}
 		}

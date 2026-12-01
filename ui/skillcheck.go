@@ -73,11 +73,51 @@ func (a *app) skillChecking(id string) bool {
 	return st.skillChecking != nil && st.skillChecking[id]
 }
 
-func (a *app) skillCheckStatus(c *mg.Context, sc *SkillCheck, id string) {
+func (a *app) skillListRow(c *mg.Context, au *Automation, sk skills.Skill) {
 	p := pal(c)
 	st := &a.auto
+	sc := au.SkillCheck
+	groupRow(c, mg.Column(c.Key("skill-"+sk.ID)).Gap(sp2).FillWidth(), true).Children(func() {
+		mg.Column(c).FillWidth().Grow(1).MinWidth(0).Gap(2).Children(func() {
+			mg.Text(c, sk.Name).FontWeight(fwMedium).LineHeight(1.3)
+			if sk.Description != "" {
+				mg.Text(c, sk.Description).FontSize(fsSmall).LineHeight(1.4).TextColor(p.ink2)
+			}
+			if sc != nil {
+				a.skillCheckStatusLine(c, sc, sk.ID)
+			}
+		})
+		mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
+			if sc != nil && a.skillChecking(sk.ID) {
+				spinner(c).Shrink(0)
+			}
+			onOffButtons(c, "skill-"+sk.ID, sk.Enabled, func(on bool) {
+				_ = au.Skills.SetEnabled(sk.ID, on)
+				if on && sc != nil {
+					a.scheduleSkillCheck(sc, sk.ID)
+				}
+			})
+			if button(c, locales.SettingsSkillsSync(), btnOpt{small: true}).Clicked() {
+				if err := au.Skills.Sync(sk.ID); err != nil {
+					st.note = err.Error()
+				} else if sc != nil {
+					a.scheduleSkillCheck(sc, sk.ID)
+				}
+			}
+			if button(c, locales.SettingsSkillsRemove(), btnOpt{small: true}).Clicked() {
+				if err := au.Skills.Remove(sk.ID); err != nil {
+					st.note = err.Error()
+				}
+			}
+		})
+	})
+	if sc != nil {
+		a.skillCheckFixPanel(c, sc, sk.ID)
+	}
+}
+
+func (a *app) skillCheckStatusLine(c *mg.Context, sc *SkillCheck, id string) {
 	if a.skillChecking(id) {
-		spinner(c).Shrink(0)
 		return
 	}
 	it, ok := a.skillCheckResult(sc, id)
@@ -88,29 +128,22 @@ func (a *app) skillCheckStatus(c *mg.Context, sc *SkillCheck, id string) {
 	if status == skills.CheckReady {
 		return
 	}
+	p := pal(c)
+	st := &a.auto
 	color, icon, label := p.amber, icAlert, locales.SettingsSkillsSelfCheckBlocked()
 	if status == skills.CheckFailed {
 		color, icon, label = p.red, icX, locales.SettingsSkillsSelfCheckFailed()
 	}
-	mg.Row(c).Gap(6).AlignItems(mg.Center).Shrink(0).Children(func() {
+	expanded := st.skillExpand != nil && st.skillExpand[id]
+	mg.Row(c).Gap(6).AlignItems(mg.Center).FillWidth().Children(func() {
 		mg.Icon(c, icon).FontSize(iconSmall).TextColor(color).Shrink(0)
-		mg.Text(c, label).FontSize(fsCaption).TextColor(color).SingleLine().Shrink(0)
-		if len(it.Blockers) > 0 {
-			open := st.skillExpand != nil && st.skillExpand[id]
-			toggle := locales.SettingsSkillsSelfCheckShowFixes()
-			if open {
-				toggle = locales.SettingsSkillsSelfCheckHideFixes()
-			}
-			if button(c.Key("skill-fix-toggle-"+id), toggle, btnOpt{small: true}).Shrink(0).Clicked() {
+		mg.Text(c, label).FontSize(fsCaption).TextColor(color).LineHeight(1.4).Grow(1).MinWidth(0)
+		if len(it.Blockers) > 0 && !expanded {
+			if button(c.Key("skill-fix-open-"+id), locales.SettingsSkillsSelfCheckShowFixes(), btnOpt{small: true}).Shrink(0).Clicked() {
 				if st.skillExpand == nil {
 					st.skillExpand = map[string]bool{}
 				}
-				st.skillExpand[id] = !open
-			}
-		}
-		if sc.RunOne != nil {
-			if button(c.Key("recheck-"+id), locales.SettingsSkillsSelfCheckRecheck(), btnOpt{small: true}).Shrink(0).Clicked() {
-				a.scheduleSkillCheck(sc, id)
+				st.skillExpand[id] = true
 			}
 		}
 	})
@@ -131,6 +164,16 @@ func (a *app) skillCheckFixPanel(c *mg.Context, sc *SkillCheck, id string) {
 		return
 	}
 	mg.Column(c.Key("skill-fix-"+id)).Gap(sp2).Padding(0, sp3, sp2, sp3).FillWidth().Children(func() {
+		mg.Row(c).Gap(8).AlignItems(mg.Center).Wrap().Children(func() {
+			if button(c.Key("skill-fix-hide-"+id), locales.SettingsSkillsSelfCheckHideFixes(), btnOpt{small: true}).Clicked() {
+				st.skillExpand[id] = false
+			}
+			if sc.RunOne != nil {
+				if button(c.Key("recheck-"+id), locales.SettingsSkillsSelfCheckRecheck(), btnOpt{small: true}).Clicked() {
+					a.scheduleSkillCheck(sc, id)
+				}
+			}
+		})
 		if it.Summary != "" {
 			mg.Text(c, it.Summary).FontSize(fsCaption).TextColor(p.ink2).LineHeight(1.4).Selectable()
 		}
@@ -199,7 +242,8 @@ func (a *app) skillBlockerRow(c *mg.Context, sc *SkillCheck, skillID string, b s
 				}
 				if button(c.Key("fix-copy-"+skillID+"-"+b.Name), locales.SettingsSkillsSelfCheckCopyStep(), btnOpt{small: true}).Shrink(0).Clicked() {
 					a.copy(c, hint, locales.SettingsSkillsSelfCheckCopied())
-				} else if b.Kind == "pip" && sc.PipCommand != nil {
+				}
+				if b.Kind == "pip" && sc.PipCommand != nil {
 					if button(c.Key("fix-pip-cmd-"+skillID+"-"+b.Name), locales.SettingsSkillsSelfCheckCopyCmd(), btnOpt{small: true}).Shrink(0).Clicked() {
 						a.copy(c, sc.PipCommand(b.Name), locales.SettingsSkillsSelfCheckCopied())
 					}

@@ -8,6 +8,27 @@ import (
 	"testing"
 )
 
+func TestCheckStoreUpsertItemConcurrent(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "skill-check.json")
+	st, err := OpenCheckStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{}, 2)
+	save := func(id, status string) {
+		_ = st.UpsertItem(SkillCheckItem{ID: id, Name: id, Status: status}, "en")
+		done <- struct{}{}
+	}
+	go save("a", CheckReady)
+	go save("b", CheckBlocked)
+	<-done
+	<-done
+	got := st.Last()
+	if len(got.Items) != 2 {
+		t.Fatalf("%+v", got.Items)
+	}
+}
+
 func TestCheckReportRoundTrip(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "skill-check.json")
 	st, err := OpenCheckStore(path)

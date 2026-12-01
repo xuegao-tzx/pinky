@@ -198,9 +198,8 @@ func (s *skillCheckService) runAll(ctx context.Context, onItem func(skills.Skill
 		s.runningAll = false
 		s.mu.Unlock()
 	}()
-	s.checker.Locale = string(i18n.Locale())
-	s.checker.UseModel = s.modelOK()
-	rep, err := s.checker.Run(ctx, s.lib, onItem)
+	chk := s.checkerForRun()
+	rep, err := chk.Run(ctx, s.lib, onItem)
 	if err != nil {
 		return rep, err
 	}
@@ -208,6 +207,13 @@ func (s *skillCheckService) runAll(ctx context.Context, onItem func(skills.Skill
 		_ = s.store.Save(rep)
 	}
 	return rep, nil
+}
+
+func (s *skillCheckService) checkerForRun() skills.Checker {
+	chk := s.checker
+	chk.Locale = string(i18n.Locale())
+	chk.UseModel = s.modelOK()
+	return chk
 }
 
 func (s *skillCheckService) runOne(ctx context.Context, id string) (skills.SkillCheckItem, error) {
@@ -231,28 +237,13 @@ func (s *skillCheckService) runOne(ctx context.Context, id string) (skills.Skill
 		delete(s.runningOne, id)
 		s.mu.Unlock()
 	}()
-	s.checker.Locale = string(i18n.Locale())
-	s.checker.UseModel = s.modelOK()
-	item, err := s.checker.CheckSkill(ctx, s.lib, id)
+	chk := s.checkerForRun()
+	item, err := chk.CheckSkill(ctx, s.lib, id)
 	if err != nil {
 		return item, err
 	}
 	if s.store != nil {
-		rep := s.store.Last()
-		rep.At = time.Now().UTC()
-		found := false
-		for i := range rep.Items {
-			if rep.Items[i].ID == id {
-				rep.Items[i] = item
-				found = true
-				break
-			}
-		}
-		if !found {
-			rep.Items = append(rep.Items, item)
-		}
-		rep.Summary = skills.SummarizeCheck(rep.Items, s.checker.Locale)
-		_ = s.store.Save(rep)
+		_ = s.store.UpsertItem(item, chk.Locale)
 	}
 	return item, nil
 }
