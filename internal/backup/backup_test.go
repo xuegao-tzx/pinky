@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -197,6 +198,50 @@ func TestSafeDestRejectsEscape(t *testing.T) {
 	_, err := safeDest(base, "skills/../../../outside")
 	if err == nil {
 		t.Fatal("expected error")
+	}
+}
+
+func TestBackupIncludesEverySkillImportDir(t *testing.T) {
+	ctx := context.Background()
+	src := t.TempDir()
+	dirs := api.Dirs{Config: filepath.Join(src, "config"), Data: filepath.Join(src, "data")}
+	for _, d := range []string{dirs.Config, dirs.Data, filepath.Join(dirs.Data, "skills"), filepath.Join(dirs.Data, "skills", "riding-tools")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = os.WriteFile(filepath.Join(dirs.Config, "settings.json"), []byte(`{}`), 0o644)
+	rag := filepath.Join(src, "external", "test-case-rag-plan")
+	if err := os.MkdirAll(filepath.Join(rag, "output"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(rag, "SKILL.md"), []byte("# rag\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(rag, "output", "cases.md"), []byte("cases\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	skillsJSON := fmt.Sprintf(`{"imports":[{"source":%q,"dir":%q}]}`, rag, rag)
+	if err := os.WriteFile(filepath.Join(dirs.Data, "skills.json"), []byte(skillsJSON), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	archive := filepath.Join(t.TempDir(), "skills.ohopinky.zip")
+	if err := Export(ctx, archive, dirs, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	zr, err := zip.OpenReader(archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer zr.Close()
+	var skillFiles int
+	for _, f := range zr.File {
+		if strings.HasPrefix(f.Name, "data/skills/test-case-rag-plan/") {
+			skillFiles++
+		}
+	}
+	if skillFiles < 2 {
+		t.Fatalf("expected test-case-rag-plan tree in zip, got %d files", skillFiles)
 	}
 }
 

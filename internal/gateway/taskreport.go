@@ -56,7 +56,7 @@ func (g *Gateway) TaskReportURL(ctx context.Context, taskID string) (string, err
 		return "", fmt.Errorf("unknown task")
 	}
 	if u := strings.TrimSpace(rec.ReportURL); u != "" {
-		return u, nil
+		return g.reportAccessURL(u), nil
 	}
 	steps, err := store.Steps(ctx, taskID)
 	if err != nil {
@@ -69,10 +69,36 @@ func (g *Gateway) TaskReportURL(ctx context.Context, taskID string) (string, err
 	if url == "" {
 		return "", fmt.Errorf("report could not be written")
 	}
-	if err := store.SetTaskReportURL(ctx, taskID, url); err != nil {
+	if err := store.SetTaskReportURL(ctx, taskID, reports.PublicReportURL(url)); err != nil {
 		return "", err
 	}
-	return url, nil
+	return g.reportAccessURL(url), nil
+}
+
+// ReportAccessURL adds the private report token for browser use. Public URLs are safe to display.
+func (g *Gateway) ReportAccessURL(public string) string {
+	return g.reportAccessURL(public)
+}
+
+func (g *Gateway) reportAccessURL(stored string) string {
+	stored = strings.TrimSpace(stored)
+	if stored == "" {
+		return ""
+	}
+	if strings.Contains(stored, "?t=") {
+		return stored
+	}
+	g.mu.Lock()
+	rep := g.reports
+	g.mu.Unlock()
+	if rep == nil {
+		return stored
+	}
+	id := reports.ReportIDFromURL(stored)
+	if id == "" {
+		return stored
+	}
+	return rep.AccessURL(g.reportBaseURL(), id)
 }
 
 // maybeWriteTaskReportLocked writes the H5 report for a task ending. The
@@ -95,7 +121,7 @@ func (g *Gateway) maybeWriteTaskReportLocked(t *task) string {
 		g.log.Warn("task report", "task", t.id, "err", err)
 		return ""
 	}
-	return link.URL
+	return link.PublicURL
 }
 
 func (g *Gateway) writeHistoryReport(ctx context.Context, store *history.Store, rep *reports.Store, rec history.Task, steps []history.Step) (string, error) {
@@ -114,7 +140,7 @@ func (g *Gateway) writeHistoryReport(ctx context.Context, store *history.Store, 
 	if err != nil {
 		return "", err
 	}
-	return link.URL, nil
+	return link.PublicURL, nil
 }
 
 func (g *Gateway) reportShotsLocked(store *history.Store, t *task) []string {

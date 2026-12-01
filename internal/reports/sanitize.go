@@ -1,6 +1,7 @@
 package reports
 
 import (
+	"net/url"
 	"regexp"
 	"strings"
 )
@@ -56,6 +57,9 @@ func RedactLiterals(text string, secrets []string) string {
 // UnwrapModelHTML extracts HTML from a fenced or quoted model reply.
 func UnwrapModelHTML(s string) string {
 	s = strings.TrimSpace(s)
+	if i := strings.Index(s, "```"); i > 0 {
+		s = strings.TrimSpace(s[i:])
+	}
 	if strings.HasPrefix(s, "```") {
 		if i := strings.Index(s, "\n"); i >= 0 {
 			s = strings.TrimSpace(s[i+1:])
@@ -64,5 +68,67 @@ func UnwrapModelHTML(s string) string {
 			s = strings.TrimSpace(s[:j])
 		}
 	}
+	return trimHTMLDocument(s)
+}
+
+// PrepareModelHTML unwraps model output and drops prose after the document.
+func PrepareModelHTML(s string) string {
+	return trimHTMLDocument(UnwrapModelHTML(s))
+}
+
+func trimHTMLDocument(s string) string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return ""
+	}
+	lower := strings.ToLower(s)
+	if i := strings.Index(lower, "<!doctype"); i > 0 {
+		s = strings.TrimSpace(s[i:])
+		lower = strings.ToLower(s)
+	}
+	if i := strings.Index(lower, "<html"); i > 0 && !strings.HasPrefix(lower, "<!doctype") {
+		s = strings.TrimSpace(s[i:])
+		lower = strings.ToLower(s)
+	}
+	if i := strings.LastIndex(lower, "</html>"); i >= 0 {
+		s = s[:i+len("</html>")]
+	}
 	return strings.TrimSpace(s)
+}
+
+// PublicReportURL is safe to show in UI, comments, and logs (no ?t= token).
+func PublicReportURL(full string) string {
+	full = strings.TrimSpace(full)
+	if full == "" {
+		return ""
+	}
+	i := strings.Index(full, "?")
+	if i < 0 {
+		if !strings.HasSuffix(full, "/") && strings.Contains(full, "/reports/") {
+			return full + "/"
+		}
+		return full
+	}
+	base := full[:i]
+	if !strings.HasSuffix(base, "/") && strings.Contains(base, "/reports/") {
+		base += "/"
+	}
+	return base
+}
+
+// ReportIDFromURL reads the report id from a public or private report URL.
+func ReportIDFromURL(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	path := raw
+	if u, err := url.Parse(raw); err == nil && u.Path != "" {
+		path = u.Path
+	}
+	id, _, ok := splitReport(path)
+	if !ok {
+		return ""
+	}
+	return id
 }

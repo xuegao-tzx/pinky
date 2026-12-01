@@ -8,6 +8,7 @@ import (
 
 	"github.com/DIYgod/pinky/cmd/pinky/locales"
 	"github.com/DIYgod/pinky/internal/gitlabhook"
+	"github.com/DIYgod/pinky/internal/reports"
 )
 
 func tabKind(on bool) btnKind {
@@ -104,20 +105,24 @@ func (a *app) activityCrDetail(c *mg.Context) {
 	mg.Text(c, run.At.Format(time.RFC3339)).FontSize(fsCaption).TextColor(p.ink3)
 	if st.crDetail == "overview" {
 		mg.Text(c, run.Summary).FontSize(fsSmall).TextColor(p.ink2)
-		if run.ReportURL != "" {
+		if pub := reports.PublicReportURL(run.ReportURL); pub != "" {
 			mg.Row(c).Gap(8).Children(func() {
 				if button(c, locales.ActivityReportOpen(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
-					openURL(c, run.ReportURL, func(error) {})
+					url := pub
+					if tr, ok := a.api.(taskReporter); ok {
+						url = tr.ReportAccessURL(pub)
+					}
+					openURL(c, url, func(error) {})
 				}
 				if button(c, locales.ActivityReportCopy(), btnOpt{small: true}).Clicked() {
-					a.copy(c, run.ReportURL, locales.ActivityReportCopied())
+					a.copy(c, pub, locales.ActivityReportCopied())
 				}
 			})
 		}
 		return
 	}
 	mg.Text(c, run.Summary).FontSize(fsSmall).TextColor(p.ink2)
-	if run.ReportURL != "" {
-		mg.Text(c, run.ReportURL).FontSize(fsCaption).TextColor(p.ink3).Selectable()
+	if pub := reports.PublicReportURL(run.ReportURL); pub != "" {
+		mg.Text(c, pub).FontSize(fsCaption).TextColor(p.ink3).Selectable()
 	}
 }

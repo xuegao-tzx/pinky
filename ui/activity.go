@@ -13,6 +13,7 @@ import (
 
 	"github.com/DIYgod/pinky/cmd/pinky/locales"
 	"github.com/DIYgod/pinky/internal/gateway"
+	"github.com/DIYgod/pinky/internal/reports"
 )
 
 // activityState is the Activity screen's: finished tasks by day.
@@ -651,6 +652,7 @@ func (a *app) replayView(c *mg.Context, t gateway.TaskView) {
 // taskReporter can write or find an H5 report for a finished task.
 type taskReporter interface {
 	TaskReportURL(context.Context, string) (string, error)
+	ReportAccessURL(string) string
 }
 
 func (a *app) maybeEnsureReport(id string) {
@@ -674,7 +676,7 @@ func (a *app) maybeEnsureReport(id string) {
 			if err != nil || url == "" {
 				return
 			}
-			a.patchActivityReportURL(id, url)
+			a.patchActivityReportURL(id, reports.PublicReportURL(url))
 		})
 	}()
 }
@@ -687,8 +689,18 @@ func (a *app) patchActivityReportURL(id, url string) {
 	}
 }
 
-func (a *app) resolveActivityReportURL(t gateway.TaskView) (string, error) {
+func (a *app) activityReportPublicURL(t gateway.TaskView) string {
 	if u := strings.TrimSpace(t.ReportURL); u != "" {
+		return reports.PublicReportURL(u)
+	}
+	return ""
+}
+
+func (a *app) activityReportAccessURL(t gateway.TaskView) (string, error) {
+	if u := a.activityReportPublicURL(t); u != "" {
+		if tr, ok := a.api.(taskReporter); ok {
+			return tr.ReportAccessURL(u), nil
+		}
 		return u, nil
 	}
 	tr, ok := a.api.(taskReporter)
@@ -699,14 +711,14 @@ func (a *app) resolveActivityReportURL(t gateway.TaskView) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if url != "" {
-		a.patchActivityReportURL(t.ID, url)
+	if pub := reports.PublicReportURL(url); pub != "" {
+		a.patchActivityReportURL(t.ID, pub)
 	}
 	return url, nil
 }
 
 func (a *app) openActivityReport(c *mg.Context, t gateway.TaskView) {
-	url, err := a.resolveActivityReportURL(t)
+	url, err := a.activityReportAccessURL(t)
 	if err != nil || url == "" {
 		c.Toast(locales.ActivityReportFailed())
 		return
@@ -715,12 +727,21 @@ func (a *app) openActivityReport(c *mg.Context, t gateway.TaskView) {
 }
 
 func (a *app) copyActivityReport(c *mg.Context, t gateway.TaskView) {
-	url, err := a.resolveActivityReportURL(t)
-	if err != nil || url == "" {
+	pub := a.activityReportPublicURL(t)
+	if pub == "" {
+		if tr, ok := a.api.(taskReporter); ok {
+			url, err := tr.TaskReportURL(a.ctx, t.ID)
+			if err == nil && url != "" {
+				pub = reports.PublicReportURL(url)
+				a.patchActivityReportURL(t.ID, pub)
+			}
+		}
+	}
+	if pub == "" {
 		c.Toast(locales.ActivityReportFailed())
 		return
 	}
-	a.copy(c, url, locales.ActivityReportCopied())
+	a.copy(c, pub, locales.ActivityReportCopied())
 }
 
 // reportHTML is a small, self-contained report of tasks, for a gateway

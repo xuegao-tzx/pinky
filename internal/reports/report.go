@@ -68,9 +68,10 @@ type Input struct {
 
 // Link is where a browser opens the report.
 type Link struct {
-	URL   string
-	Token string
-	Dir   string
+	URL       string // includes private ?t= token for browser access
+	PublicURL string // safe to show in UI and merge request comments
+	Token     string
+	Dir       string
 }
 
 // Store keeps reports under a directory. Each report has an unguessable
@@ -173,7 +174,8 @@ func (s *Store) Write(base string, in Input) (Link, error) {
 	if err := s.commitWrite(id, plan, pageHTML); err != nil {
 		return Link{}, err
 	}
-	return Link{URL: reportURL(base, id, plan.tok), Token: plan.tok, Dir: plan.dir}, nil
+	u := reportURL(base, id, plan.tok)
+	return Link{URL: u, PublicURL: PublicReportURL(u), Token: plan.tok, Dir: plan.dir}, nil
 }
 
 type writePlan struct {
@@ -226,6 +228,7 @@ func renderPageContent(html HTMLRenderer, localeFn func() string, log *slog.Logg
 		if err != nil && log != nil {
 			log.Warn("report html model", "id", in.ID, "err", err)
 		} else if raw != "" {
+			raw = PrepareModelHTML(raw)
 			raw = SanitizeHTML(raw)
 			raw = RedactLiterals(raw, in.Redact)
 			if HTMLUseful(raw) {
@@ -339,7 +342,21 @@ func reportURL(base, id, tok string) string {
 	if base == "" {
 		base = "http://127.0.0.1:7465"
 	}
+	if tok == "" {
+		return base + "/reports/" + id + "/"
+	}
 	return base + "/reports/" + id + "/?t=" + tok
+}
+
+// AccessURL rebuilds a browser URL with the report token when one exists.
+func (s *Store) AccessURL(base, id string) string {
+	if s == nil {
+		return PublicReportURL(reportURL(base, id, ""))
+	}
+	s.mu.Lock()
+	tok := s.tokens[safeID(id)]
+	s.mu.Unlock()
+	return reportURL(base, id, tok)
 }
 
 func safeID(id string) string {

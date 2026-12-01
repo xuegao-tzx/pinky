@@ -8,6 +8,7 @@ import (
 	"github.com/DIYgod/pinky/internal/approval"
 	"github.com/DIYgod/pinky/internal/driver"
 	"github.com/DIYgod/pinky/internal/history"
+	"github.com/DIYgod/pinky/internal/reports"
 	"github.com/DIYgod/pinky/internal/screen"
 )
 
@@ -272,7 +273,7 @@ func (g *Gateway) recordTaskLocked(t *task) {
 		Agent: t.agent, Title: t.title, State: string(t.state), Outcome: t.outcome, Summary: t.summary,
 		Started: t.started, Ended: t.ended, StepCount: t.stepCount, ApprovalCount: t.approvals,
 		InputTokens: t.inputTokens, OutputTokens: t.outputTokens, Tokens: tokens, UsageKnown: t.usageKnown,
-		ReportURL: t.reportURL}
+		ReportURL: reports.PublicReportURL(t.reportURL)}
 	g.rec.do(func(ctx context.Context) error { return g.store.SaveTask(ctx, rec) })
 }
 

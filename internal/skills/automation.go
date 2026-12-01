@@ -113,6 +113,8 @@ func AutomationPreamble(review bool, ids []string) string {
 	if !review {
 		b.WriteString("Start with test-case-rag-plan to turn the merge request into test cases, then run those cases on the phone.\n")
 		b.WriteString("For phone_launch, use only the Android package name or iOS bundle id from the task—not a display name.\n")
+		b.WriteString("When preparing riding test data (造数), use only the in-app simulator or virtual bike flows from riding-tools and h5-ai-auto-test. Never use a real bike (真车) in production or on a FAT phone.\n")
+		b.WriteString("If a bike is unavailable (no response after 确认开锁, bike not available, 造数 failure, or similar), switch to a different simulator bike and retry. Up to 3 retries after the first attempt (4 attempts total); each retry must use a different bike. After all attempts fail, record the last reason and finish on the failure path.\n")
 	}
 	return strings.TrimRight(b.String(), "\n")
 }

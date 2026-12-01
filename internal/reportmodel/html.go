@@ -59,7 +59,7 @@ func (m *ModelHTML) RenderHTML(ctx context.Context, in reports.Input, shotNames 
 		}
 		return "", err
 	}
-	text = reports.UnwrapModelHTML(text)
+	text = reports.PrepareModelHTML(text)
 	text = reports.RedactLiterals(text, in.Redact)
 	return text, nil
 }
@@ -80,15 +80,17 @@ func htmlSystemPrompt(locale string) string {
 		lang = "Japanese"
 	}
 	return fmt.Sprintf(`You write self-contained HTML report pages for OhoPinky/Pinky task results.
-Write in %s for all visible text (headings, labels, status words).
+The primary language is %s (headings, labels, status words). The page must also include full report content in English and Simplified Chinese (zh-Hans). When Japanese is listed below, include Japanese too.
+Use a CSS-only language switcher at the top (styled <input type="radio"> with <label>, no JavaScript): one panel per language. Default the panel that matches the primary language.
 Return one complete HTML document only: start with <!DOCTYPE html>, include <html>, <head> with <meta charset="utf-8"> and inline CSS in <style>, and <body>.
 Use a polished, modern layout. Inline CSS is required; no external stylesheets.
 Embed screenshots with <img src="shots/FILENAME"> using only the relative paths given.
-Do not wrap the document in markdown. Do not use <script>, javascript: URLs, or event-handler attributes.`, lang)
+Do not wrap the document in markdown code fences. Do not add prose before or after the HTML. Do not use <script>, javascript: URLs, or event-handler attributes.`, lang)
 }
 
 func htmlUserPrompt(in reports.Input, shotNames []string, locale string) string {
 	var b strings.Builder
+	b.WriteString("Required languages on the page: English, Simplified Chinese (zh-Hans), Japanese (ja) when Japanese panels are requested below.\n")
 	fmt.Fprintf(&b, "Report kind: %s\n", kindLabel(in.Kind, locale))
 	fmt.Fprintf(&b, "Report id: %s\n", in.ID)
 	if t := strings.TrimSpace(in.Prompt); t != "" {

@@ -67,11 +67,11 @@ func TestTaskReportOnRelease(t *testing.T) {
 	if err != nil || len(tasks) != 1 {
 		t.Fatalf("tasks: %+v %v", tasks, err)
 	}
-	if u := tasks[0].ReportURL; u == "" || !strings.Contains(u, "/reports/") {
+	if u := tasks[0].ReportURL; u == "" || !strings.Contains(u, "/reports/") || strings.Contains(u, "?t=") {
 		t.Fatalf("report url: %q", u)
 	}
 	url, err := g.TaskReportURL(ctx, tasks[0].ID)
-	if err != nil || url != tasks[0].ReportURL {
+	if err != nil || !strings.Contains(url, "?t=") {
 		t.Fatalf("TaskReportURL: %q %v", url, err)
 	}
 }
