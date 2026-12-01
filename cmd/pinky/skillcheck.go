@@ -26,8 +26,9 @@ type skillCheckService struct {
 	usage   *pilot.Usage
 	askCfg  func() (ui.Settings, bool)
 
-	mu      sync.Mutex
-	running bool
+	mu         sync.Mutex
+	runningAll bool
+	runningOne map[string]bool
 }
 
 func attachSkillEnv(lib *skills.Library, dataDir string, log *slog.Logger) (*skills.EnvStore, *skills.GlobalEnvStore, *skills.EnvSources) {
@@ -186,15 +187,15 @@ func (s *skillCheckService) uiHooks() *ui.SkillCheck {
 
 func (s *skillCheckService) runAll(ctx context.Context, onItem func(skills.SkillCheckItem)) (skills.CheckReport, error) {
 	s.mu.Lock()
-	if s.running {
+	if s.runningAll || len(s.runningOne) > 0 {
 		s.mu.Unlock()
 		return skills.CheckReport{}, skills.ErrCheckBusy
 	}
-	s.running = true
+	s.runningAll = true
 	s.mu.Unlock()
 	defer func() {
 		s.mu.Lock()
-		s.running = false
+		s.runningAll = false
 		s.mu.Unlock()
 	}()
 	s.checker.Locale = string(i18n.Locale())
@@ -210,21 +211,29 @@ func (s *skillCheckService) runAll(ctx context.Context, onItem func(skills.Skill
 }
 
 func (s *skillCheckService) runOne(ctx context.Context, id string) (skills.SkillCheckItem, error) {
+	id = strings.TrimSpace(id)
 	s.mu.Lock()
-	if s.running {
+	if s.runningAll {
 		s.mu.Unlock()
 		return skills.SkillCheckItem{}, skills.ErrCheckBusy
 	}
-	s.running = true
+	if s.runningOne == nil {
+		s.runningOne = map[string]bool{}
+	}
+	if s.runningOne[id] {
+		s.mu.Unlock()
+		return skills.SkillCheckItem{}, skills.ErrCheckBusy
+	}
+	s.runningOne[id] = true
 	s.mu.Unlock()
 	defer func() {
 		s.mu.Lock()
-		s.running = false
+		delete(s.runningOne, id)
 		s.mu.Unlock()
 	}()
 	s.checker.Locale = string(i18n.Locale())
 	s.checker.UseModel = s.modelOK()
-	item, err := s.checker.CheckOne(ctx, s.lib, id)
+	item, err := s.checker.CheckSkill(ctx, s.lib, id)
 	if err != nil {
 		return item, err
 	}

@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -36,33 +37,18 @@ type automationState struct {
 	note                              string
 	busy                              bool
 	proto                             map[string]*protoDraft
-	skillCheckBusy                    bool
 	skillCheckNote                    string
 	skillCheckSeq                     int
-	skillCheckLive                    skills.CheckReport
+	skillChecking                     map[string]bool
+	skillItems                        map[string]skills.SkillCheckItem
+	skillExpand                       map[string]bool
 	skillRepair                       *skillRepairDraft
 	skillGlobal                       *skillGlobalDraft
-	skillRepairChat                   *skillRepairChatState
 }
 
 type skillGlobalDraft struct {
 	name  string
 	value string
-}
-
-type skillRepairChatState struct {
-	open    bool
-	busy    bool
-	draft   string
-	lines   []SkillRepairChatLine
-	actions []skills.RepairAction
-	pending []skills.RepairAction
-}
-
-// SkillRepairChatLine is one message in the repair assistant.
-type SkillRepairChatLine struct {
-	Role string
-	Text string
 }
 
 type protoDraft struct {
@@ -113,6 +99,9 @@ func (a *app) settingsAutomation(c *mg.Context) {
 	if st.note != "" {
 		mg.Text(c, st.note).FontSize(fsSmall).TextColor(p.ink2)
 	}
+	if st.skillCheckNote != "" {
+		mg.Text(c, st.skillCheckNote).FontSize(fsSmall).TextColor(p.red).LineHeight(1.4)
+	}
 	mg.Column(c).Gap(10).Children(func() {
 		settingsHeading(c, locales.SettingsSkillsHeading(), locales.SettingsSkillsDesc())
 		group(c).Children(func() {
@@ -124,20 +113,13 @@ func (a *app) settingsAutomation(c *mg.Context) {
 					if button(c, locales.SettingsSkillsRefresh(), btnOpt{small: true}).Clicked() && au.Skills != nil {
 						_ = au.Skills.Reload()
 						st.note = ""
+						if au.SkillCheck != nil {
+							a.scheduleAllSkillChecks(au.SkillCheck)
+						}
 					}
 				})
 			})
 		})
-		if au.SkillCheck != nil {
-			group(c).Children(func() {
-				settingBlock(c, locales.SettingsSkillsGlobalEnvHeading(), locales.SettingsSkillsGlobalEnvDesc(), true, func() {
-					a.settingsSkillGlobalEnv(c, au.SkillCheck)
-				})
-				settingBlock(c, locales.SettingsSkillsSelfCheck(), locales.SettingsSkillsSelfCheckDesc(), true, func() {
-					a.settingsSkillCheck(c, au)
-				})
-			})
-		}
 		if au.Skills != nil {
 			for _, problem := range au.Skills.Problems() {
 				mg.Text(c, problem).FontSize(fsSmall).TextColor(p.red)
@@ -151,12 +133,20 @@ func (a *app) settingsAutomation(c *mg.Context) {
 				group(c).Children(func() {
 					settingRow(c, sk.Name, sk.Description, true, func() {
 						mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
+							if au.SkillCheck != nil {
+								a.skillCheckStatus(c, au.SkillCheck, sk.ID)
+							}
 							onOffButtons(c, "skill-"+sk.ID, sk.Enabled, func(on bool) {
 								_ = au.Skills.SetEnabled(sk.ID, on)
+								if on && au.SkillCheck != nil {
+									a.scheduleSkillCheck(au.SkillCheck, sk.ID)
+								}
 							})
 							if button(c, locales.SettingsSkillsSync(), btnOpt{small: true}).Clicked() {
 								if err := au.Skills.Sync(sk.ID); err != nil {
 									st.note = err.Error()
+								} else if au.SkillCheck != nil {
+									a.scheduleSkillCheck(au.SkillCheck, sk.ID)
 								}
 							}
 							if button(c, locales.SettingsSkillsRemove(), btnOpt{small: true}).Clicked() {
@@ -166,6 +156,9 @@ func (a *app) settingsAutomation(c *mg.Context) {
 							}
 						})
 					})
+					if au.SkillCheck != nil {
+						a.skillCheckFixPanel(c, au.SkillCheck, sk.ID)
+					}
 				})
 			}
 		}
@@ -281,11 +274,34 @@ func (a *app) importSkillPath(path string) {
 	if au == nil || au.Skills == nil {
 		return
 	}
-	if err := au.Skills.Import(strings.TrimSpace(path)); err != nil {
+	path = strings.TrimSpace(path)
+	before := map[string]bool{}
+	for _, sk := range au.Skills.List() {
+		before[sk.ID] = true
+	}
+	if err := au.Skills.Import(path); err != nil {
 		a.auto.note = err.Error()
 		return
 	}
 	a.auto.note = ""
+	if au.SkillCheck != nil {
+		for _, sk := range au.Skills.List() {
+			if !before[sk.ID] || skillSourceUnder(sk.Source, path) {
+				a.scheduleSkillCheck(au.SkillCheck, sk.ID)
+			}
+		}
+	}
+}
+
+func skillSourceUnder(source, path string) bool {
+	source, path = strings.TrimSpace(source), strings.TrimSpace(path)
+	if source == "" || path == "" {
+		return false
+	}
+	if source == path {
+		return true
+	}
+	return strings.HasPrefix(source, path+string(os.PathSeparator))
 }
 
 func (a *app) addRoute(st *automationState) {

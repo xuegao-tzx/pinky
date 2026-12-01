@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
+	"strings"
 
 	mg "github.com/egoist/mygo/ui"
 
@@ -14,147 +14,144 @@ import (
 
 // SkillCheck runs readiness checks of enabled skills.
 type SkillCheck struct {
-	Last          func() skills.CheckReport
-	Run           func(ctx context.Context, onItem func(skills.SkillCheckItem)) (skills.CheckReport, error)
-	RunOne        func(ctx context.Context, id string) (skills.SkillCheckItem, error)
-	SetEnv        func(skillID, name, value string) error
-	GlobalEnvNames func() []string
-	GlobalEnvGet   func(name string) string
-	GlobalEnvSet   func(name, value string) error
-	GlobalEnvDelete func(name string) error
-	HostEnvPresent func(name string) bool
-	ModelConfigured func() bool
-	RepairChat    func(ctx context.Context, history []SkillRepairChatLine) (string, []skills.RepairAction, error)
-	ApplyRepair   func(skills.RepairAction) error
-	RunPipInstall func(ctx context.Context, pkg string) error
-	PythonHint    func() string
-	PipCommand    func(pkg string) string
+	Last             func() skills.CheckReport
+	Run              func(ctx context.Context, onItem func(skills.SkillCheckItem)) (skills.CheckReport, error)
+	RunOne           func(ctx context.Context, id string) (skills.SkillCheckItem, error)
+	SetEnv           func(skillID, name, value string) error
+	GlobalEnvNames   func() []string
+	GlobalEnvGet     func(name string) string
+	GlobalEnvSet     func(name, value string) error
+	GlobalEnvDelete  func(name string) error
+	HostEnvPresent   func(name string) bool
+	ModelConfigured  func() bool
+	RepairChat       func(ctx context.Context, history []SkillRepairChatLine) (string, []skills.RepairAction, error)
+	ApplyRepair      func(skills.RepairAction) error
+	RunPipInstall    func(ctx context.Context, pkg string) error
+	PythonHint       func() string
+	PipCommand       func(pkg string) string
+}
+
+// SkillRepairChatLine is one message in the optional repair assistant.
+type SkillRepairChatLine struct {
+	Role string
+	Text string
 }
 
 type skillRepairDraft struct {
 	skillID string
 	envName string
 	value   string
+	global  bool
 	pipOpen bool
 	pipPkg  string
 	busy    bool
 }
 
-func (a *app) settingsSkillCheck(c *mg.Context, au *Automation) {
+func (a *app) skillCheckResult(sc *SkillCheck, id string) (skills.SkillCheckItem, bool) {
+	if id == "" {
+		return skills.SkillCheckItem{}, false
+	}
+	st := &a.auto
+	if st.skillItems != nil {
+		if it, ok := st.skillItems[id]; ok {
+			return it, true
+		}
+	}
+	if sc == nil || sc.Last == nil {
+		return skills.SkillCheckItem{}, false
+	}
+	for _, it := range sc.Last().Items {
+		if it.ID == id {
+			return it, true
+		}
+	}
+	return skills.SkillCheckItem{}, false
+}
+
+func (a *app) skillChecking(id string) bool {
+	st := &a.auto
+	return st.skillChecking != nil && st.skillChecking[id]
+}
+
+func (a *app) skillCheckStatus(c *mg.Context, sc *SkillCheck, id string) {
 	p := pal(c)
 	st := &a.auto
-	sc := au.SkillCheck
-	if sc == nil {
+	if a.skillChecking(id) {
+		spinner(c).Shrink(0)
 		return
 	}
-	mg.Column(c).Gap(sp2).FillWidth().Grow(1).MinWidth(0).Children(func() {
-		mg.Row(c).Gap(8).AlignItems(mg.Center).Wrap().Children(func() {
-			opt := btnOpt{small: true, kind: btnDefault}
-			if !st.skillCheckBusy {
-				opt.kind = btnPrimary
+	it, ok := a.skillCheckResult(sc, id)
+	if !ok {
+		return
+	}
+	status := skills.NormalizeCheckStatus(it.Status)
+	if status == skills.CheckReady {
+		return
+	}
+	color, icon, label := p.amber, icAlert, locales.SettingsSkillsSelfCheckBlocked()
+	if status == skills.CheckFailed {
+		color, icon, label = p.red, icX, locales.SettingsSkillsSelfCheckFailed()
+	}
+	mg.Row(c).Gap(6).AlignItems(mg.Center).Shrink(0).Children(func() {
+		mg.Icon(c, icon).FontSize(iconSmall).TextColor(color).Shrink(0)
+		mg.Text(c, label).FontSize(fsCaption).TextColor(color).SingleLine().Shrink(0)
+		if len(it.Blockers) > 0 {
+			open := st.skillExpand != nil && st.skillExpand[id]
+			toggle := locales.SettingsSkillsSelfCheckShowFixes()
+			if open {
+				toggle = locales.SettingsSkillsSelfCheckHideFixes()
 			}
-			label := locales.SettingsSkillsSelfCheck()
-			if st.skillCheckBusy {
-				label = locales.SettingsSkillsSelfChecking()
+			if button(c.Key("skill-fix-toggle-"+id), toggle, btnOpt{small: true}).Shrink(0).Clicked() {
+				if st.skillExpand == nil {
+					st.skillExpand = map[string]bool{}
+				}
+				st.skillExpand[id] = !open
 			}
-			if button(c.Key("skill-self-check"), label, opt).Clicked() && !st.skillCheckBusy {
-				a.startSkillCheck(sc)
-			}
-			if st.skillCheckBusy {
-				spinner(c)
-			}
-		})
-		if st.skillCheckNote != "" {
-			mg.Text(c, st.skillCheckNote).FontSize(fsSmall).TextColor(p.red).LineHeight(1.4)
 		}
-		showingLive := st.skillCheckBusy && len(st.skillCheckLive.Items) > 0
-		rep := skills.CheckReport{}
-		if !st.skillCheckBusy || showingLive {
-			rep = sc.Last()
-			if showingLive {
-				rep = st.skillCheckLive
+		if sc.RunOne != nil {
+			if button(c.Key("recheck-"+id), locales.SettingsSkillsSelfCheckRecheck(), btnOpt{small: true}).Shrink(0).Clicked() {
+				a.scheduleSkillCheck(sc, id)
 			}
 		}
-		if st.skillCheckBusy && !showingLive {
-			mg.Text(c, locales.SettingsSkillsSelfCheckRunning()).FontSize(fsSmall).TextColor(p.ink2)
-			return
+	})
+}
+
+func (a *app) skillCheckFixPanel(c *mg.Context, sc *SkillCheck, id string) {
+	p := pal(c)
+	st := &a.auto
+	if st.skillExpand == nil || !st.skillExpand[id] {
+		return
+	}
+	it, ok := a.skillCheckResult(sc, id)
+	if !ok {
+		return
+	}
+	status := skills.NormalizeCheckStatus(it.Status)
+	if status == skills.CheckReady {
+		return
+	}
+	mg.Column(c.Key("skill-fix-"+id)).Gap(sp2).Padding(0, sp3, sp2, sp3).FillWidth().Children(func() {
+		if it.Summary != "" {
+			mg.Text(c, it.Summary).FontSize(fsCaption).TextColor(p.ink2).LineHeight(1.4).Selectable()
 		}
-		if len(rep.Items) == 0 && !st.skillCheckBusy {
-			mg.Text(c, locales.SettingsSkillsSelfCheckEmpty()).FontSize(fsSmall).TextColor(p.ink3)
-			return
+		for _, b := range it.Blockers {
+			b := b
+			a.skillBlockerRow(c.Key("blk-"+id+"-"+b.Name), sc, id, b)
 		}
-		if len(rep.Items) == 0 {
-			return
+		if hasEnvFix(it.Blockers) {
+			a.skillGlobalEnvInline(c, sc)
 		}
-		mg.Column(c).Gap(4).FillWidth().Children(func() {
-			when := ""
-			if !rep.At.IsZero() {
-				when = rep.At.Local().Format(time.RFC3339)
-			}
-			if when != "" && !st.skillCheckBusy {
-				mg.Text(c, locales.SettingsSkillsSelfCheckAt(when)).FontSize(fsCaption).TextColor(p.ink3).LineHeight(1.4)
-			}
-			if rep.Summary != "" && !st.skillCheckBusy {
-				mg.Text(c, rep.Summary).FontSize(fsSmall).TextColor(p.ink2).LineHeight(1.4)
-			}
-			if rep.Model == "skipped" && !st.skillCheckBusy {
-				mg.Text(c, locales.SettingsSkillsSelfCheckModelSkipped()).FontSize(fsCaption).TextColor(p.ink3).LineHeight(1.4)
-			}
-		})
-		a.settingsSkillRepairChat(c, sc, rep)
-		mg.Column(c).Gap(sp2).FillWidth().Children(func() {
-			for _, it := range rep.Items {
-				it := it
-				a.skillCheckCard(c.Key("skill-chk-"+it.ID), sc, it)
-			}
-		})
 	})
 	a.skillRepairDialogs(c, sc)
 }
 
-func (a *app) skillCheckCard(c *mg.Context, sc *SkillCheck, it skills.SkillCheckItem) {
-	p := pal(c)
-	st := &a.auto
-	status := skills.NormalizeCheckStatus(it.Status)
-	color := p.green
-	icon := icCheck
-	label := locales.SettingsSkillsSelfCheckReady()
-	switch status {
-	case skills.CheckFailed:
-		color, icon, label = p.red, icX, locales.SettingsSkillsSelfCheckFailed()
-	case skills.CheckBlocked:
-		color, icon, label = p.amber, icAlert, locales.SettingsSkillsSelfCheckBlocked()
-	}
-	mg.Column(c).Padding(sp2, sp3).Gap(sp2).Radius(rControl).Border(1, p.line).Background(p.bg).FillWidth().Children(func() {
-		mg.Row(c).Gap(8).AlignItems(mg.Start).FillWidth().Children(func() {
-			mg.Icon(c, icon).FontSize(iconSmall).TextColor(color).Margin(2, 0, 0, 0).Shrink(0)
-			mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-				mg.Row(c).Gap(8).AlignItems(mg.Center).Wrap().Children(func() {
-					mg.Text(c, it.Name).FontSize(fsBody).FontWeight(fwSemibold).LineHeight(1.3)
-					mg.Text(c, label).FontSize(fsCaption).TextColor(color)
-				})
-				if it.Summary != "" {
-					mg.Text(c, it.Summary).FontSize(fsCaption).TextColor(p.ink3).LineHeight(1.4).Selectable()
-				}
-				if it.Notes != "" {
-					mg.Text(c, it.Notes).FontSize(fsCaption).TextColor(p.ink3).LineHeight(1.4)
-				}
-			})
-			if status != skills.CheckReady && sc.RunOne != nil && !st.skillCheckBusy {
-				if button(c.Key("recheck-"+it.ID), locales.SettingsSkillsSelfCheckRecheck(), btnOpt{small: true}).Shrink(0).Clicked() {
-					a.recheckSkill(sc, it.ID)
-				}
-			}
-		})
-		if len(it.Blockers) > 0 {
-			mg.Column(c).Gap(sp2).FillWidth().Children(func() {
-				for _, b := range it.Blockers {
-					b := b
-					a.skillBlockerRow(c.Key("blk-"+it.ID+"-"+b.Name), sc, it.ID, b)
-				}
-			})
+func hasEnvFix(blockers []skills.CheckBlocker) bool {
+	for _, b := range blockers {
+		if b.Fix == skills.FixSetEnv {
+			return true
 		}
-	})
+	}
+	return false
 }
 
 func (a *app) skillBlockerRow(c *mg.Context, sc *SkillCheck, skillID string, b skills.CheckBlocker) {
@@ -165,27 +162,32 @@ func (a *app) skillBlockerRow(c *mg.Context, sc *SkillCheck, skillID string, b s
 	}
 	d := st.skillRepair
 	mg.Column(c).Gap(sp1).Padding(sp1, 0, 0, 0).FillWidth().Children(func() {
-		mg.Row(c).Gap(8).AlignItems(mg.Start).Wrap().Children(func() {
-			mg.Text(c, b.Name).FontSize(fsSmall).FontWeight(fwSemibold).LineHeight(1.3)
+		mg.Row(c).Gap(8).AlignItems(mg.Start).FillWidth().Children(func() {
+			mg.Text(c, b.Name).FontSize(fsSmall).FontWeight(fwSemibold).LineHeight(1.3).Shrink(0)
 			mg.Text(c, b.Detail).FontSize(fsCaption).TextColor(p.ink2).LineHeight(1.4).Grow(1).MinWidth(0)
 		})
 		mg.Row(c).Gap(8).AlignItems(mg.Center).Wrap().Children(func() {
 			switch b.Fix {
 			case skills.FixSetEnv:
 				if sc.HostEnvPresent != nil && sc.HostEnvPresent(b.Name) {
-					if button(c.Key("fix-adopt-"+skillID+"-"+b.Name), locales.SettingsSkillsSelfCheckAdoptEnv(), btnOpt{small: true}).Clicked() && sc.ApplyRepair != nil {
+					if button(c.Key("fix-adopt-"+skillID+"-"+b.Name), locales.SettingsSkillsSelfCheckAdoptEnv(), btnOpt{small: true}).Shrink(0).Clicked() && sc.ApplyRepair != nil {
 						if err := sc.ApplyRepair(skills.RepairAction{Type: skills.RepairAdoptHostEnv, Name: b.Name}); err != nil {
 							st.skillCheckNote = err.Error()
 						} else {
-							a.recheckSkill(sc, skillID)
+							a.scheduleSkillCheck(sc, skillID)
 						}
 					}
 				}
-				if button(c.Key("fix-env-"+skillID+"-"+b.Name), locales.SettingsSkillsSelfCheckSetEnv(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
-					d.skillID, d.envName, d.value = skillID, b.Name, ""
+				if button(c.Key("fix-env-"+skillID+"-"+b.Name), locales.SettingsSkillsSelfCheckSetEnv(), btnOpt{small: true, kind: btnPrimary}).Shrink(0).Clicked() {
+					d.skillID, d.envName, d.value, d.global = skillID, b.Name, "", false
+				}
+				if sc.GlobalEnvSet != nil {
+					if button(c.Key("fix-genv-"+skillID+"-"+b.Name), locales.SettingsSkillsSelfCheckSetGlobalEnv(), btnOpt{small: true}).Shrink(0).Clicked() {
+						d.skillID, d.envName, d.value, d.global = skillID, b.Name, "", true
+					}
 				}
 			case skills.FixRunInstall:
-				if button(c.Key("fix-pip-"+skillID+"-"+b.Name), locales.SettingsSkillsSelfCheckInstall(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
+				if button(c.Key("fix-pip-"+skillID+"-"+b.Name), locales.SettingsSkillsSelfCheckInstall(), btnOpt{small: true, kind: btnPrimary}).Shrink(0).Clicked() {
 					d.pipOpen, d.pipPkg, d.skillID = true, b.Name, skillID
 				}
 			case skills.FixCopyInstall:
@@ -195,26 +197,40 @@ func (a *app) skillBlockerRow(c *mg.Context, sc *SkillCheck, skillID string, b s
 				} else if sc.PythonHint != nil && (b.Kind == "python" || b.Name == "python3") {
 					hint = sc.PythonHint()
 				}
-				if button(c.Key("fix-copy-"+skillID+"-"+b.Name), locales.SettingsSkillsSelfCheckCopyStep(), btnOpt{small: true}).Clicked() {
+				if button(c.Key("fix-copy-"+skillID+"-"+b.Name), locales.SettingsSkillsSelfCheckCopyStep(), btnOpt{small: true}).Shrink(0).Clicked() {
 					a.copy(c, hint, locales.SettingsSkillsSelfCheckCopied())
 				} else if b.Kind == "pip" && sc.PipCommand != nil {
-					if button(c.Key("fix-pip-cmd-"+skillID+"-"+b.Name), locales.SettingsSkillsSelfCheckCopyCmd(), btnOpt{small: true}).Clicked() {
+					if button(c.Key("fix-pip-cmd-"+skillID+"-"+b.Name), locales.SettingsSkillsSelfCheckCopyCmd(), btnOpt{small: true}).Shrink(0).Clicked() {
 						a.copy(c, sc.PipCommand(b.Name), locales.SettingsSkillsSelfCheckCopied())
 					}
 				}
 			}
 		})
-		if b.Fix == skills.FixSetEnv && d.skillID == skillID && d.envName == b.Name {
+		envOpen := d.envName == b.Name && (d.global || d.skillID == skillID)
+		if b.Fix == skills.FixSetEnv && envOpen {
 			mg.Column(c).Gap(6).FillWidth().Children(func() {
 				mg.TextInput(c.Key("env-v-"+b.Name), &d.value).Placeholder(b.Name).Password().FillWidth()
 				mg.Row(c).Gap(6).Children(func() {
-					if button(c, locales.SettingsSkillsSelfCheckSave(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
-						if sc.SetEnv != nil {
+					save := locales.SettingsSkillsSelfCheckSave()
+					if d.global {
+						save = locales.SettingsSkillsGlobalEnvSave()
+					}
+					if button(c, save, btnOpt{small: true, kind: btnPrimary}).Clicked() {
+						if d.global {
+							if sc.GlobalEnvSet != nil {
+								if err := sc.GlobalEnvSet(b.Name, d.value); err != nil {
+									st.skillCheckNote = err.Error()
+								} else {
+									d.skillID, d.envName, d.value, d.global = "", "", "", false
+									a.scheduleSkillCheck(sc, skillID)
+								}
+							}
+						} else if sc.SetEnv != nil {
 							if err := sc.SetEnv(skillID, b.Name, d.value); err != nil {
 								st.skillCheckNote = err.Error()
 							} else {
-								d.skillID, d.envName, d.value = "", "", ""
-								a.recheckSkill(sc, skillID)
+								d.skillID, d.envName, d.value, d.global = "", "", "", false
+								a.scheduleSkillCheck(sc, skillID)
 							}
 						}
 					}
@@ -254,20 +270,28 @@ func (a *app) skillRepairDialogs(c *mg.Context, sc *SkillCheck) {
 					st.skillCheckNote = err.Error()
 					return
 				}
-				a.recheckSkill(sc, id)
+				a.scheduleSkillCheck(sc, id)
 			})
 		}()
 	}
 }
 
-func (a *app) recheckSkill(sc *SkillCheck, id string) {
+func (a *app) scheduleSkillCheck(sc *SkillCheck, id string) {
 	if sc == nil || sc.RunOne == nil {
 		return
 	}
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return
+	}
 	st := &a.auto
-	st.skillCheckBusy = true
-	st.skillCheckSeq++
-	seq := st.skillCheckSeq
+	if st.skillChecking == nil {
+		st.skillChecking = map[string]bool{}
+	}
+	if st.skillChecking[id] {
+		return
+	}
+	st.skillChecking[id] = true
 	go func() {
 		ctx := a.ctx
 		if ctx == nil {
@@ -275,71 +299,35 @@ func (a *app) recheckSkill(sc *SkillCheck, id string) {
 		}
 		item, err := sc.RunOne(ctx, id)
 		a.post(func() {
-			if seq != st.skillCheckSeq {
-				return
-			}
-			st.skillCheckBusy = false
+			delete(st.skillChecking, id)
 			if err != nil {
 				st.skillCheckNote = skillCheckErrText(err)
 				return
 			}
-			st.skillCheckLive = sc.Last()
-			_ = item
+			if st.skillItems == nil {
+				st.skillItems = map[string]skills.SkillCheckItem{}
+			}
+			st.skillItems[id] = item
 			st.skillCheckNote = ""
+			status := skills.NormalizeCheckStatus(item.Status)
+			if status != skills.CheckReady && len(item.Blockers) > 0 {
+				if st.skillExpand == nil {
+					st.skillExpand = map[string]bool{}
+				}
+				st.skillExpand[id] = true
+			}
 		})
 	}()
 }
 
-func (a *app) startSkillCheck(sc *SkillCheck) {
-	st := &a.auto
+func (a *app) scheduleAllSkillChecks(sc *SkillCheck) {
 	au := a.opt.Automation
 	if au == nil || au.Skills == nil {
 		return
 	}
-	enabled := 0
 	for _, sk := range au.Skills.List() {
-		if sk.Enabled {
-			enabled++
-		}
+		a.scheduleSkillCheck(sc, sk.ID)
 	}
-	st.skillCheckNote = ""
-	if enabled == 0 {
-		st.skillCheckNote = locales.SettingsSkillsSelfCheckNoneEnabled()
-		return
-	}
-	st.skillCheckBusy = true
-	st.skillCheckSeq++
-	seq := st.skillCheckSeq
-	st.skillCheckLive = skills.CheckReport{}
-	if st.skillRepair == nil {
-		st.skillRepair = &skillRepairDraft{}
-	}
-	go func() {
-		ctx := a.ctx
-		if ctx == nil {
-			ctx = context.Background()
-		}
-		rep, err := sc.Run(ctx, func(item skills.SkillCheckItem) {
-			a.post(func() {
-				if seq != st.skillCheckSeq {
-					return
-				}
-				st.skillCheckLive.Items = append(st.skillCheckLive.Items, item)
-			})
-		})
-		a.post(func() {
-			if seq != st.skillCheckSeq {
-				return
-			}
-			st.skillCheckBusy = false
-			if err != nil {
-				st.skillCheckNote = skillCheckErrText(err)
-				return
-			}
-			st.skillCheckLive = rep
-			st.skillCheckNote = ""
-		})
-	}()
 }
 
 func skillCheckErrText(err error) string {

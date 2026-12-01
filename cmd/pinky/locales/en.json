@@ -13400,6 +13400,18 @@
   "@settingsSkillsSelfCheckRecheck": {
     "description": "Re-run readiness for one skill."
   },
+  "settingsSkillsSelfCheckShowFixes": "What's missing",
+  "@settingsSkillsSelfCheckShowFixes": {
+    "description": "Expand inline fixes for a blocked skill on Settings › Automation."
+  },
+  "settingsSkillsSelfCheckHideFixes": "Hide fixes",
+  "@settingsSkillsSelfCheckHideFixes": {
+    "description": "Collapse inline skill readiness fixes."
+  },
+  "settingsSkillsSelfCheckSetGlobalEnv": "Set global variable",
+  "@settingsSkillsSelfCheckSetGlobalEnv": {
+    "description": "Save an env var in skill-global-env.json from a blocker row."
+  },
   "settingsSkillsSelfCheckSetEnv": "Set variable",
   "@settingsSkillsSelfCheckSetEnv": {
     "description": "Open env var repair for a blocked skill."

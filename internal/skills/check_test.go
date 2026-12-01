@@ -76,6 +76,41 @@ func TestCheckerNoEnabled(t *testing.T) {
 	}
 }
 
+func TestCheckSkillWhenDisabled(t *testing.T) {
+	dir := t.TempDir()
+	skillDir := filepath.Join(dir, "demo-skill")
+	if err := os.MkdirAll(skillDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	body := "---\nname: Demo\ndescription: d\n---\nbody\n"
+	if err := os.WriteFile(filepath.Join(skillDir, "SKILL.md"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	lib, err := Open(filepath.Join(dir, "skills.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := lib.Import(skillDir); err != nil {
+		t.Fatal(err)
+	}
+	var id string
+	for _, sk := range lib.List() {
+		id = sk.ID
+	}
+	if id == "" {
+		t.Fatal("no skill")
+	}
+	_ = lib.SetEnabled(id, false)
+	c := &Checker{}
+	item, err := c.CheckSkill(context.Background(), lib, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if item.ID != id {
+		t.Fatalf("%+v", item)
+	}
+}
+
 func TestMergeRequirementsJSON(t *testing.T) {
 	req := MergeRequirementsJSON(SkillRequirements{}, `{"bins":["adb"],"env":["X"],"python":true}`)
 	if len(req.Bins) != 1 || !req.NeedsPy || len(req.Env) != 1 {
