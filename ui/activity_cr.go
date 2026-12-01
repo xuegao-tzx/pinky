@@ -2,7 +2,7 @@ package ui
 
 import (
 	"fmt"
-	"time"
+	"strings"
 
 	mg "github.com/egoist/mygo/ui"
 
@@ -32,14 +32,24 @@ func (a *app) activityCrList(c *mg.Context) {
 		emptyWell(c, icHistory, locales.ActivityCrEmpty(), nil)
 		return
 	}
+	now := c.Now()
+	group := ""
 	for _, run := range runs {
 		run := run
+		if g := dayLabel(run.At, now); g != group {
+			group = g
+			pad := float32(sp4)
+			if group == dayLabel(runs[0].At, now) {
+				pad = sp1
+			}
+			mg.Text(c, group).FontSize(fsCaption).FontWeight(fwSemibold).TextColor(p.ink3).Padding(pad, rowInset, 6, rowInset)
+		}
 		title := fmt.Sprintf("!%d", run.MRIID)
-		sub := run.At.Format("2006-01-02 15:04")
+		sub := strings.Join(nonBlank(run.At.Format("15:04")), " · ")
 		for _, proj := range projects {
 			if proj.ID == run.ProjectID {
 				title = proj.Project + " · !" + fmt.Sprint(run.MRIID)
-				sub = proj.BaseURL + " · " + sub
+				sub = strings.Join(nonBlank(proj.BaseURL, run.At.Format("15:04")), " · ")
 				break
 			}
 		}
@@ -112,7 +122,8 @@ func (a *app) activityCrDetail(c *mg.Context) {
 		}
 	}
 	mg.Text(c, fmt.Sprintf("%s · !%d", projName, run.MRIID)).FontSize(fsHeadline).FontWeight(fwSemibold)
-	mg.Text(c, run.At.Format(time.RFC3339)).FontSize(fsCaption).TextColor(p.ink3)
+	when := dayLabel(run.At, c.Now()) + " " + run.At.Format("15:04")
+	mg.Text(c, when).FontSize(fsCaption).TextColor(p.ink3)
 	if st.crDetail == "overview" {
 		mg.Text(c, run.Summary).FontSize(fsSmall).TextColor(p.ink2)
 		if pub := reports.PublicReportURL(run.ReportURL); pub != "" {

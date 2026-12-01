@@ -94,6 +94,18 @@ func (c *Checker) CheckOne(ctx context.Context, lib *Library, id string) (SkillC
 	return c.checkOne(ctx, lib, sk), nil
 }
 
+// CheckSkill runs readiness for one skill whether it is enabled or not.
+func (c *Checker) CheckSkill(ctx context.Context, lib *Library, id string) (SkillCheckItem, error) {
+	if lib == nil {
+		return SkillCheckItem{}, fmt.Errorf("skills: no library")
+	}
+	sk, err := lib.get(id)
+	if err != nil {
+		return SkillCheckItem{}, err
+	}
+	return c.checkOne(ctx, lib, sk), nil
+}
+
 func enabledSkills(lib *Library) []Skill {
 	var out []Skill
 	for _, s := range lib.List() {

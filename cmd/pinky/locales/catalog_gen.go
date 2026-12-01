@@ -36777,6 +36777,54 @@ func (msgs Messages) SettingsSkillsSelfCheckRecheck() string {
 	return Catalog.Format(msgs.locale, "settingsSkillsSelfCheckRecheck", nil)
 }
 
+// SettingsSkillsSelfCheckShowFixes says "What's missing"
+// in the language the app shows.
+//
+// Expand inline fixes for a blocked skill on Settings › Automation.
+func SettingsSkillsSelfCheckShowFixes() string {
+	return In(i18n.Locale()).SettingsSkillsSelfCheckShowFixes()
+}
+
+// SettingsSkillsSelfCheckShowFixes says "What's missing"
+// in the language of msgs.
+//
+// Expand inline fixes for a blocked skill on Settings › Automation.
+func (msgs Messages) SettingsSkillsSelfCheckShowFixes() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsSelfCheckShowFixes", nil)
+}
+
+// SettingsSkillsSelfCheckHideFixes says "Hide fixes"
+// in the language the app shows.
+//
+// Collapse inline skill readiness fixes.
+func SettingsSkillsSelfCheckHideFixes() string {
+	return In(i18n.Locale()).SettingsSkillsSelfCheckHideFixes()
+}
+
+// SettingsSkillsSelfCheckHideFixes says "Hide fixes"
+// in the language of msgs.
+//
+// Collapse inline skill readiness fixes.
+func (msgs Messages) SettingsSkillsSelfCheckHideFixes() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsSelfCheckHideFixes", nil)
+}
+
+// SettingsSkillsSelfCheckSetGlobalEnv says "Set global variable"
+// in the language the app shows.
+//
+// Save an env var in skill-global-env.json from a blocker row.
+func SettingsSkillsSelfCheckSetGlobalEnv() string {
+	return In(i18n.Locale()).SettingsSkillsSelfCheckSetGlobalEnv()
+}
+
+// SettingsSkillsSelfCheckSetGlobalEnv says "Set global variable"
+// in the language of msgs.
+//
+// Save an env var in skill-global-env.json from a blocker row.
+func (msgs Messages) SettingsSkillsSelfCheckSetGlobalEnv() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsSelfCheckSetGlobalEnv", nil)
+}
+
 // SettingsSkillsSelfCheckSetEnv says "Set variable"
 // in the language the app shows.
 //

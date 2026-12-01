@@ -8,6 +8,27 @@ import (
 	"testing"
 )
 
+func TestCheckStoreUpsertItemConcurrent(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "skill-check.json")
+	st, err := OpenCheckStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{}, 2)
+	save := func(id, status string) {
+		_ = st.UpsertItem(SkillCheckItem{ID: id, Name: id, Status: status}, "en")
+		done <- struct{}{}
+	}
+	go save("a", CheckReady)
+	go save("b", CheckBlocked)
+	<-done
+	<-done
+	got := st.Last()
+	if len(got.Items) != 2 {
+		t.Fatalf("%+v", got.Items)
+	}
+}
+
 func TestCheckReportRoundTrip(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "skill-check.json")
 	st, err := OpenCheckStore(path)
@@ -73,6 +94,41 @@ func TestCheckerNoEnabled(t *testing.T) {
 	c := &Checker{}
 	if _, err := c.Run(context.Background(), lib, nil); err != ErrNoEnabledSkills {
 		t.Fatal(err)
+	}
+}
+
+func TestCheckSkillWhenDisabled(t *testing.T) {
+	dir := t.TempDir()
+	skillDir := filepath.Join(dir, "demo-skill")
+	if err := os.MkdirAll(skillDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	body := "---\nname: Demo\ndescription: d\n---\nbody\n"
+	if err := os.WriteFile(filepath.Join(skillDir, "SKILL.md"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	lib, err := Open(filepath.Join(dir, "skills.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := lib.Import(skillDir); err != nil {
+		t.Fatal(err)
+	}
+	var id string
+	for _, sk := range lib.List() {
+		id = sk.ID
+	}
+	if id == "" {
+		t.Fatal("no skill")
+	}
+	_ = lib.SetEnabled(id, false)
+	c := &Checker{}
+	item, err := c.CheckSkill(context.Background(), lib, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if item.ID != id {
+		t.Fatalf("%+v", item)
 	}
 }
 

@@ -26,8 +26,9 @@ type skillCheckService struct {
 	usage   *pilot.Usage
 	askCfg  func() (ui.Settings, bool)
 
-	mu      sync.Mutex
-	running bool
+	mu         sync.Mutex
+	runningAll bool
+	runningOne map[string]bool
 }
 
 func attachSkillEnv(lib *skills.Library, dataDir string, log *slog.Logger) (*skills.EnvStore, *skills.GlobalEnvStore, *skills.EnvSources) {
@@ -186,20 +187,19 @@ func (s *skillCheckService) uiHooks() *ui.SkillCheck {
 
 func (s *skillCheckService) runAll(ctx context.Context, onItem func(skills.SkillCheckItem)) (skills.CheckReport, error) {
 	s.mu.Lock()
-	if s.running {
+	if s.runningAll || len(s.runningOne) > 0 {
 		s.mu.Unlock()
 		return skills.CheckReport{}, skills.ErrCheckBusy
 	}
-	s.running = true
+	s.runningAll = true
 	s.mu.Unlock()
 	defer func() {
 		s.mu.Lock()
-		s.running = false
+		s.runningAll = false
 		s.mu.Unlock()
 	}()
-	s.checker.Locale = string(i18n.Locale())
-	s.checker.UseModel = s.modelOK()
-	rep, err := s.checker.Run(ctx, s.lib, onItem)
+	chk := s.checkerForRun()
+	rep, err := chk.Run(ctx, s.lib, onItem)
 	if err != nil {
 		return rep, err
 	}
@@ -209,41 +209,41 @@ func (s *skillCheckService) runAll(ctx context.Context, onItem func(skills.Skill
 	return rep, nil
 }
 
+func (s *skillCheckService) checkerForRun() skills.Checker {
+	chk := s.checker
+	chk.Locale = string(i18n.Locale())
+	chk.UseModel = s.modelOK()
+	return chk
+}
+
 func (s *skillCheckService) runOne(ctx context.Context, id string) (skills.SkillCheckItem, error) {
+	id = strings.TrimSpace(id)
 	s.mu.Lock()
-	if s.running {
+	if s.runningAll {
 		s.mu.Unlock()
 		return skills.SkillCheckItem{}, skills.ErrCheckBusy
 	}
-	s.running = true
+	if s.runningOne == nil {
+		s.runningOne = map[string]bool{}
+	}
+	if s.runningOne[id] {
+		s.mu.Unlock()
+		return skills.SkillCheckItem{}, skills.ErrCheckBusy
+	}
+	s.runningOne[id] = true
 	s.mu.Unlock()
 	defer func() {
 		s.mu.Lock()
-		s.running = false
+		delete(s.runningOne, id)
 		s.mu.Unlock()
 	}()
-	s.checker.Locale = string(i18n.Locale())
-	s.checker.UseModel = s.modelOK()
-	item, err := s.checker.CheckOne(ctx, s.lib, id)
+	chk := s.checkerForRun()
+	item, err := chk.CheckSkill(ctx, s.lib, id)
 	if err != nil {
 		return item, err
 	}
 	if s.store != nil {
-		rep := s.store.Last()
-		rep.At = time.Now().UTC()
-		found := false
-		for i := range rep.Items {
-			if rep.Items[i].ID == id {
-				rep.Items[i] = item
-				found = true
-				break
-			}
-		}
-		if !found {
-			rep.Items = append(rep.Items, item)
-		}
-		rep.Summary = skills.SummarizeCheck(rep.Items, s.checker.Locale)
-		_ = s.store.Save(rep)
+		_ = s.store.UpsertItem(item, chk.Locale)
 	}
 	return item, nil
 }
