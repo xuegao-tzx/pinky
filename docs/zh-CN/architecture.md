@@ -53,13 +53,13 @@ flowchart TB
 
 | 工具 | 谁用 | 做什么 |
 | --- | --- | --- |
-| `phone_*` | 外部 Agent；应用内模型只用其中一部分 | 连接、读屏、点按、文件、安装应用 |
+| `phone_*` | 外部 Agent；应用内模型只用其中一部分 | 连接、读屏、点按、文件、安装应用（应用内模型有 `phone_files`、`phone_app`，没有连接/释放与设备日志） |
 | `skill_list` / `skill_read` / `skill_run` | 两边 | 列出、阅读、在 Skill 副本目录里执行命令 |
 | `webview_*` | 两边，但要有窗口 | 操作内嵌浏览器 |
 | `open_app_route` | 手机任务 | 按「设置 › 自动化」里的预设打开深链，不另问审批 |
 | `run_agent_task` 及 `agent_task_status` / `wait` / `cancel` | 外部 Agent | 把一段自然语言交给应用内模型。模型自己看不到这组工具，避免再交一次 |
 
-应用内模型通过内存里的 MCP 会话调用工具。它**拿不到** `phone_connect`、`phone_release`（runner 自己调用）、`phone_app`、`phone_files`、`phone_device`、`phone_logs`，也拿不到 `phone_task_*` 和 `run_agent_task`。所以「把构建装到手机上」是外部 Agent 的 `phone_files` + `phone_app`，不是「交给 Pinky」自己的工具。
+应用内模型通过内存里的 MCP 会话调用工具。它**拿不到** `phone_connect`、`phone_release`（runner 自己调用）、`phone_device`、`phone_logs`，也拿不到 `phone_task_*` 和 `run_agent_task`。它有 `phone_files` 和 `phone_app`，用来同步文件、安装/卸载/停止应用，包括自动化测试里装构建。
 
 纯桌面审查再滤一层：只留 `skill_*`、`webview_*`、结束任务用的 `finish`，以及可选的 `remember`。系统提示会写明不要调用任何 `phone_*`。
 

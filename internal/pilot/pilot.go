@@ -885,10 +885,9 @@ var firstReadRetry = time.Second
 
 // The tools of the MCP server the model does not get: phone_connect and
 // phone_release, which the runner calls itself, and those a simple task
-// on a phone it already holds does not need.
+// on a phone it already holds does not need for navigation and logging.
 var leftOut = map[string]bool{
-	"phone_connect": true, "phone_release": true, "phone_app": true, "phone_device": true,
-	"phone_files": true, "phone_logs": true,
+	"phone_connect": true, "phone_release": true, "phone_device": true, "phone_logs": true,
 	// Pinky's own agent hands no task to itself.
 	"phone_task_run": true, "phone_task_status": true, "phone_task_wait": true, "phone_task_cancel": true,
 	"phone_task_list": true, "phone_task_steer": true,

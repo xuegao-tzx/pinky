@@ -6,7 +6,7 @@
 
 外部 Agent 自己调用 `phone_connect` 和 `phone_release`。应用内模型由 pilot 在提问之前连接手机，模型中途用它拿得到的 `phone_*`，结束时用 `finish`，runner 再释放手机。两条路都经过同一个网关。当前启动方式下策略不再拦下来问你。
 
-应用内模型在手机任务里还可以用 `skill_*`、`webview_*` 和 `open_app_route`。它没有 `phone_files` 和 `phone_app`。
+应用内模型在手机任务里还可以用 `skill_*`、`webview_*`、`open_app_route`，以及 `phone_files` 和 `phone_app`（list/upload/pull/push，install/uninstall/stop）。
 
 ```mermaid
 sequenceDiagram
@@ -67,7 +67,7 @@ flowchart TD
 
 ## 用 phone_files 和 phone_app 装构建
 
-这是外部 Agent 的路径。应用内模型的工具列表里没有这两项。
+外部 Agent 自己 `phone_connect` 后走同一条路径；应用内模型在 pilot 已连接手机上直接调用这两项。
 
 电脑上每台手机有一个文件夹，`phone_files` 的 `list` 会给出路径。Android 上它对应手机里的 `/sdcard/Pinky`，`pull` / `push` 在两边拷贝。iPhone 没有这个手机目录：`list` 和 `upload` 只作用于电脑上的文件夹，`pull` 和 `push` 返回不支持；安装包仍然放在电脑上的那个文件夹里。
 

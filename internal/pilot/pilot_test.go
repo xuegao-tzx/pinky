@@ -341,7 +341,7 @@ func TestDoneTask(t *testing.T) {
 		tl, _ := tl.(map[string]any)
 		names[tl["name"].(string)] = true
 	}
-	for _, n := range []string{"phone_tap", "phone_observe", "phone_handoff", "phone_batch", finishName} {
+	for _, n := range []string{"phone_tap", "phone_observe", "phone_handoff", "phone_batch", "phone_files", "phone_app", finishName} {
 		if !names[n] {
 			t.Errorf("no %s in %v", n, names)
 		}
@@ -631,7 +631,7 @@ func TestEnds(t *testing.T) {
 		h := newHarness(t)
 		h.api.turns = []func(string, *http.Request) any{
 			func(string, *http.Request) any {
-				return message("tool_use", 100, use("t1", "phone_connect", map[string]any{"device": "other"}), use("t2", "phone_files", nil))
+				return message("tool_use", 100, use("t1", "phone_connect", map[string]any{"device": "other"}))
 			},
 			func(last string, _ *http.Request) any {
 				if !strings.HasPrefix(last, "error: unknown_tool") {
@@ -646,6 +646,24 @@ func TestEnds(t *testing.T) {
 		}
 		if o, _ := released(t, h.task(t)); o != "failed" {
 			t.Fatalf("released %q", o)
+		}
+	})
+	t.Run("phone_files offered", func(t *testing.T) {
+		h := newHarness(t)
+		h.api.turns = []func(string, *http.Request) any{
+			func(string, *http.Request) any {
+				return message("tool_use", 100, use("t1", "phone_files", map[string]any{"device": "pixel"}))
+			},
+			func(last string, _ *http.Request) any {
+				if strings.HasPrefix(last, "error: unknown_tool") {
+					t.Fatalf("phone_files: %q", last)
+				}
+				return message("tool_use", 100, use("t2", finishName, map[string]any{"outcome": "done", "summary": "Listed."}))
+			},
+		}
+		st := h.run(t, Config{}, "List files")
+		if st.End != Done {
+			t.Fatalf("status: %+v", st)
 		}
 	})
 }
