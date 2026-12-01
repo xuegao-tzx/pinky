@@ -328,7 +328,7 @@ func ProbeReadiness(skillID string, sk Skill, body string, req SkillRequirements
 
 func findPython() string {
 	for _, name := range []string{"python3", "python"} {
-		if p, err := execLookPath(name); err == nil {
+		if p, err := skillLookPath(name); err == nil {
 			return p
 		}
 	}

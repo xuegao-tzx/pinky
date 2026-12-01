@@ -229,6 +229,18 @@ func settingRow(c *mg.Context, title, desc string, last bool, control func()) {
 	})
 }
 
+// settingBlock is a full-width settings section: heading and content stack
+// vertically so copy and lists are not squeezed beside a narrow label column.
+func settingBlock(c *mg.Context, title, desc string, last bool, content func()) {
+	r := groupRow(c, mg.Column(c).Gap(sp2).FillWidth(), last)
+	r.Children(func() {
+		rowWords(c, mg.Column(c).FillWidth().Grow(1).MinWidth(0), title, desc)
+		if content != nil {
+			mg.Column(c).FillWidth().Grow(1).MinWidth(0).Children(content)
+		}
+	})
+}
+
 func (a *app) settingsSafety(c *mg.Context) {
 	p := pal(c)
 	st := &a.settings

@@ -8,6 +8,7 @@
 // true, and requires_files. When these are absent, conservative heuristics
 // and an optional Ask Pinky pass infer runtime needs. Values the person sets
 // from the check UI are stored in skill-env.json beside skills.json.
+// Global values live in skill-global-env.json; both are in portable backup.
 package skills
 
 import (
@@ -56,6 +57,8 @@ type Library struct {
 	disabled  map[string]bool
 	skills    []Skill
 	env       *EnvStore
+	globalEnv *GlobalEnvStore
+	envSrc    *EnvSources
 }
 
 type importRec struct {

@@ -54,17 +54,17 @@ func (a *app) activityCrList(c *mg.Context) {
 		if row.Clicked() && !st.pickMode {
 			st.crSel, st.crDetail = run.ID, "overview"
 		}
-		if st.pickMode {
-			if st.picked == nil {
-				st.picked = map[string]bool{}
-			}
-			deletable := gitlabhook.RunDeletable(run)
-			picked := st.picked[run.ID]
-			if mg.Checkbox(c.Key("cr-pick-"+run.ID), &picked, "").Disabled(!deletable).Changed() {
-				st.picked[run.ID] = picked && deletable
-			}
-		}
 		row.Children(func() {
+			if st.pickMode {
+				if st.picked == nil {
+					st.picked = map[string]bool{}
+				}
+				deletable := gitlabhook.RunDeletable(run)
+				picked := st.picked[run.ID]
+				if mg.Checkbox(c.Key("cr-pick-"+run.ID), &picked, "").Disabled(!deletable).Shrink(0).Changed() {
+					st.picked[run.ID] = picked && deletable
+				}
+			}
 			mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
 				mg.Text(c, title).FontSize(fsBody).FontWeight(fwSemibold).SingleLine()
 				mg.Text(c, sub).FontSize(fsCaption).TextColor(p.ink2).SingleLine()

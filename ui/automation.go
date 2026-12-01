@@ -41,6 +41,28 @@ type automationState struct {
 	skillCheckSeq                     int
 	skillCheckLive                    skills.CheckReport
 	skillRepair                       *skillRepairDraft
+	skillGlobal                       *skillGlobalDraft
+	skillRepairChat                   *skillRepairChatState
+}
+
+type skillGlobalDraft struct {
+	name  string
+	value string
+}
+
+type skillRepairChatState struct {
+	open    bool
+	busy    bool
+	draft   string
+	lines   []SkillRepairChatLine
+	actions []skills.RepairAction
+	pending []skills.RepairAction
+}
+
+// SkillRepairChatLine is one message in the repair assistant.
+type SkillRepairChatLine struct {
+	Role string
+	Text string
 }
 
 type protoDraft struct {
@@ -108,7 +130,10 @@ func (a *app) settingsAutomation(c *mg.Context) {
 		})
 		if au.SkillCheck != nil {
 			group(c).Children(func() {
-				settingRow(c, locales.SettingsSkillsSelfCheck(), locales.SettingsSkillsSelfCheckDesc(), true, func() {
+				settingBlock(c, locales.SettingsSkillsGlobalEnvHeading(), locales.SettingsSkillsGlobalEnvDesc(), true, func() {
+					a.settingsSkillGlobalEnv(c, au.SkillCheck)
+				})
+				settingBlock(c, locales.SettingsSkillsSelfCheck(), locales.SettingsSkillsSelfCheckDesc(), true, func() {
 					a.settingsSkillCheck(c, au)
 				})
 			})

@@ -36987,6 +36987,386 @@ func (msgs Messages) SettingsSkillsSelfCheckFailed() string {
 	return Catalog.Format(msgs.locale, "settingsSkillsSelfCheckFailed", nil)
 }
 
+// SettingsSkillsGlobalEnvHeading says "Skill environment"
+// in the language the app shows.
+//
+// Settings › Automation: global env vars for all skills.
+func SettingsSkillsGlobalEnvHeading() string {
+	return In(i18n.Locale()).SettingsSkillsGlobalEnvHeading()
+}
+
+// SettingsSkillsGlobalEnvHeading says "Skill environment"
+// in the language of msgs.
+//
+// Settings › Automation: global env vars for all skills.
+func (msgs Messages) SettingsSkillsGlobalEnvHeading() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsGlobalEnvHeading", nil)
+}
+
+// SettingsSkillsGlobalEnvDesc says "Variables here apply to every skill readiness check and skill_run, unless your login shell or a per-skill override al…"
+// in the language the app shows.
+//
+// Explains global skill env in Automation settings.
+func SettingsSkillsGlobalEnvDesc() string { return In(i18n.Locale()).SettingsSkillsGlobalEnvDesc() }
+
+// SettingsSkillsGlobalEnvDesc says "Variables here apply to every skill readiness check and skill_run, unless your login shell or a per-skill override al…"
+// in the language of msgs.
+//
+// Explains global skill env in Automation settings.
+func (msgs Messages) SettingsSkillsGlobalEnvDesc() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsGlobalEnvDesc", nil)
+}
+
+// SettingsSkillsGlobalEnvEmpty says "No saved variables yet."
+// in the language the app shows.
+//
+// Global skill env list empty.
+func SettingsSkillsGlobalEnvEmpty() string { return In(i18n.Locale()).SettingsSkillsGlobalEnvEmpty() }
+
+// SettingsSkillsGlobalEnvEmpty says "No saved variables yet."
+// in the language of msgs.
+//
+// Global skill env list empty.
+func (msgs Messages) SettingsSkillsGlobalEnvEmpty() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsGlobalEnvEmpty", nil)
+}
+
+// SettingsSkillsGlobalEnvName says "Variable name"
+// in the language the app shows.
+//
+// Label for global env var name field.
+func SettingsSkillsGlobalEnvName() string { return In(i18n.Locale()).SettingsSkillsGlobalEnvName() }
+
+// SettingsSkillsGlobalEnvName says "Variable name"
+// in the language of msgs.
+//
+// Label for global env var name field.
+func (msgs Messages) SettingsSkillsGlobalEnvName() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsGlobalEnvName", nil)
+}
+
+// SettingsSkillsGlobalEnvValue says "Value"
+// in the language the app shows.
+//
+// Label for global env var value field.
+func SettingsSkillsGlobalEnvValue() string { return In(i18n.Locale()).SettingsSkillsGlobalEnvValue() }
+
+// SettingsSkillsGlobalEnvValue says "Value"
+// in the language of msgs.
+//
+// Label for global env var value field.
+func (msgs Messages) SettingsSkillsGlobalEnvValue() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsGlobalEnvValue", nil)
+}
+
+// SettingsSkillsGlobalEnvSave says "Save variable"
+// in the language the app shows.
+//
+// Save global skill env var.
+func SettingsSkillsGlobalEnvSave() string { return In(i18n.Locale()).SettingsSkillsGlobalEnvSave() }
+
+// SettingsSkillsGlobalEnvSave says "Save variable"
+// in the language of msgs.
+//
+// Save global skill env var.
+func (msgs Messages) SettingsSkillsGlobalEnvSave() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsGlobalEnvSave", nil)
+}
+
+// SettingsSkillsGlobalEnvRemove says "Remove"
+// in the language the app shows.
+//
+// Delete saved global skill env var.
+func SettingsSkillsGlobalEnvRemove() string { return In(i18n.Locale()).SettingsSkillsGlobalEnvRemove() }
+
+// SettingsSkillsGlobalEnvRemove says "Remove"
+// in the language of msgs.
+//
+// Delete saved global skill env var.
+func (msgs Messages) SettingsSkillsGlobalEnvRemove() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsGlobalEnvRemove", nil)
+}
+
+// SettingsSkillsGlobalEnvNameRequired says "Enter a variable name."
+// in the language the app shows.
+//
+// Validation when global env name empty.
+func SettingsSkillsGlobalEnvNameRequired() string {
+	return In(i18n.Locale()).SettingsSkillsGlobalEnvNameRequired()
+}
+
+// SettingsSkillsGlobalEnvNameRequired says "Enter a variable name."
+// in the language of msgs.
+//
+// Validation when global env name empty.
+func (msgs Messages) SettingsSkillsGlobalEnvNameRequired() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsGlobalEnvNameRequired", nil)
+}
+
+// SettingsSkillsGlobalEnvAdopt says "Use login-shell value"
+// in the language the app shows.
+//
+// Copy var from login shell without showing it.
+func SettingsSkillsGlobalEnvAdopt() string { return In(i18n.Locale()).SettingsSkillsGlobalEnvAdopt() }
+
+// SettingsSkillsGlobalEnvAdopt says "Use login-shell value"
+// in the language of msgs.
+//
+// Copy var from login shell without showing it.
+func (msgs Messages) SettingsSkillsGlobalEnvAdopt() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsGlobalEnvAdopt", nil)
+}
+
+// SettingsSkillsGlobalEnvAdopted says "Saved {name} from your login environment."
+// in the language the app shows.
+//
+// Toast after adopting login env var.
+func SettingsSkillsGlobalEnvAdopted(name string) string {
+	return In(i18n.Locale()).SettingsSkillsGlobalEnvAdopted(name)
+}
+
+// SettingsSkillsGlobalEnvAdopted says "Saved {name} from your login environment."
+// in the language of msgs.
+//
+// Toast after adopting login env var.
+func (msgs Messages) SettingsSkillsGlobalEnvAdopted(name string) string {
+	return Catalog.Format(msgs.locale, "settingsSkillsGlobalEnvAdopted", map[string]any{"name": name})
+}
+
+// SettingsSkillsSelfCheckAdoptEnv says "Use login-shell value"
+// in the language the app shows.
+//
+// Adopt env var from login shell on readiness card.
+func SettingsSkillsSelfCheckAdoptEnv() string {
+	return In(i18n.Locale()).SettingsSkillsSelfCheckAdoptEnv()
+}
+
+// SettingsSkillsSelfCheckAdoptEnv says "Use login-shell value"
+// in the language of msgs.
+//
+// Adopt env var from login shell on readiness card.
+func (msgs Messages) SettingsSkillsSelfCheckAdoptEnv() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsSelfCheckAdoptEnv", nil)
+}
+
+// SettingsSkillsSelfCheckNodeHint says "Install Node.js from https://nodejs.org/ or with Homebrew: brew install node"
+// in the language the app shows.
+//
+// Copyable hint when node is missing.
+func SettingsSkillsSelfCheckNodeHint() string {
+	return In(i18n.Locale()).SettingsSkillsSelfCheckNodeHint()
+}
+
+// SettingsSkillsSelfCheckNodeHint says "Install Node.js from https://nodejs.org/ or with Homebrew: brew install node"
+// in the language of msgs.
+//
+// Copyable hint when node is missing.
+func (msgs Messages) SettingsSkillsSelfCheckNodeHint() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsSelfCheckNodeHint", nil)
+}
+
+// SettingsSkillsRepairChatHeading says "Repair with Ask Pinky"
+// in the language the app shows.
+//
+// Skill readiness repair chat section title.
+func SettingsSkillsRepairChatHeading() string {
+	return In(i18n.Locale()).SettingsSkillsRepairChatHeading()
+}
+
+// SettingsSkillsRepairChatHeading says "Repair with Ask Pinky"
+// in the language of msgs.
+//
+// Skill readiness repair chat section title.
+func (msgs Messages) SettingsSkillsRepairChatHeading() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsRepairChatHeading", nil)
+}
+
+// SettingsSkillsRepairChatDesc says "Talk through blockers with your Ask Pinky model. It can suggest safe fixes (env vars, pip with confirmation, install …"
+// in the language the app shows.
+//
+// Repair chat section description.
+func SettingsSkillsRepairChatDesc() string { return In(i18n.Locale()).SettingsSkillsRepairChatDesc() }
+
+// SettingsSkillsRepairChatDesc says "Talk through blockers with your Ask Pinky model. It can suggest safe fixes (env vars, pip with confirmation, install …"
+// in the language of msgs.
+//
+// Repair chat section description.
+func (msgs Messages) SettingsSkillsRepairChatDesc() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsRepairChatDesc", nil)
+}
+
+// SettingsSkillsRepairChatYou says "You"
+// in the language the app shows.
+//
+// Repair chat user label.
+func SettingsSkillsRepairChatYou() string { return In(i18n.Locale()).SettingsSkillsRepairChatYou() }
+
+// SettingsSkillsRepairChatYou says "You"
+// in the language of msgs.
+//
+// Repair chat user label.
+func (msgs Messages) SettingsSkillsRepairChatYou() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsRepairChatYou", nil)
+}
+
+// SettingsSkillsRepairChatAssistant says "Ask Pinky"
+// in the language the app shows.
+//
+// Repair chat assistant label.
+func SettingsSkillsRepairChatAssistant() string {
+	return In(i18n.Locale()).SettingsSkillsRepairChatAssistant()
+}
+
+// SettingsSkillsRepairChatAssistant says "Ask Pinky"
+// in the language of msgs.
+//
+// Repair chat assistant label.
+func (msgs Messages) SettingsSkillsRepairChatAssistant() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsRepairChatAssistant", nil)
+}
+
+// SettingsSkillsRepairChatSuggested says "Suggested actions"
+// in the language the app shows.
+//
+// Label above repair action buttons.
+func SettingsSkillsRepairChatSuggested() string {
+	return In(i18n.Locale()).SettingsSkillsRepairChatSuggested()
+}
+
+// SettingsSkillsRepairChatSuggested says "Suggested actions"
+// in the language of msgs.
+//
+// Label above repair action buttons.
+func (msgs Messages) SettingsSkillsRepairChatSuggested() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsRepairChatSuggested", nil)
+}
+
+// SettingsSkillsRepairChatDismiss says "Dismiss"
+// in the language the app shows.
+//
+// Hide suggested repair actions.
+func SettingsSkillsRepairChatDismiss() string {
+	return In(i18n.Locale()).SettingsSkillsRepairChatDismiss()
+}
+
+// SettingsSkillsRepairChatDismiss says "Dismiss"
+// in the language of msgs.
+//
+// Hide suggested repair actions.
+func (msgs Messages) SettingsSkillsRepairChatDismiss() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsRepairChatDismiss", nil)
+}
+
+// SettingsSkillsRepairChatPlaceholder says "Describe what you want to fix…"
+// in the language the app shows.
+//
+// Repair chat input placeholder.
+func SettingsSkillsRepairChatPlaceholder() string {
+	return In(i18n.Locale()).SettingsSkillsRepairChatPlaceholder()
+}
+
+// SettingsSkillsRepairChatPlaceholder says "Describe what you want to fix…"
+// in the language of msgs.
+//
+// Repair chat input placeholder.
+func (msgs Messages) SettingsSkillsRepairChatPlaceholder() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsRepairChatPlaceholder", nil)
+}
+
+// SettingsSkillsRepairChatSend says "Send"
+// in the language the app shows.
+//
+// Send repair chat message.
+func SettingsSkillsRepairChatSend() string { return In(i18n.Locale()).SettingsSkillsRepairChatSend() }
+
+// SettingsSkillsRepairChatSend says "Send"
+// in the language of msgs.
+//
+// Send repair chat message.
+func (msgs Messages) SettingsSkillsRepairChatSend() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsRepairChatSend", nil)
+}
+
+// SettingsSkillsRepairActionAdopt says "Save {name} from login environment"
+// in the language the app shows.
+//
+// Repair action button: adopt host env.
+func SettingsSkillsRepairActionAdopt(name string) string {
+	return In(i18n.Locale()).SettingsSkillsRepairActionAdopt(name)
+}
+
+// SettingsSkillsRepairActionAdopt says "Save {name} from login environment"
+// in the language of msgs.
+//
+// Repair action button: adopt host env.
+func (msgs Messages) SettingsSkillsRepairActionAdopt(name string) string {
+	return Catalog.Format(msgs.locale, "settingsSkillsRepairActionAdopt", map[string]any{"name": name})
+}
+
+// SettingsSkillsRepairActionSetGlobal says "Set global {name}"
+// in the language the app shows.
+//
+// Repair action: set global env.
+func SettingsSkillsRepairActionSetGlobal(name string) string {
+	return In(i18n.Locale()).SettingsSkillsRepairActionSetGlobal(name)
+}
+
+// SettingsSkillsRepairActionSetGlobal says "Set global {name}"
+// in the language of msgs.
+//
+// Repair action: set global env.
+func (msgs Messages) SettingsSkillsRepairActionSetGlobal(name string) string {
+	return Catalog.Format(msgs.locale, "settingsSkillsRepairActionSetGlobal", map[string]any{"name": name})
+}
+
+// SettingsSkillsRepairActionSetSkill says "Set {name} for {skillID}"
+// in the language the app shows.
+//
+// Repair action: per-skill env.
+func SettingsSkillsRepairActionSetSkill(name string, skillID string) string {
+	return In(i18n.Locale()).SettingsSkillsRepairActionSetSkill(name, skillID)
+}
+
+// SettingsSkillsRepairActionSetSkill says "Set {name} for {skillID}"
+// in the language of msgs.
+//
+// Repair action: per-skill env.
+func (msgs Messages) SettingsSkillsRepairActionSetSkill(name string, skillID string) string {
+	return Catalog.Format(msgs.locale, "settingsSkillsRepairActionSetSkill", map[string]any{"name": name, "skillID": skillID})
+}
+
+// SettingsSkillsRepairActionPip says "Install {pkg} (confirm)"
+// in the language the app shows.
+//
+// Repair action: pip install.
+func SettingsSkillsRepairActionPip(pkg string) string {
+	return In(i18n.Locale()).SettingsSkillsRepairActionPip(pkg)
+}
+
+// SettingsSkillsRepairActionPip says "Install {pkg} (confirm)"
+// in the language of msgs.
+//
+// Repair action: pip install.
+func (msgs Messages) SettingsSkillsRepairActionPip(pkg string) string {
+	return Catalog.Format(msgs.locale, "settingsSkillsRepairActionPip", map[string]any{"pkg": pkg})
+}
+
+// SettingsSkillsRepairActionCopy says "Copy install hint"
+// in the language the app shows.
+//
+// Repair action: copy install steps.
+func SettingsSkillsRepairActionCopy() string {
+	return In(i18n.Locale()).SettingsSkillsRepairActionCopy()
+}
+
+// SettingsSkillsRepairActionCopy says "Copy install hint"
+// in the language of msgs.
+//
+// Repair action: copy install steps.
+func (msgs Messages) SettingsSkillsRepairActionCopy() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsRepairActionCopy", nil)
+}
+
 // SettingsSkillsRemove says "Remove"
 // in the language the app shows.
 //

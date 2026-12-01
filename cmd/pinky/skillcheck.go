@@ -20,6 +20,8 @@ type skillCheckService struct {
 	lib     *skills.Library
 	store   *skills.CheckStore
 	env     *skills.EnvStore
+	global  *skills.GlobalEnvStore
+	sources *skills.EnvSources
 	checker skills.Checker
 	usage   *pilot.Usage
 	askCfg  func() (ui.Settings, bool)
@@ -28,16 +30,23 @@ type skillCheckService struct {
 	running bool
 }
 
-func attachSkillEnv(lib *skills.Library, dataDir string, log *slog.Logger) *skills.EnvStore {
+func attachSkillEnv(lib *skills.Library, dataDir string, log *slog.Logger) (*skills.EnvStore, *skills.GlobalEnvStore, *skills.EnvSources) {
 	if lib == nil {
-		return nil
+		return nil, nil, nil
 	}
 	env, err := skills.OpenEnvStore(filepath.Join(dataDir, "skill-env.json"))
 	if err != nil && log != nil {
 		log.Warn("skill env store", "err", err)
 	}
+	global, err := skills.OpenGlobalEnvStore(filepath.Join(dataDir, "skill-global-env.json"))
+	if err != nil && log != nil {
+		log.Warn("skill global env store", "err", err)
+	}
+	src := skills.NewEnvSources(env, global)
 	lib.SetEnvStore(env)
-	return env
+	lib.SetGlobalEnvStore(global)
+	lib.SetEnvSources(src)
+	return env, global, src
 }
 
 func openSkillCheck(lib *skills.Library, dataDir string, usage *pilot.Usage, askCfg func() (ui.Settings, bool), log *slog.Logger) *skillCheckService {
@@ -48,9 +57,9 @@ func openSkillCheck(lib *skills.Library, dataDir string, usage *pilot.Usage, ask
 	if err != nil && log != nil {
 		log.Warn("skill check store", "err", err)
 	}
-	env := attachSkillEnv(lib, dataDir, log)
-	s := &skillCheckService{lib: lib, store: st, env: env, usage: usage, askCfg: askCfg}
-	s.checker = skills.Checker{Env: env}
+	env, global, src := attachSkillEnv(lib, dataDir, log)
+	s := &skillCheckService{lib: lib, store: st, env: env, global: global, sources: src, usage: usage, askCfg: askCfg}
+	s.checker = skills.Checker{Env: env, Sources: src}
 	s.checker.Complete = s.completeText
 	return s
 }
@@ -84,6 +93,7 @@ func (s *skillCheckService) uiHooks() *ui.SkillCheck {
 	if s == nil {
 		return nil
 	}
+	exec := &skills.RepairExecutor{Sources: s.sources, Global: s.global, PerSkill: s.env}
 	return &ui.SkillCheck{
 		Last: func() skills.CheckReport {
 			if s.store != nil {
@@ -100,6 +110,71 @@ func (s *skillCheckService) uiHooks() *ui.SkillCheck {
 				return errors.New("skills: env store unavailable")
 			}
 			return s.env.Set(skillID, name, value)
+		},
+		GlobalEnvNames: func() []string {
+			if s.global == nil {
+				return nil
+			}
+			return s.global.Names()
+		},
+		GlobalEnvGet: func(name string) string {
+			if s.global == nil {
+				return ""
+			}
+			return s.global.Get(name)
+		},
+		GlobalEnvSet: func(name, value string) error {
+			if s.global == nil {
+				return errors.New("skills: global env store unavailable")
+			}
+			return s.global.Set(name, value)
+		},
+		GlobalEnvDelete: func(name string) error {
+			if s.global == nil {
+				return errors.New("skills: global env store unavailable")
+			}
+			return s.global.Delete(name)
+		},
+		HostEnvPresent: func(name string) bool {
+			if s.sources == nil {
+				return false
+			}
+			return s.sources.HostHas(name)
+		},
+		ModelConfigured: s.modelOK,
+		RepairChat: func(ctx context.Context, history []ui.SkillRepairChatLine) (string, []skills.RepairAction, error) {
+			if !s.modelOK() {
+				return "", nil, errors.New("skills: model not configured")
+			}
+			rep := skills.CheckReport{}
+			if s.store != nil {
+				rep = s.store.Last()
+			}
+			var b strings.Builder
+			b.WriteString(skills.RepairSystemPrompt(string(i18n.Locale())))
+			b.WriteString("\n\nCurrent readiness report:\n")
+			b.WriteString(skills.RedactReportForChat(rep))
+			b.WriteString("\n\nConversation:\n")
+			for _, line := range history {
+				b.WriteString(line.Role)
+				b.WriteString(": ")
+				b.WriteString(line.Text)
+				b.WriteString("\n")
+			}
+			text, err := s.completeText(ctx, skills.RepairSystemPrompt(string(i18n.Locale())), b.String())
+			if err != nil {
+				return "", nil, err
+			}
+			prose := text
+			actions, _ := skills.ParseRepairActions(text)
+			if i := strings.Index(text, "```"); i >= 0 {
+				prose = strings.TrimSpace(text[:i])
+			}
+			_ = exec
+			return prose, actions, nil
+		},
+		ApplyRepair: func(a skills.RepairAction) error {
+			return exec.Apply(a)
 		},
 		RunPipInstall: func(ctx context.Context, pkg string) error {
 			return skills.RunPipInstall(ctx, pkg)
