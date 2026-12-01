@@ -74,6 +74,17 @@ type Run struct {
 	ReportURL string    `json:"report_url,omitempty"`
 }
 
+// RunDeletable reports whether a history entry may be removed from Activity.
+// Runs still in progress are kept until they finish.
+func RunDeletable(r Run) bool {
+	switch strings.ToLower(strings.TrimSpace(r.Status)) {
+	case "", "done", "failed", "error":
+		return true
+	default:
+		return false
+	}
+}
+
 // Instance is one GitLab: its address and the access token its projects
 // use to read merge requests and post comments.
 type Instance struct {
@@ -473,6 +484,39 @@ func (p *Projects) AddRun(r Run) {
 		p.file.Runs = p.file.Runs[len(p.file.Runs)-40:]
 	}
 	_ = p.save()
+}
+
+// DeleteRuns removes runs by id from the saved history.
+func (p *Projects) DeleteRuns(ids []string) (int, error) {
+	if p == nil {
+		return 0, nil
+	}
+	want := map[string]bool{}
+	for _, id := range ids {
+		id = strings.TrimSpace(id)
+		if id != "" {
+			want[id] = true
+		}
+	}
+	if len(want) == 0 {
+		return 0, nil
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	var keep []Run
+	n := 0
+	for _, r := range p.file.Runs {
+		if want[r.ID] {
+			n++
+			continue
+		}
+		keep = append(keep, r)
+	}
+	if n == 0 {
+		return 0, nil
+	}
+	p.file.Runs = keep
+	return n, p.save()
 }
 
 // Recent returns runs, newest first.

@@ -2,6 +2,12 @@
 // root whose children are such directories) and serves them to Pinky's model.
 // Import copies each skill into the app's own folder. The copy is what
 // skill_read and skill_run use.
+//
+// Optional SKILL.md front matter for readiness checks (Settings › Automation):
+// requires_bins, requires_env, requires_pip (comma-separated), requires_python:
+// true, and requires_files. When these are absent, conservative heuristics
+// and an optional Ask Pinky pass infer runtime needs. Values the person sets
+// from the check UI are stored in skill-env.json beside skills.json.
 package skills
 
 import (
@@ -49,6 +55,7 @@ type Library struct {
 	imports   []importRec
 	disabled  map[string]bool
 	skills    []Skill
+	env       *EnvStore
 }
 
 type importRec struct {

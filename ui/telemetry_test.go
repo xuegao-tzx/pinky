@@ -15,21 +15,21 @@ import (
 	"github.com/DIYgod/pinky/ui/fakeapi"
 )
 
-// reports is a telemetry backend that keeps what it is sent.
-type reports struct {
+// telReports is a telemetry backend that keeps what it is sent.
+type telReports struct {
 	mu      sync.Mutex
 	usage   []telemetry.Usage
 	crashes []telemetry.CrashReport
 }
 
-func (r *reports) Usage(_ context.Context, u telemetry.Usage) error {
+func (r *telReports) Usage(_ context.Context, u telemetry.Usage) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.usage = append(r.usage, u)
 	return nil
 }
 
-func (r *reports) Crash(_ context.Context, c telemetry.CrashReport) error {
+func (r *telReports) Crash(_ context.Context, c telemetry.CrashReport) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.crashes = append(r.crashes, c)
@@ -96,7 +96,7 @@ func (ta *telApp) eventually(t *testing.T, tt *mg.Tester, what string, cond func
 }
 
 func TestNoNoteAboutUsageStatistics(t *testing.T) {
-	ta := newTelApp(t, &reports{})
+	ta := newTelApp(t, &telReports{})
 	tt := mg.NewTester(ta.view, 1280, 820)
 	if hasText(tt, "usage statistics") || !ta.settings.UsageStats || !ta.tel.Usage() || !DefaultSettings().UsageStats {
 		t.Fatalf("a note, or statistics off by default: %q", tt.Texts())
@@ -104,7 +104,7 @@ func TestNoNoteAboutUsageStatistics(t *testing.T) {
 }
 
 func TestPrivacySettings(t *testing.T) {
-	ta := newTelApp(t, &reports{})
+	ta := newTelApp(t, &telReports{})
 	ta.tel.Count("runs.started")
 	ta.page, ta.set.sec = pageSettings, secPrivacy
 	tt := mg.NewTester(ta.view, 1280, 820)
@@ -116,7 +116,7 @@ func TestPrivacySettings(t *testing.T) {
 }
 
 func TestFeedbackOpensAGitHubIssue(t *testing.T) {
-	ta := newTelApp(t, &reports{})
+	ta := newTelApp(t, &telReports{})
 	ta.page, ta.set.sec = pageSettings, secAdvanced
 	tt := mg.NewTester(ta.view, 1280, 820)
 	if hasText(tt, "Send feedback…") {
@@ -133,7 +133,7 @@ func TestFeedbackWithoutDiagnostics(t *testing.T) {
 }
 
 func TestFeedbackWhenTheBrowserFails(t *testing.T) {
-	ta := newTelApp(t, &reports{})
+	ta := newTelApp(t, &telReports{})
 	tt := mg.NewTester(ta.view, 1280, 820)
 	if hasText(tt, "Send feedback…") {
 		t.Fatal("Send feedback is still shown")
@@ -141,7 +141,7 @@ func TestFeedbackWhenTheBrowserFails(t *testing.T) {
 }
 
 func TestMenusOfferFeedback(t *testing.T) {
-	ta := newTelApp(t, &reports{})
+	ta := newTelApp(t, &telReports{})
 	if help := ta.helpMenu(); help != nil {
 		t.Fatalf("help menu still offers feedback: %+v", help)
 	}
@@ -189,7 +189,7 @@ func TestTelemetryScreenshots(t *testing.T) {
 			f.Close()
 		}
 	}
-	ta := newTelApp(t, &reports{})
+	ta := newTelApp(t, &telReports{})
 	ta.tel.Count("runs.started")
 	ta.tel.Count("tools.phone_tap")
 	shoot(ta, "feedback", func() {

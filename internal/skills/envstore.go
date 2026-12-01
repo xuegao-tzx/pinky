@@ -1,0 +1,154 @@
+package skills
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+)
+
+// EnvStore keeps per-skill environment variable values the person set from
+// skill readiness checks. Values are written only here, never to logs.
+type EnvStore struct {
+	path string
+	mu   sync.Mutex
+	m    map[string]map[string]string // skill id -> var name -> value
+}
+
+// OpenEnvStore reads path or starts empty when missing.
+func OpenEnvStore(path string) (*EnvStore, error) {
+	s := &EnvStore{path: strings.TrimSpace(path), m: map[string]map[string]string{}}
+	if s.path == "" {
+		return s, nil
+	}
+	data, err := os.ReadFile(s.path)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return s, nil
+		}
+		return nil, err
+	}
+	var raw map[string]map[string]string
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return s, nil
+	}
+	if raw != nil {
+		s.m = raw
+	}
+	return s, nil
+}
+
+// Get returns a saved value when set; otherwise "".
+func (s *EnvStore) Get(skillID, name string) string {
+	if s == nil {
+		return ""
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.m == nil {
+		return ""
+	}
+	name = strings.TrimSpace(name)
+	if vars, ok := s.m[skillID]; ok {
+		return vars[name]
+	}
+	return ""
+}
+
+// AppendUnset adds stored vars for skillID that the process env does not set.
+func (s *EnvStore) AppendUnset(environ []string, skillID string) []string {
+	if s == nil {
+		return environ
+	}
+	s.mu.Lock()
+	vars := s.m[skillID]
+	s.mu.Unlock()
+	if len(vars) == 0 {
+		return environ
+	}
+	skip := map[string]bool{}
+	for k := range vars {
+		if strings.TrimSpace(os.Getenv(k)) != "" {
+			skip[k] = true
+		}
+	}
+	var out []string
+	for _, e := range environ {
+		key, _, ok := strings.Cut(e, "=")
+		if ok && skip[key] {
+			continue
+		}
+		if ok {
+			if _, replace := vars[key]; replace && strings.TrimSpace(os.Getenv(key)) == "" {
+				continue
+			}
+		}
+		out = append(out, e)
+	}
+	for k, v := range vars {
+		if skip[k] {
+			continue
+		}
+		out = append(out, k+"="+v)
+	}
+	return out
+}
+
+// Resolve checks the process environment first, then the store.
+func (s *EnvStore) Resolve(skillID, name string) string {
+	if v := strings.TrimSpace(os.Getenv(name)); v != "" {
+		return v
+	}
+	return s.Get(skillID, name)
+}
+
+// Set stores one variable for a skill and writes the file.
+func (s *EnvStore) Set(skillID, name, value string) error {
+	if s == nil {
+		return nil
+	}
+	skillID = strings.TrimSpace(skillID)
+	name = strings.TrimSpace(name)
+	if skillID == "" || name == "" {
+		return errors.New("skills: empty skill or variable name")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.m == nil {
+		s.m = map[string]map[string]string{}
+	}
+	vars := s.m[skillID]
+	if vars == nil {
+		vars = map[string]string{}
+		s.m[skillID] = vars
+	}
+	if strings.TrimSpace(value) == "" {
+		delete(vars, name)
+		if len(vars) == 0 {
+			delete(s.m, skillID)
+		}
+	} else {
+		vars[name] = value
+	}
+	return s.saveLocked()
+}
+
+func (s *EnvStore) saveLocked() error {
+	if s.path == "" {
+		return nil
+	}
+	data, err := json.MarshalIndent(s.m, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(s.path), 0o755); err != nil {
+		return err
+	}
+	tmp := s.path + ".tmp"
+	if err := os.WriteFile(tmp, append(data, '\n'), 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, s.path)
+}

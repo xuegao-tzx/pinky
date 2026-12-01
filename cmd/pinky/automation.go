@@ -61,6 +61,7 @@ func (a *automation) ReloadFromDisk(rg *runningGateway, log *slog.Logger) {
 		log.Warn("skills reload", "err", err)
 	} else {
 		a.Skills = lib
+		attachSkillEnv(a.Skills, a.dataDir, log)
 	}
 	routes, err := approutes.Open(filepath.Join(rg.Dirs.Config, "app-routes.yaml"))
 	if err != nil {
@@ -120,6 +121,7 @@ func openAutomation(rg *runningGateway, log *slog.Logger) *automation {
 		log.Warn("skills", "err", err)
 		lib, _ = skills.Open("")
 	}
+	attachSkillEnv(lib, data, log)
 	routes, err := approutes.Open(filepath.Join(rg.Dirs.Config, "app-routes.yaml"))
 	if err != nil {
 		log.Warn("app routes", "err", err)

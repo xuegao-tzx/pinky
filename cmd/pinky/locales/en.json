@@ -406,6 +406,46 @@
   "@activityDeleteUnsupported": {
     "description": "The tooltip of the disabled Delete item of a task's ⋯ menu in Activity when the gateway cannot delete a task."
   },
+  "activitySelectMode": "Select",
+  "@activitySelectMode": {
+    "description": "Activity: toggle batch selection."
+  },
+  "activitySelectAll": "Select all",
+  "@activitySelectAll": {
+    "description": "Activity: select every item in the list (except running tasks)."
+  },
+  "activitySelectNone": "Clear selection",
+  "@activitySelectNone": {
+    "description": "Activity: clear batch selection."
+  },
+  "activityDeleteSelected": "Delete {count}",
+  "@activityDeleteSelected": {
+    "description": "Activity: delete selected history items."
+  },
+  "activityDeleteBatchTitle": "Delete {count} items?",
+  "@activityDeleteBatchTitle": {
+    "description": "Activity: batch delete confirmation title."
+  },
+  "activityDeleteBatchMessage": "These tasks, their steps, approvals, screenshots and screen recordings are removed from this computer. This can't be undone.",
+  "@activityDeleteBatchMessage": {
+    "description": "Activity: batch delete phone session tasks."
+  },
+  "activityDeleteBatchCrMessage": "These automation CR records are removed from Pinky's history. Report files on the server are not deleted.",
+  "@activityDeleteBatchCrMessage": {
+    "description": "Activity: batch delete CR history."
+  },
+  "activityDeletedBatch": "Deleted {count} items",
+  "@activityDeletedBatch": {
+    "description": "Activity: batch delete succeeded."
+  },
+  "activityDeleteBatchPartial": "Some selected items could not be deleted.",
+  "@activityDeleteBatchPartial": {
+    "description": "Activity: batch delete removed fewer than selected."
+  },
+  "activitySelectRunningSkipped": "Running tasks can't be selected or deleted.",
+  "@activitySelectRunningSkipped": {
+    "description": "Activity: batch delete with only running tasks."
+  },
   "activityDeleted": "Deleted “{title}”",
   "@activityDeleted": {
     "description": "A toast once a task is deleted from Activity. title is the task's title, in the agent's words.",
@@ -13324,17 +13364,73 @@
   "@settingsSkillsRefresh": {
     "description": "Settings › Automation: the button that reloads skills from disk."
   },
-  "settingsSkillsSelfCheck": "Check skills",
+  "settingsSkillsSelfCheck": "Check readiness",
   "@settingsSkillsSelfCheck": {
-    "description": "Settings › Automation: runs a model review of every enabled skill."
+    "description": "Settings › Automation: runs a readiness check on every enabled skill."
   },
-  "settingsSkillsSelfChecking": "Checking skills…",
+  "settingsSkillsSelfChecking": "Checking readiness…",
   "@settingsSkillsSelfChecking": {
-    "description": "Settings › Automation: label while skill self-check runs."
+    "description": "Settings › Automation: label while skill readiness check runs."
   },
-  "settingsSkillsSelfCheckDesc": "Uses the model from Settings › Agents › Ask Pinky to read each enabled skill and flag missing files or unclear steps. Inspect-only; nothing is changed.",
+  "settingsSkillsSelfCheckDesc": "Checks whether each enabled skill can run on this computer (commands, env vars, Python packages). Optional model from Settings › Agents › Ask Pinky helps extract requirements from SKILL.md. You can fix blockers here.",
   "@settingsSkillsSelfCheckDesc": {
-    "description": "Settings › Automation: description of skill self-check."
+    "description": "Settings › Automation: description of skill readiness check."
+  },
+  "settingsSkillsSelfCheckRunning": "Running readiness checks…",
+  "@settingsSkillsSelfCheckRunning": {
+    "description": "Shown while a skill readiness run is in progress with no live results yet."
+  },
+  "settingsSkillsSelfCheckEmpty": "No results yet. Run a check to see whether enabled skills can run here.",
+  "@settingsSkillsSelfCheckEmpty": {
+    "description": "Skill readiness with no saved report."
+  },
+  "settingsSkillsSelfCheckModelSkipped": "Ask Pinky model was not used; only declared requirements and conservative checks ran.",
+  "@settingsSkillsSelfCheckModelSkipped": {
+    "description": "Skill readiness when model-assisted extraction was skipped."
+  },
+  "settingsSkillsSelfCheckReady": "Ready",
+  "@settingsSkillsSelfCheckReady": {
+    "description": "Skill readiness: can run."
+  },
+  "settingsSkillsSelfCheckBlocked": "Blocked",
+  "@settingsSkillsSelfCheckBlocked": {
+    "description": "Skill readiness: missing requirements."
+  },
+  "settingsSkillsSelfCheckRecheck": "Re-check",
+  "@settingsSkillsSelfCheckRecheck": {
+    "description": "Re-run readiness for one skill."
+  },
+  "settingsSkillsSelfCheckSetEnv": "Set variable",
+  "@settingsSkillsSelfCheckSetEnv": {
+    "description": "Open env var repair for a blocked skill."
+  },
+  "settingsSkillsSelfCheckSave": "Save",
+  "@settingsSkillsSelfCheckSave": {
+    "description": "Save a skill env var from readiness repair."
+  },
+  "settingsSkillsSelfCheckInstall": "Install package",
+  "@settingsSkillsSelfCheckInstall": {
+    "description": "Confirm pip install for a blocked skill."
+  },
+  "settingsSkillsSelfCheckCopyStep": "Copy install steps",
+  "@settingsSkillsSelfCheckCopyStep": {
+    "description": "Copy how to install a missing runtime."
+  },
+  "settingsSkillsSelfCheckCopyCmd": "Copy command",
+  "@settingsSkillsSelfCheckCopyCmd": {
+    "description": "Copy a pip install command."
+  },
+  "settingsSkillsSelfCheckCopied": "Copied",
+  "@settingsSkillsSelfCheckCopied": {
+    "description": "Toast after copying an install command."
+  },
+  "settingsSkillsSelfCheckPipConfirm": "Install the Python package “{pkg}” for the current user? Pinky runs pip only after you confirm.",
+  "@settingsSkillsSelfCheckPipConfirm": {
+    "description": "Confirm pip install from skill readiness."
+  },
+  "settingsSkillsSelfCheckBusy": "A skill readiness check is already running.",
+  "@settingsSkillsSelfCheckBusy": {
+    "description": "Shown when a second readiness check is started while one is in progress."
   },
   "settingsSkillsSelfCheckNoneEnabled": "No skills are enabled. Turn on at least one skill first.",
   "@settingsSkillsSelfCheckNoneEnabled": {

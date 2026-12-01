@@ -45,14 +45,24 @@ func (a *app) activityCrList(c *mg.Context) {
 		}
 		on := st.crSel == run.ID
 		row := mg.ButtonBase(c.Key("cr-"+run.ID)).Padding(10, sp3, 10, rowInset).Radius(rControl).Gap(sp3).AlignItems(mg.Center).Justify(mg.Start).FillWidth().Label(title)
-		if on {
+		if on && !st.pickMode {
 			row.Background(p.bg3)
 			selectionMark(c, row)
 		} else if row.Hovered() {
 			row.Background(p.bg2)
 		}
-		if row.Clicked() {
+		if row.Clicked() && !st.pickMode {
 			st.crSel, st.crDetail = run.ID, "overview"
+		}
+		if st.pickMode {
+			if st.picked == nil {
+				st.picked = map[string]bool{}
+			}
+			deletable := gitlabhook.RunDeletable(run)
+			picked := st.picked[run.ID]
+			if mg.Checkbox(c.Key("cr-pick-"+run.ID), &picked, "").Disabled(!deletable).Changed() {
+				st.picked[run.ID] = picked && deletable
+			}
 		}
 		row.Children(func() {
 			mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
