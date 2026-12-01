@@ -1209,6 +1209,150 @@ func (msgs Messages) ActivityDeleteUnsupported() string {
 	return Catalog.Format(msgs.locale, "activityDeleteUnsupported", nil)
 }
 
+// ActivitySelectMode says "Select"
+// in the language the app shows.
+//
+// Activity: toggle batch selection.
+func ActivitySelectMode() string { return In(i18n.Locale()).ActivitySelectMode() }
+
+// ActivitySelectMode says "Select"
+// in the language of msgs.
+//
+// Activity: toggle batch selection.
+func (msgs Messages) ActivitySelectMode() string {
+	return Catalog.Format(msgs.locale, "activitySelectMode", nil)
+}
+
+// ActivitySelectAll says "Select all"
+// in the language the app shows.
+//
+// Activity: select every item in the list (except running tasks).
+func ActivitySelectAll() string { return In(i18n.Locale()).ActivitySelectAll() }
+
+// ActivitySelectAll says "Select all"
+// in the language of msgs.
+//
+// Activity: select every item in the list (except running tasks).
+func (msgs Messages) ActivitySelectAll() string {
+	return Catalog.Format(msgs.locale, "activitySelectAll", nil)
+}
+
+// ActivitySelectNone says "Clear selection"
+// in the language the app shows.
+//
+// Activity: clear batch selection.
+func ActivitySelectNone() string { return In(i18n.Locale()).ActivitySelectNone() }
+
+// ActivitySelectNone says "Clear selection"
+// in the language of msgs.
+//
+// Activity: clear batch selection.
+func (msgs Messages) ActivitySelectNone() string {
+	return Catalog.Format(msgs.locale, "activitySelectNone", nil)
+}
+
+// ActivityDeleteSelected says "Delete {count}"
+// in the language the app shows.
+//
+// Activity: delete selected history items.
+func ActivityDeleteSelected(count string) string {
+	return In(i18n.Locale()).ActivityDeleteSelected(count)
+}
+
+// ActivityDeleteSelected says "Delete {count}"
+// in the language of msgs.
+//
+// Activity: delete selected history items.
+func (msgs Messages) ActivityDeleteSelected(count string) string {
+	return Catalog.Format(msgs.locale, "activityDeleteSelected", map[string]any{"count": count})
+}
+
+// ActivityDeleteBatchTitle says "Delete {count} items?"
+// in the language the app shows.
+//
+// Activity: batch delete confirmation title.
+func ActivityDeleteBatchTitle(count string) string {
+	return In(i18n.Locale()).ActivityDeleteBatchTitle(count)
+}
+
+// ActivityDeleteBatchTitle says "Delete {count} items?"
+// in the language of msgs.
+//
+// Activity: batch delete confirmation title.
+func (msgs Messages) ActivityDeleteBatchTitle(count string) string {
+	return Catalog.Format(msgs.locale, "activityDeleteBatchTitle", map[string]any{"count": count})
+}
+
+// ActivityDeleteBatchMessage says "These tasks, their steps, approvals, screenshots and screen recordings are removed from this computer. This can't be …"
+// in the language the app shows.
+//
+// Activity: batch delete phone session tasks.
+func ActivityDeleteBatchMessage() string { return In(i18n.Locale()).ActivityDeleteBatchMessage() }
+
+// ActivityDeleteBatchMessage says "These tasks, their steps, approvals, screenshots and screen recordings are removed from this computer. This can't be …"
+// in the language of msgs.
+//
+// Activity: batch delete phone session tasks.
+func (msgs Messages) ActivityDeleteBatchMessage() string {
+	return Catalog.Format(msgs.locale, "activityDeleteBatchMessage", nil)
+}
+
+// ActivityDeleteBatchCrMessage says "These automation CR records are removed from Pinky's history. Report files on the server are not deleted."
+// in the language the app shows.
+//
+// Activity: batch delete CR history.
+func ActivityDeleteBatchCrMessage() string { return In(i18n.Locale()).ActivityDeleteBatchCrMessage() }
+
+// ActivityDeleteBatchCrMessage says "These automation CR records are removed from Pinky's history. Report files on the server are not deleted."
+// in the language of msgs.
+//
+// Activity: batch delete CR history.
+func (msgs Messages) ActivityDeleteBatchCrMessage() string {
+	return Catalog.Format(msgs.locale, "activityDeleteBatchCrMessage", nil)
+}
+
+// ActivityDeletedBatch says "Deleted {count} items"
+// in the language the app shows.
+//
+// Activity: batch delete succeeded.
+func ActivityDeletedBatch(count string) string { return In(i18n.Locale()).ActivityDeletedBatch(count) }
+
+// ActivityDeletedBatch says "Deleted {count} items"
+// in the language of msgs.
+//
+// Activity: batch delete succeeded.
+func (msgs Messages) ActivityDeletedBatch(count string) string {
+	return Catalog.Format(msgs.locale, "activityDeletedBatch", map[string]any{"count": count})
+}
+
+// ActivityDeleteBatchPartial says "Some selected items could not be deleted."
+// in the language the app shows.
+//
+// Activity: batch delete removed fewer than selected.
+func ActivityDeleteBatchPartial() string { return In(i18n.Locale()).ActivityDeleteBatchPartial() }
+
+// ActivityDeleteBatchPartial says "Some selected items could not be deleted."
+// in the language of msgs.
+//
+// Activity: batch delete removed fewer than selected.
+func (msgs Messages) ActivityDeleteBatchPartial() string {
+	return Catalog.Format(msgs.locale, "activityDeleteBatchPartial", nil)
+}
+
+// ActivitySelectRunningSkipped says "Running tasks can't be selected or deleted."
+// in the language the app shows.
+//
+// Activity: batch delete with only running tasks.
+func ActivitySelectRunningSkipped() string { return In(i18n.Locale()).ActivitySelectRunningSkipped() }
+
+// ActivitySelectRunningSkipped says "Running tasks can't be selected or deleted."
+// in the language of msgs.
+//
+// Activity: batch delete with only running tasks.
+func (msgs Messages) ActivitySelectRunningSkipped() string {
+	return Catalog.Format(msgs.locale, "activitySelectRunningSkipped", nil)
+}
+
 // ActivityDeleted says "Deleted “{title}”"
 // in the language the app shows.
 //
@@ -36497,46 +36641,246 @@ func (msgs Messages) SettingsSkillsRefresh() string {
 	return Catalog.Format(msgs.locale, "settingsSkillsRefresh", nil)
 }
 
-// SettingsSkillsSelfCheck says "Check skills"
+// SettingsSkillsSelfCheck says "Check readiness"
 // in the language the app shows.
 //
-// Settings › Automation: runs a model review of every enabled skill.
+// Settings › Automation: runs a readiness check on every enabled skill.
 func SettingsSkillsSelfCheck() string { return In(i18n.Locale()).SettingsSkillsSelfCheck() }
 
-// SettingsSkillsSelfCheck says "Check skills"
+// SettingsSkillsSelfCheck says "Check readiness"
 // in the language of msgs.
 //
-// Settings › Automation: runs a model review of every enabled skill.
+// Settings › Automation: runs a readiness check on every enabled skill.
 func (msgs Messages) SettingsSkillsSelfCheck() string {
 	return Catalog.Format(msgs.locale, "settingsSkillsSelfCheck", nil)
 }
 
-// SettingsSkillsSelfChecking says "Checking skills…"
+// SettingsSkillsSelfChecking says "Checking readiness…"
 // in the language the app shows.
 //
-// Settings › Automation: label while skill self-check runs.
+// Settings › Automation: label while skill readiness check runs.
 func SettingsSkillsSelfChecking() string { return In(i18n.Locale()).SettingsSkillsSelfChecking() }
 
-// SettingsSkillsSelfChecking says "Checking skills…"
+// SettingsSkillsSelfChecking says "Checking readiness…"
 // in the language of msgs.
 //
-// Settings › Automation: label while skill self-check runs.
+// Settings › Automation: label while skill readiness check runs.
 func (msgs Messages) SettingsSkillsSelfChecking() string {
 	return Catalog.Format(msgs.locale, "settingsSkillsSelfChecking", nil)
 }
 
-// SettingsSkillsSelfCheckDesc says "Uses the model from Settings › Agents › Ask Pinky to read each enabled skill and flag missing files or unclear st…"
+// SettingsSkillsSelfCheckDesc says "Checks whether each enabled skill can run on this computer (commands, env vars, Python packages). Optional model from…"
 // in the language the app shows.
 //
-// Settings › Automation: description of skill self-check.
+// Settings › Automation: description of skill readiness check.
 func SettingsSkillsSelfCheckDesc() string { return In(i18n.Locale()).SettingsSkillsSelfCheckDesc() }
 
-// SettingsSkillsSelfCheckDesc says "Uses the model from Settings › Agents › Ask Pinky to read each enabled skill and flag missing files or unclear st…"
+// SettingsSkillsSelfCheckDesc says "Checks whether each enabled skill can run on this computer (commands, env vars, Python packages). Optional model from…"
 // in the language of msgs.
 //
-// Settings › Automation: description of skill self-check.
+// Settings › Automation: description of skill readiness check.
 func (msgs Messages) SettingsSkillsSelfCheckDesc() string {
 	return Catalog.Format(msgs.locale, "settingsSkillsSelfCheckDesc", nil)
+}
+
+// SettingsSkillsSelfCheckRunning says "Running readiness checks…"
+// in the language the app shows.
+//
+// Shown while a skill readiness run is in progress with no live results
+// yet.
+func SettingsSkillsSelfCheckRunning() string {
+	return In(i18n.Locale()).SettingsSkillsSelfCheckRunning()
+}
+
+// SettingsSkillsSelfCheckRunning says "Running readiness checks…"
+// in the language of msgs.
+//
+// Shown while a skill readiness run is in progress with no live results
+// yet.
+func (msgs Messages) SettingsSkillsSelfCheckRunning() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsSelfCheckRunning", nil)
+}
+
+// SettingsSkillsSelfCheckEmpty says "No results yet. Run a check to see whether enabled skills can run here."
+// in the language the app shows.
+//
+// Skill readiness with no saved report.
+func SettingsSkillsSelfCheckEmpty() string { return In(i18n.Locale()).SettingsSkillsSelfCheckEmpty() }
+
+// SettingsSkillsSelfCheckEmpty says "No results yet. Run a check to see whether enabled skills can run here."
+// in the language of msgs.
+//
+// Skill readiness with no saved report.
+func (msgs Messages) SettingsSkillsSelfCheckEmpty() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsSelfCheckEmpty", nil)
+}
+
+// SettingsSkillsSelfCheckModelSkipped says "Ask Pinky model was not used; only declared requirements and conservative checks ran."
+// in the language the app shows.
+//
+// Skill readiness when model-assisted extraction was skipped.
+func SettingsSkillsSelfCheckModelSkipped() string {
+	return In(i18n.Locale()).SettingsSkillsSelfCheckModelSkipped()
+}
+
+// SettingsSkillsSelfCheckModelSkipped says "Ask Pinky model was not used; only declared requirements and conservative checks ran."
+// in the language of msgs.
+//
+// Skill readiness when model-assisted extraction was skipped.
+func (msgs Messages) SettingsSkillsSelfCheckModelSkipped() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsSelfCheckModelSkipped", nil)
+}
+
+// SettingsSkillsSelfCheckReady says "Ready"
+// in the language the app shows.
+//
+// Skill readiness: can run.
+func SettingsSkillsSelfCheckReady() string { return In(i18n.Locale()).SettingsSkillsSelfCheckReady() }
+
+// SettingsSkillsSelfCheckReady says "Ready"
+// in the language of msgs.
+//
+// Skill readiness: can run.
+func (msgs Messages) SettingsSkillsSelfCheckReady() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsSelfCheckReady", nil)
+}
+
+// SettingsSkillsSelfCheckBlocked says "Blocked"
+// in the language the app shows.
+//
+// Skill readiness: missing requirements.
+func SettingsSkillsSelfCheckBlocked() string {
+	return In(i18n.Locale()).SettingsSkillsSelfCheckBlocked()
+}
+
+// SettingsSkillsSelfCheckBlocked says "Blocked"
+// in the language of msgs.
+//
+// Skill readiness: missing requirements.
+func (msgs Messages) SettingsSkillsSelfCheckBlocked() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsSelfCheckBlocked", nil)
+}
+
+// SettingsSkillsSelfCheckRecheck says "Re-check"
+// in the language the app shows.
+//
+// Re-run readiness for one skill.
+func SettingsSkillsSelfCheckRecheck() string {
+	return In(i18n.Locale()).SettingsSkillsSelfCheckRecheck()
+}
+
+// SettingsSkillsSelfCheckRecheck says "Re-check"
+// in the language of msgs.
+//
+// Re-run readiness for one skill.
+func (msgs Messages) SettingsSkillsSelfCheckRecheck() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsSelfCheckRecheck", nil)
+}
+
+// SettingsSkillsSelfCheckSetEnv says "Set variable"
+// in the language the app shows.
+//
+// Open env var repair for a blocked skill.
+func SettingsSkillsSelfCheckSetEnv() string { return In(i18n.Locale()).SettingsSkillsSelfCheckSetEnv() }
+
+// SettingsSkillsSelfCheckSetEnv says "Set variable"
+// in the language of msgs.
+//
+// Open env var repair for a blocked skill.
+func (msgs Messages) SettingsSkillsSelfCheckSetEnv() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsSelfCheckSetEnv", nil)
+}
+
+// SettingsSkillsSelfCheckSave says "Save"
+// in the language the app shows.
+//
+// Save a skill env var from readiness repair.
+func SettingsSkillsSelfCheckSave() string { return In(i18n.Locale()).SettingsSkillsSelfCheckSave() }
+
+// SettingsSkillsSelfCheckSave says "Save"
+// in the language of msgs.
+//
+// Save a skill env var from readiness repair.
+func (msgs Messages) SettingsSkillsSelfCheckSave() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsSelfCheckSave", nil)
+}
+
+// SettingsSkillsSelfCheckInstall says "Install package"
+// in the language the app shows.
+//
+// Confirm pip install for a blocked skill.
+func SettingsSkillsSelfCheckInstall() string {
+	return In(i18n.Locale()).SettingsSkillsSelfCheckInstall()
+}
+
+// SettingsSkillsSelfCheckInstall says "Install package"
+// in the language of msgs.
+//
+// Confirm pip install for a blocked skill.
+func (msgs Messages) SettingsSkillsSelfCheckInstall() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsSelfCheckInstall", nil)
+}
+
+// SettingsSkillsSelfCheckCopyStep says "Copy install steps"
+// in the language the app shows.
+//
+// Copy how to install a missing runtime.
+func SettingsSkillsSelfCheckCopyStep() string {
+	return In(i18n.Locale()).SettingsSkillsSelfCheckCopyStep()
+}
+
+// SettingsSkillsSelfCheckCopyStep says "Copy install steps"
+// in the language of msgs.
+//
+// Copy how to install a missing runtime.
+func (msgs Messages) SettingsSkillsSelfCheckCopyStep() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsSelfCheckCopyStep", nil)
+}
+
+// SettingsSkillsSelfCheckCopyCmd says "Copy command"
+// in the language the app shows.
+//
+// Copy a pip install command.
+func SettingsSkillsSelfCheckCopyCmd() string {
+	return In(i18n.Locale()).SettingsSkillsSelfCheckCopyCmd()
+}
+
+// SettingsSkillsSelfCheckCopyCmd says "Copy command"
+// in the language of msgs.
+//
+// Copy a pip install command.
+func (msgs Messages) SettingsSkillsSelfCheckCopyCmd() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsSelfCheckCopyCmd", nil)
+}
+
+// SettingsSkillsSelfCheckCopied says "Copied"
+// in the language the app shows.
+//
+// Toast after copying an install command.
+func SettingsSkillsSelfCheckCopied() string { return In(i18n.Locale()).SettingsSkillsSelfCheckCopied() }
+
+// SettingsSkillsSelfCheckCopied says "Copied"
+// in the language of msgs.
+//
+// Toast after copying an install command.
+func (msgs Messages) SettingsSkillsSelfCheckCopied() string {
+	return Catalog.Format(msgs.locale, "settingsSkillsSelfCheckCopied", nil)
+}
+
+// SettingsSkillsSelfCheckPipConfirm says "Install the Python package “{pkg}” for the current user? Pinky runs pip only after you confirm."
+// in the language the app shows.
+//
+// Confirm pip install from skill readiness.
+func SettingsSkillsSelfCheckPipConfirm(pkg string) string {
+	return In(i18n.Locale()).SettingsSkillsSelfCheckPipConfirm(pkg)
+}
+
+// SettingsSkillsSelfCheckPipConfirm says "Install the Python package “{pkg}” for the current user? Pinky runs pip only after you confirm."
+// in the language of msgs.
+//
+// Confirm pip install from skill readiness.
+func (msgs Messages) SettingsSkillsSelfCheckPipConfirm(pkg string) string {
+	return Catalog.Format(msgs.locale, "settingsSkillsSelfCheckPipConfirm", map[string]any{"pkg": pkg})
 }
 
 // SettingsSkillsSelfCheckNoneEnabled says "No skills are enabled. Turn on at least one skill first."

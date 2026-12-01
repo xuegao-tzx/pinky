@@ -41,6 +41,12 @@ type activityState struct {
 	tab      string
 	crSel    string
 	crDetail string // overview or log
+	// pickMode enables batch selection in the current tab's list.
+	pickMode bool
+	picked   map[string]bool
+	// batchAsking confirms deletion of picked items.
+	batchAsking bool
+	batchCount  int
 }
 
 func (s *activityState) init() {}
@@ -107,6 +113,41 @@ func (a *app) activityPage(c *mg.Context) {
 			}
 		})
 		mg.Spacer(c)
+		if s.tab == "sessions" || s.tab == "cr" {
+			pickKind := btnDefault
+			if s.pickMode {
+				pickKind = btnPrimary
+			}
+			if button(c.Key("act-pick"), locales.ActivitySelectMode(), btnOpt{small: true, kind: pickKind}).Clicked() {
+				s.pickMode = !s.pickMode
+				if !s.pickMode {
+					s.picked = nil
+				}
+			}
+		}
+		if s.pickMode && len(s.picked) > 0 {
+			n := 0
+			for id, on := range s.picked {
+				if !on {
+					continue
+				}
+				if s.tab != "cr" && a.taskRunning(id) {
+					continue
+				}
+				n++
+			}
+			if n > 0 && button(c.Key("act-del-sel"), locales.ActivityDeleteSelected(fmt.Sprint(n)), btnOpt{small: true}).Clicked() {
+				a.startBatchDelete()
+			}
+		}
+		if s.pickMode {
+			if button(c.Key("act-pick-all"), locales.ActivitySelectAll(), btnOpt{small: true}).Clicked() {
+				a.activitySelectAll()
+			}
+			if button(c.Key("act-pick-none"), locales.ActivitySelectNone(), btnOpt{small: true}).Clicked() {
+				s.picked = map[string]bool{}
+			}
+		}
 		if button(c, locales.ExportAll(), btnOpt{icon: icExport, small: true}).Tooltip(locales.ExportAllTooltip()).Clicked() {
 			a.exportHistory(nil, locales.ExportFolderAll())
 		}
@@ -176,6 +217,16 @@ func (a *app) activityPage(c *mg.Context) {
 		if mg.AlertDialog(c.Key("act-delete"), &s.asking, locales.ActivityDeleteTitle(s.ask.Title), locales.ActivityDeleteMessage(),
 			locales.ActivityDeleteCancel(), locales.ActivityDelete()) == 1 {
 			a.deleteTask(s.ask)
+		}
+	}
+	if s.batchAsking {
+		msg := locales.ActivityDeleteBatchMessage()
+		if s.tab == "cr" {
+			msg = locales.ActivityDeleteBatchCrMessage()
+		}
+		if mg.AlertDialog(c.Key("act-batch-delete"), &s.batchAsking, locales.ActivityDeleteBatchTitle(fmt.Sprint(s.batchCount)), msg,
+			locales.ActivityDeleteCancel(), locales.ActivityDelete()) == 1 {
+			a.confirmBatchDelete()
 		}
 	}
 }
@@ -294,9 +345,134 @@ func allowedLater(t gateway.TaskView) bool {
 	return false
 }
 
+func (a *app) activitySelectAll() {
+	s := &a.act
+	if s.picked == nil {
+		s.picked = map[string]bool{}
+	}
+	if s.tab == "cr" {
+		au := a.opt.Automation
+		if au == nil || au.Review == nil {
+			return
+		}
+		for _, r := range au.Review.Recent() {
+			s.picked[r.ID] = true
+		}
+		return
+	}
+	for _, t := range s.tasks {
+		if a.taskRunning(t.ID) {
+			continue
+		}
+		s.picked[t.ID] = true
+	}
+}
+
+func (a *app) startBatchDelete() {
+	s := &a.act
+	if s.picked == nil {
+		return
+	}
+	n := 0
+	for id, on := range s.picked {
+		if !on {
+			continue
+		}
+		if s.tab != "cr" && a.taskRunning(id) {
+			continue
+		}
+		n++
+	}
+	if n == 0 {
+		a.toasts = append(a.toasts, locales.ActivitySelectRunningSkipped())
+		return
+	}
+	s.batchCount, s.batchAsking = n, true
+}
+
+func (a *app) confirmBatchDelete() {
+	s := &a.act
+	if s.picked == nil {
+		return
+	}
+	var ids []string
+	for id, on := range s.picked {
+		if on {
+			if s.tab != "cr" && a.taskRunning(id) {
+				continue
+			}
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	if s.tab == "cr" {
+		a.deleteCrRuns(ids, len(ids))
+		return
+	}
+	d, ok := a.api.(taskDeleter)
+	if !ok {
+		a.toasts = append(a.toasts, locales.ActivityDeleteUnsupported())
+		return
+	}
+	if s.deleting != "" {
+		return
+	}
+	s.deleting = ids[0]
+	go func() {
+		ctx, cancel := context.WithTimeout(a.ctx, 60*time.Second)
+		defer cancel()
+		err := d.DeleteTasks(ctx, ids)
+		a.post(func() {
+			s.deleting = ""
+			if err != nil {
+				a.toasts = append(a.toasts, locales.ActivityDeleteFailed(err.Error()))
+				return
+			}
+			for _, id := range ids {
+				delete(a.rec.views, id)
+				if s.sel == id {
+					s.sel, s.replay, s.playing = "", false, false
+				}
+			}
+			s.picked, s.pickMode = nil, false
+			s.load(a)
+			a.toasts = append(a.toasts, locales.ActivityDeletedBatch(fmt.Sprint(len(ids))))
+		})
+	}()
+}
+
+func (a *app) deleteCrRuns(ids []string, n int) {
+	au := a.opt.Automation
+	if au == nil || au.Review == nil {
+		return
+	}
+	deleted, err := au.Review.DeleteRuns(ids)
+	if err != nil {
+		a.toasts = append(a.toasts, locales.ActivityDeleteFailed(err.Error()))
+		return
+	}
+	if deleted == 0 {
+		return
+	}
+	s := &a.act
+	s.picked, s.pickMode = nil, false
+	if s.crSel != "" && !slices.Contains(ids, s.crSel) {
+		// keep selection
+	} else {
+		s.crSel = ""
+	}
+	a.toasts = append(a.toasts, locales.ActivityDeletedBatch(fmt.Sprint(deleted)))
+	if deleted != n {
+		a.toasts = append(a.toasts, locales.ActivityDeleteBatchPartial())
+	}
+}
+
 func (a *app) activityRow(c *mg.Context, t gateway.TaskView) {
 	p := pal(c)
-	on := a.act.sel == t.ID
+	s := &a.act
+	on := s.sel == t.ID
 	row := mg.ButtonBase(c).Padding(10, sp3, 10, rowInset).Radius(rControl).Gap(sp3).AlignItems(mg.Center).Justify(mg.Start).FillWidth().Label(t.Title)
 	switch {
 	case on:
@@ -305,9 +481,19 @@ func (a *app) activityRow(c *mg.Context, t gateway.TaskView) {
 	case row.Hovered():
 		row.Background(p.bg2)
 	}
-	if row.Clicked() {
-		a.act.sel, a.act.replay = t.ID, false
+	if row.Clicked() && !s.pickMode {
+		s.sel, s.replay = t.ID, false
 		a.closeRecording()
+	}
+	if s.pickMode {
+		if s.picked == nil {
+			s.picked = map[string]bool{}
+		}
+		run := a.taskRunning(t.ID)
+		picked := s.picked[t.ID]
+		if mg.Checkbox(c.Key("pick-"+t.ID), &picked, "").Disabled(run).Changed() {
+			s.picked[t.ID] = picked && !run
+		}
 	}
 	app := appOf(t)
 	row.Children(func() {

@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
 )
 
 func TestCheckReportRoundTrip(t *testing.T) {
@@ -16,7 +15,7 @@ func TestCheckReportRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	rep := CheckReport{
-		Items: []SkillCheckItem{{ID: "demo", Name: "Demo", Status: CheckPass, Summary: "ok"}},
+		Items: []SkillCheckItem{{ID: "demo", Name: "Demo", Status: CheckReady, Summary: "ok"}},
 	}
 	if err := st.Save(rep); err != nil {
 		t.Fatal(err)
@@ -30,27 +29,69 @@ func TestCheckReportRoundTrip(t *testing.T) {
 	}
 }
 
-func TestStaticInspectShortBody(t *testing.T) {
-	sk := Skill{Dir: t.TempDir()}
-	if err := os.WriteFile(filepath.Join(sk.Dir, "SKILL.md"), []byte("tiny\n"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if got := staticInspect(sk); len(got) == 0 {
-		t.Fatalf("expected issues for short body")
+func TestParseRequirementsFrontMatter(t *testing.T) {
+	body := "---\nname: x\nrequires_bins: ffmpeg, node\nrequires_env: API_KEY\nrequires_pip: requests\nrequires_python: true\n---\nbody\n"
+	req := ParseRequirements(body)
+	if !req.NeedsPy || len(req.Bins) != 2 || len(req.Env) != 1 || len(req.Pip) != 1 {
+		t.Fatalf("%+v", req)
 	}
 }
 
-func TestParseCheckReply(t *testing.T) {
-	v, s := parseCheckReply("verdict: issues\n- missing step 2")
-	if v != CheckIssues || !strings.Contains(s, "missing") {
-		t.Fatalf("%q %q", v, s)
+func TestProbeReadinessMissingEnv(t *testing.T) {
+	dir := t.TempDir()
+	sk := Skill{ID: "s", Dir: dir}
+	_ = os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("# hi\n"), 0o644)
+	store, _ := OpenEnvStore("")
+	blockers, _ := ProbeReadiness("s", sk, "# hi", SkillRequirements{Env: []string{"NEEDED"}}, store.Resolve)
+	if len(blockers) != 1 || blockers[0].Kind != "env" {
+		t.Fatalf("%+v", blockers)
+	}
+	store.Set("s", "NEEDED", "val")
+	blockers, _ = ProbeReadiness("s", sk, "# hi", SkillRequirements{Env: []string{"NEEDED"}}, store.Resolve)
+	if len(blockers) != 0 {
+		t.Fatalf("expected ready env: %v", blockers)
+	}
+}
+
+func TestEnvStoreRoundTrip(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "skill-env.json")
+	st, err := OpenEnvStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Set("a", "KEY", "secret"); err != nil {
+		t.Fatal(err)
+	}
+	st2, _ := OpenEnvStore(path)
+	if st2.Get("a", "KEY") != "secret" {
+		t.Fatal("reload")
 	}
 }
 
 func TestCheckerNoEnabled(t *testing.T) {
 	lib, _ := Open("")
-	c := &Checker{Ready: func() error { return nil }}
+	c := &Checker{}
 	if _, err := c.Run(context.Background(), lib, nil); err != ErrNoEnabledSkills {
 		t.Fatal(err)
+	}
+}
+
+func TestMergeRequirementsJSON(t *testing.T) {
+	req := MergeRequirementsJSON(SkillRequirements{}, `{"bins":["adb"],"env":["X"],"python":true}`)
+	if len(req.Bins) != 1 || !req.NeedsPy || len(req.Env) != 1 {
+		t.Fatalf("%+v", req)
+	}
+}
+
+func TestNormalizeCheckStatus(t *testing.T) {
+	if NormalizeCheckStatus("pass") != CheckReady || NormalizeCheckStatus("issues") != CheckBlocked {
+		t.Fatal()
+	}
+}
+
+func TestSummarizeBlockers(t *testing.T) {
+	s := summarizeBlockers([]CheckBlocker{{Name: "API_KEY", Detail: "environment variable is not set"}})
+	if !strings.Contains(s, "API_KEY") {
+		t.Fatal(s)
 	}
 }

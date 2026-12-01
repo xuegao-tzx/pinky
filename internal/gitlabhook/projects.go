@@ -475,6 +475,39 @@ func (p *Projects) AddRun(r Run) {
 	_ = p.save()
 }
 
+// DeleteRuns removes runs by id from the saved history.
+func (p *Projects) DeleteRuns(ids []string) (int, error) {
+	if p == nil {
+		return 0, nil
+	}
+	want := map[string]bool{}
+	for _, id := range ids {
+		id = strings.TrimSpace(id)
+		if id != "" {
+			want[id] = true
+		}
+	}
+	if len(want) == 0 {
+		return 0, nil
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	var keep []Run
+	n := 0
+	for _, r := range p.file.Runs {
+		if want[r.ID] {
+			n++
+			continue
+		}
+		keep = append(keep, r)
+	}
+	if n == 0 {
+		return 0, nil
+	}
+	p.file.Runs = keep
+	return n, p.save()
+}
+
 // Recent returns runs, newest first.
 func (p *Projects) Recent() []Run {
 	p.mu.Lock()

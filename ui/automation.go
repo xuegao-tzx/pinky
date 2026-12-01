@@ -40,6 +40,7 @@ type automationState struct {
 	skillCheckNote                    string
 	skillCheckSeq                     int
 	skillCheckLive                    skills.CheckReport
+	skillRepair                       *skillRepairDraft
 }
 
 type protoDraft struct {

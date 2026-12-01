@@ -302,7 +302,7 @@ func TestChineseTelemetryScreenshots(t *testing.T) {
 		t.Skip("set PINKY_SCREENSHOTS_ZH to a folder to write the Chinese screenshots")
 	}
 	inLanguage(t, "zh-Hans")
-	ta := newTelApp(t, &reports{})
+	ta := newTelApp(t, &telReports{})
 	ta.tel.Count("runs.started")
 	ta.tel.Count("tools.phone_tap")
 	shoot := func(name string, setup func()) {

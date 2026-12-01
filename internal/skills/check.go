@@ -5,12 +5,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
 )
 
-// Skill check outcomes.
+// Skill check outcomes (legacy aliases kept for older JSON).
 const (
 	CheckPass   = "pass"
 	CheckIssues = "issues"
@@ -20,32 +19,33 @@ const (
 // ErrNoEnabledSkills means every skill is turned off.
 var ErrNoEnabledSkills = fmt.Errorf("skills: no enabled skills")
 
-// ErrModelNotConfigured means Ask Pinky is off or has no model.
-var ErrModelNotConfigured = fmt.Errorf("skills: model not configured")
+// CompleteText calls the configured model once (for tests, inject a stub).
+type CompleteText func(ctx context.Context, system, user string) (string, error)
 
-// SkillCheckItem is one enabled skill's self-check result.
+// SkillCheckItem is one enabled skill's readiness result.
 type SkillCheckItem struct {
-	ID      string `json:"id"`
-	Name    string `json:"name"`
-	Status  string `json:"status"`
-	Summary string `json:"summary"`
+	ID       string         `json:"id"`
+	Name     string         `json:"name"`
+	Status   string         `json:"status"`
+	Summary  string         `json:"summary"`
+	Blockers []CheckBlocker `json:"blockers,omitempty"`
+	Notes    string         `json:"notes,omitempty"`
 }
 
-// CheckReport is a full self-check run.
+// CheckReport is a full readiness run.
 type CheckReport struct {
 	At      time.Time        `json:"at"`
 	Items   []SkillCheckItem `json:"items"`
 	Summary string           `json:"summary"`
+	Model   string           `json:"model,omitempty"` // skipped, used, failed
 }
 
-// CompleteText calls the configured model once (for tests, inject a stub).
-type CompleteText func(ctx context.Context, system, user string) (string, error)
-
-// Checker runs inspect-only skill self-checks with the in-app model.
+// Checker runs runtime readiness checks for enabled skills.
 type Checker struct {
-	Locale string
-	Ready  func() error
-	Complete CompleteText
+	Locale   string
+	Env      *EnvStore
+	Complete CompleteText // optional: extract requirements from SKILL.md
+	UseModel bool         // set from outside when Ask Pinky model is configured
 }
 
 // Run checks every enabled skill. onItem is called after each skill when non-nil.
@@ -57,12 +57,12 @@ func (c *Checker) Run(ctx context.Context, lib *Library, onItem func(SkillCheckI
 	if len(enabled) == 0 {
 		return CheckReport{}, ErrNoEnabledSkills
 	}
-	if c.Ready != nil {
-		if err := c.Ready(); err != nil {
-			return CheckReport{}, err
-		}
-	}
 	rep := CheckReport{At: time.Now().UTC()}
+	if !c.UseModel || c.Complete == nil {
+		rep.Model = "skipped"
+	} else {
+		rep.Model = "used"
+	}
 	for _, sk := range enabled {
 		item := c.checkOne(ctx, lib, sk)
 		rep.Items = append(rep.Items, item)
@@ -70,8 +70,23 @@ func (c *Checker) Run(ctx context.Context, lib *Library, onItem func(SkillCheckI
 			onItem(item)
 		}
 	}
-	rep.Summary = summarizeCheck(rep.Items, c.Locale)
+	rep.Summary = SummarizeCheck(rep.Items, c.Locale)
 	return rep, nil
+}
+
+// CheckOne re-checks a single enabled skill by id.
+func (c *Checker) CheckOne(ctx context.Context, lib *Library, id string) (SkillCheckItem, error) {
+	if lib == nil {
+		return SkillCheckItem{}, fmt.Errorf("skills: no library")
+	}
+	sk, err := lib.get(id)
+	if err != nil {
+		return SkillCheckItem{}, err
+	}
+	if !sk.Enabled {
+		return SkillCheckItem{}, fmt.Errorf("skills: skill %q is not enabled", id)
+	}
+	return c.checkOne(ctx, lib, sk), nil
 }
 
 func enabledSkills(lib *Library) []Skill {
@@ -85,139 +100,73 @@ func enabledSkills(lib *Library) []Skill {
 }
 
 func (c *Checker) checkOne(ctx context.Context, lib *Library, sk Skill) SkillCheckItem {
-	item := SkillCheckItem{ID: sk.ID, Name: sk.Name, Status: CheckPass}
-	if issues := staticInspect(sk); len(issues) > 0 {
-		item.Status = CheckIssues
-		item.Summary = strings.Join(issues, "; ")
-	}
-	if c.Complete == nil {
-		if item.Summary == "" {
-			item.Status = CheckFailed
-			item.Summary = "model not available"
-		}
-		return item
-	}
-	body, files, err := lib.Read(sk.ID)
+	item := SkillCheckItem{ID: sk.ID, Name: sk.Name, Status: CheckReady}
+	body, _, err := lib.Read(sk.ID)
 	if err != nil {
 		item.Status = CheckFailed
 		item.Summary = err.Error()
 		return item
 	}
-	refs := missingReferences(sk.Dir, body)
-	if len(refs) > 0 {
-		if item.Status == CheckPass {
-			item.Status = CheckIssues
-		}
-		item.Summary = joinSummaries(item.Summary, "missing files: "+strings.Join(refs, ", "))
-	}
-	text, err := c.Complete(ctx, checkSystemPrompt(c.Locale), checkUserPrompt(sk, body, files, refs))
-	if err != nil {
-		item.Status = CheckFailed
-		item.Summary = joinSummaries(item.Summary, err.Error())
-		return item
-	}
-	v, sum := parseCheckReply(text)
-	switch v {
-	case CheckPass:
-		if item.Status == CheckIssues {
-			item.Summary = joinSummaries(item.Summary, sum)
+	req := ParseRequirements(body)
+	if c.UseModel && c.Complete != nil {
+		text, merr := c.Complete(ctx, extractSystemPrompt(c.Locale), extractUserPrompt(sk, body))
+		if merr != nil {
+			item.Notes = joinSummaries(item.Notes, "model-assisted requirement extraction failed")
 		} else {
-			item.Status = CheckPass
-			if sum != "" {
-				item.Summary = sum
-			} else {
-				item.Summary = item.Summary // keep static only if any
-			}
+			req = MergeRequirementsJSON(req, text)
 		}
-	case CheckIssues:
-		item.Status = CheckIssues
-		item.Summary = joinSummaries(item.Summary, sum)
-	default:
-		if item.Status == CheckPass {
-			item.Status = CheckIssues
+	} else if item.Notes == "" && (len(req.Bins)+len(req.Env)+len(req.Pip) == 0) && !req.NeedsPy {
+		item.Notes = "structured requires_* front matter not found; only conservative checks ran"
+	}
+	lookup := func(skillID, name string) string {
+		if c.Env != nil {
+			return c.Env.Resolve(skillID, name)
 		}
-		if sum != "" {
-			item.Summary = joinSummaries(item.Summary, sum)
-		} else if item.Summary == "" {
-			item.Summary = strings.TrimSpace(text)
+		return strings.TrimSpace(os.Getenv(name))
+	}
+	blockers, notes := ProbeReadiness(sk.ID, sk, body, req, lookup)
+	if len(notes) > 0 {
+		item.Notes = joinSummaries(item.Notes, strings.Join(notes, "; "))
+	}
+	item.Blockers = blockers
+	if len(blockers) > 0 {
+		item.Status = CheckBlocked
+		item.Summary = summarizeBlockers(blockers)
+	} else if sk.Dir != "" {
+		if _, err := os.Stat(filepath.Join(sk.Dir, "SKILL.md")); err != nil {
+			item.Status = CheckFailed
+			item.Summary = "SKILL.md missing"
+		} else {
+			item.Summary = readySummary(c.Locale)
 		}
 	}
 	return item
 }
 
-func staticInspect(sk Skill) []string {
-	var issues []string
-	if sk.Dir == "" {
-		return []string{"skill has no folder on disk"}
-	}
-	path := filepath.Join(sk.Dir, "SKILL.md")
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return []string{"SKILL.md missing or unreadable"}
-	}
-	if len(strings.TrimSpace(string(data))) < 20 {
-		issues = append(issues, "SKILL.md is empty or too short")
-	}
-	if !strings.Contains(string(data), "name:") || !strings.Contains(string(data), "description:") {
-		issues = append(issues, "SKILL.md front matter may be incomplete")
-	}
-	return issues
-}
-
-var refPathRE = regexp.MustCompile(`(?m)(?:^|\s)([\w./-]+\.(?:md|yaml|yml|json|sh|py|js|ts|txt))\b`)
-
-func missingReferences(dir, body string) []string {
-	seen := map[string]bool{}
-	var miss []string
-	for _, m := range refPathRE.FindAllStringSubmatch(body, -1) {
-		if len(m) < 2 {
-			continue
-		}
-		rel := filepath.Clean(m[1])
-		if strings.HasPrefix(rel, "..") || seen[rel] {
-			continue
-		}
-		seen[rel] = true
-		full := filepath.Join(dir, rel)
-		if _, err := os.Stat(full); err != nil {
-			miss = append(miss, rel)
-		}
-	}
-	return miss
-}
-
-var checkVerdictRE = regexp.MustCompile(`(?i)^verdict\s*[:：]\s*(pass|issues|fail|failed)\s*$`)
-
-func parseCheckReply(text string) (verdict, summary string) {
-	text = strings.TrimSpace(text)
-	lines := strings.Split(text, "\n")
-	var rest []string
-	for _, ln := range lines {
-		if m := checkVerdictRE.FindStringSubmatch(strings.TrimSpace(ln)); len(m) >= 2 {
-			verdict = strings.ToLower(m[1])
-			if verdict == "fail" {
-				verdict = CheckIssues
-			}
-			continue
-		}
-		rest = append(rest, ln)
-	}
-	summary = strings.TrimSpace(strings.Join(rest, "\n"))
-	if verdict == "" && summary != "" {
-		low := strings.ToLower(summary)
-		if strings.Contains(low, "no issues") || strings.Contains(low, "looks good") {
-			verdict = CheckPass
+func summarizeBlockers(blockers []CheckBlocker) string {
+	var parts []string
+	for _, b := range blockers {
+		if b.Name != "" {
+			parts = append(parts, b.Name+": "+b.Detail)
 		} else {
-			verdict = CheckIssues
+			parts = append(parts, b.Detail)
 		}
 	}
-	if verdict == "" {
-		verdict = CheckPass
-	}
-	return verdict, summary
+	return strings.Join(parts, "; ")
 }
 
-func checkSystemPrompt(locale string) string {
+func readySummary(locale string) string {
+	switch strings.ToLower(locale) {
+	case "zh-hans", "zh-cn", "zh":
+		return "可在此设备运行"
+	case "ja", "ja-jp":
+		return "この環境で実行可能"
+	default:
+		return "Ready on this machine"
+	}
+}
+
+func extractSystemPrompt(locale string) string {
 	lang := "English"
 	switch strings.ToLower(strings.TrimSpace(locale)) {
 	case "zh-hans", "zh-cn", "zh":
@@ -225,56 +174,42 @@ func checkSystemPrompt(locale string) string {
 	case "ja", "ja-jp":
 		lang = "Japanese"
 	}
-	return fmt.Sprintf(`You audit one imported Agent Skill for OhoPinky. You only inspect text and file lists; do not run commands, phones, or GitLab.
-Reply in %s with:
-verdict: pass
-or
-verdict: issues
-Then a short summary (2-6 lines) and bullet lines for concrete problems (missing files, contradictions, empty sections, broken steps).
-Do not invent secrets. Do not suggest editing files unless something is clearly broken.`, lang)
+	return fmt.Sprintf(`You extract RUNTIME requirements to run an Agent Skill on a desktop machine. Do not comment on writing quality.
+Reply with JSON only (no markdown), keys: bins (string array), env (string array), pip (string array), python (boolean), files (string array, paths relative to the skill folder).
+Include only clearly stated needs: commands, env vars, pip packages, required files. Do not invent secrets.
+Use %s in any string values if needed.`, lang)
 }
 
-func checkUserPrompt(sk Skill, body string, files []string, missing []string) string {
+func extractUserPrompt(sk Skill, body string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Skill id: %s\nName: %s\nDescription: %s\nDirectory: %s\n\n", sk.ID, sk.Name, sk.Description, sk.Dir)
-	b.WriteString("Files beside SKILL.md:\n")
-	for _, f := range files {
-		fmt.Fprintf(&b, "- %s\n", f)
-	}
-	if len(missing) > 0 {
-		b.WriteString("\nReferenced paths not found on disk:\n")
-		for _, m := range missing {
-			fmt.Fprintf(&b, "- %s\n", m)
-		}
-	}
-	b.WriteString("\n--- SKILL.md (as skill_read returns) ---\n")
-	b.WriteString(body)
-	b.WriteString("\n--- end ---\n")
+	fmt.Fprintf(&b, "Skill id: %s\nName: %s\n\n--- SKILL.md ---\n%s\n--- end ---\n", sk.ID, sk.Name, body)
 	return b.String()
 }
 
-func summarizeCheck(items []SkillCheckItem, locale string) string {
+// SummarizeCheck builds the report header line for a list of items.
+func SummarizeCheck(items []SkillCheckItem, locale string) string {
 	if len(items) == 0 {
 		return ""
 	}
-	pass, issues, failed := 0, 0, 0
+	ready, blocked, failed := 0, 0, 0
 	for _, it := range items {
-		switch it.Status {
-		case CheckPass:
-			pass++
+		st := NormalizeCheckStatus(it.Status)
+		switch st {
+		case CheckReady:
+			ready++
 		case CheckFailed:
 			failed++
 		default:
-			issues++
+			blocked++
 		}
 	}
 	switch strings.ToLower(locale) {
 	case "zh-hans", "zh-cn", "zh":
-		return fmt.Sprintf("已检查 %d 个 Skill：%d 通过，%d 有问题，%d 检查失败。", len(items), pass, issues, failed)
+		return fmt.Sprintf("已检查 %d 个 Skill：%d 就绪，%d 受阻，%d 检查失败。", len(items), ready, blocked, failed)
 	case "ja", "ja-jp":
-		return fmt.Sprintf("%d 件のスキルを確認：合格 %d、問題 %d、失敗 %d。", len(items), pass, issues, failed)
+		return fmt.Sprintf("%d 件のスキルを確認：実行可能 %d、要対応 %d、失敗 %d。", len(items), ready, blocked, failed)
 	default:
-		return fmt.Sprintf("Checked %d skills: %d passed, %d with issues, %d failed.", len(items), pass, issues, failed)
+		return fmt.Sprintf("Checked %d skills: %d ready, %d blocked, %d failed.", len(items), ready, blocked, failed)
 	}
 }
 
