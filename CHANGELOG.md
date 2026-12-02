@@ -5,8 +5,8 @@ What changed for people in each release of Pinky, newest first. A version is the
 ## Unreleased
 
 - Skill readiness checks ignore model-invented environment variable names and shell locals such as `$RK` or `$ROOT`; glob example paths are not missing files. SKILL_DIR and hbcli on PATH apply during checks and skill_run, which logs whether the child can see `~/.local/bin` without writing secret values. Missing requirements.txt and heuristic pip packages install into Pinky's Python venv during autofix.
-- DingTalk robot callbacks accept direct messages and group @mentions, reply on the session webhook, and can ask for skill status or replay the saved GitLab merge request hook on this computer.
-- Settings › Automation adds DingTalk robot settings and a /dingtalk/hooks callback beside GitLab on the remote agent port for status and local MR replay commands.
+- DingTalk corp-app robots connect in Stream mode with App Client ID and secret; direct messages use Ask Pinky with MCP tools (`帮助` / `/help` only). HTTP `/dingtalk/hooks` stays for legacy outgoing robots.
+- Settings › Automation adds DingTalk robot settings and optional HTTP callback beside GitLab on the remote agent port.
 - Skill readiness checks and skill_run log host environment, env layers, and check summaries to pinky.log without secret values.
 - Settings › Automation lists global skill environment variables always, and shows per-skill saved variables when you expand fixes.
 - Pinky keeps a managed Python virtual environment under its data folder for skill_run and installs declared pip dependencies there during readiness checks.
@@ -44,6 +44,16 @@ What changed for people in each release of Pinky, newest first. A version is the
 - Automation CR: save the GitLab address and access token once, then add projects under it. Each project keeps its own webhook secret, code review, and automated test settings. The webhook address stays the one other computers can reach.
 - A locked phone can be unlocked for a task with the saved PIN and no confirmation, including after Unlock without asking was turned off. If unlocking from this computer is off or no PIN is saved, the phone stays connected and Settings says why.
 - Each Automation CR project can choose which phones run its automated tests. If none are chosen, or every chosen phone is offline, the merge request comment says so.
+
+## 2026.1202.2 (2026-12-02)
+
+- `pinky helper` now exits with status 2 instead of 1 when its command line is wrong, as Pinky's other commands do, so a script can tell a mistyped command from an install that failed. A flag it doesn't take is reported once instead of twice. Thanks @6moran.
+
+## 2026.1202.1 (2026-12-02)
+
+- On some Android phones, the Xiaomi Mi 10 Pro among them, screenshots, the live picture and recordings now show the phone's own colors; vivid colors used to look off. Thanks @Sdky for reporting it.
+- Screenshots Pinky takes from a phone's video, when an Android phone works in the background or an iPhone is connected over Wi-Fi, are no longer slightly darker than the phone's own.
+- PNG screenshots Pinky saves are now marked as sRGB, as the phone's own screenshots are.
 
 ## 2026.1201.1 (2026-12-01)
 
