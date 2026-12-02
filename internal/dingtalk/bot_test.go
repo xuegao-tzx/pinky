@@ -34,34 +34,31 @@ func TestHandlerDMAndGroup(t *testing.T) {
 	}))
 	defer session.Close()
 
-	var triggered string
 	h := &Handler{
-		Store:  st,
-		Status: func() string { return "Skill 就绪：1 ready" },
-		Trigger: func(_ context.Context, text string) (string, error) {
-			triggered = text
-			return "已触发 " + text, nil
+		Store: st,
+		Chat: func(_ context.Context, convID, text string, _ []ChatTurn) (string, error) {
+			return "echo:" + text + "@" + convID, nil
 		},
 	}
 
-	dm := postBot(t, h, `{"msgtype":"text","conversationType":"1","text":{"content":"状态"}}`)
-	if !strings.Contains(dm, "Skill 就绪") {
+	dm := postBot(t, h, `{"msgtype":"text","conversationType":"1","conversationId":"dm1","text":{"content":"你好"}}`)
+	if !strings.Contains(dm, "echo:你好@dm1") {
 		t.Fatalf("dm reply %s", dm)
 	}
-	group := postBot(t, h, `{"msgtype":"text","conversationType":"2","isInAtList":true,"sessionWebhook":"`+session.URL+`","text":{"content":"@机器人 状态"}}`)
-	if !strings.Contains(group, "Skill 就绪") {
+	help := postBot(t, h, `{"msgtype":"text","conversationType":"1","text":{"content":"/help"}}`)
+	if !strings.Contains(help, "Ask Pinky") {
+		t.Fatalf("help reply %s", help)
+	}
+	group := postBot(t, h, `{"msgtype":"text","conversationType":"2","isInAtList":true,"sessionWebhook":"`+session.URL+`","conversationId":"g1","text":{"content":"@机器人 查一下"}}`)
+	if !strings.Contains(group, "echo:查一下@g1") {
 		t.Fatalf("group reply %s", group)
 	}
-	if !strings.Contains(sessionBody, "Skill 就绪") {
+	if !strings.Contains(sessionBody, "查一下") {
 		t.Fatalf("session webhook %s", sessionBody)
 	}
 	ignored := postBot(t, h, `{"msgtype":"text","conversationType":"2","isInAtList":false,"text":{"content":"状态"}}`)
-	if strings.Contains(ignored, "Skill 就绪") {
+	if strings.Contains(ignored, "echo:") {
 		t.Fatalf("group without mention should be ignored: %s", ignored)
-	}
-	fired := postBot(t, h, `{"msgtype":"text","conversationType":"1","text":{"content":"触发测试 mr-7058"}}`)
-	if !strings.Contains(fired, "已触发") || triggered != "mr-7058" {
-		t.Fatalf("trigger reply %s hint %q", fired, triggered)
 	}
 }
 
@@ -73,7 +70,7 @@ func TestHandlerRejectsBadSign(t *testing.T) {
 	if err := st.Set(Config{Enabled: true, SigningSecret: "sek"}); err != nil {
 		t.Fatal(err)
 	}
-	h := &Handler{Store: st, Status: func() string { return "ok" }}
+	h := &Handler{Store: st, Chat: func(context.Context, string, string, []ChatTurn) (string, error) { return "ok", nil }}
 	req := httptest.NewRequest(http.MethodPost, HookPath, strings.NewReader(`{"text":{"content":"状态"}}`))
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)

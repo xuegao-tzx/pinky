@@ -36571,13 +36571,13 @@ func (msgs Messages) SettingsDingTalkHeading() string {
 	return Catalog.Format(msgs.locale, "settingsDingTalkHeading", nil)
 }
 
-// SettingsDingTalkDesc says "Configure credentials so teammates can DM or @mention the robot to read skill status or trigger a local GitLab replay…"
+// SettingsDingTalkDesc says "With App Client ID and secret from your corp app, Pinky connects in Stream mode (no public callback URL). Optional si…"
 // in the language the app shows.
 //
 // Settings › Automation: DingTalk group help text.
 func SettingsDingTalkDesc() string { return In(i18n.Locale()).SettingsDingTalkDesc() }
 
-// SettingsDingTalkDesc says "Configure credentials so teammates can DM or @mention the robot to read skill status or trigger a local GitLab replay…"
+// SettingsDingTalkDesc says "With App Client ID and secret from your corp app, Pinky connects in Stream mode (no public callback URL). Optional si…"
 // in the language of msgs.
 //
 // Settings › Automation: DingTalk group help text.

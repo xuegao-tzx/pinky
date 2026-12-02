@@ -111,13 +111,31 @@ func CallbackURL(publicBase string) string {
 	return publicBase + HookPath
 }
 
+const (
+	chatHistoryMax = 8
+	chatPostWait   = 5 * time.Minute
+)
+
+// ChatFunc runs Ask Pinky for one DingTalk user message (convID for history).
+type ChatFunc func(ctx context.Context, convID, text string, history []chatTurn) (string, error)
+
 // Handler serves signed robot callbacks and optional outbound webhook pings.
 type Handler struct {
 	Store   *Store
 	Log     *slog.Logger
-	Status  func() string
-	Trigger func(ctx context.Context, text string) (string, error)
+	Chat    ChatFunc
+
+	chatMu   sync.Mutex
+	chatHist map[string][]chatTurn
 }
+
+// ChatTurn is one prior message in a DingTalk conversation.
+type ChatTurn struct {
+	User      string
+	Assistant string
+}
+
+type chatTurn = ChatTurn
 
 // ServeHTTP handles DingTalk robot HTTP callbacks (custom bot outgoing mode).
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -146,27 +164,34 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "json", http.StatusBadRequest)
 		return
 	}
-	if in.groupWithoutMention() {
+	reply, empty := h.handleInbound(r.Context(), in)
+	if empty {
 		writeJSON(w, map[string]any{"msgtype": "empty"})
 		return
-	}
-	text := commandText(in.Text.Content)
-	if text == "" {
-		reply := "发送文字命令，例如：状态 / 帮助 / 触发测试"
-		writeJSON(w, textReply(reply))
-		_ = h.replySession(in.SessionWebhook, reply)
-		return
-	}
-	reply, err := h.dispatch(r.Context(), text)
-	if err != nil {
-		if h.Log != nil {
-			h.Log.Warn("dingtalk command", "err", err, "conversation", in.conversationKind())
-		}
-		reply = "命令失败：" + err.Error()
 	}
 	writeJSON(w, textReply(reply))
 	_ = h.replySession(in.SessionWebhook, reply)
 	_ = h.maybeNotify(cfg, reply)
+}
+
+// handleInbound runs DingTalk command routing for HTTP and Stream callbacks.
+// empty is true when a group message did not @ the robot and should be ignored.
+func (h *Handler) handleInbound(ctx context.Context, in inbound) (reply string, empty bool) {
+	if in.groupWithoutMention() {
+		return "", true
+	}
+	text := commandText(in.Text.Content)
+	if text == "" {
+		return "发送文字，或输入 帮助 /help 查看说明。", false
+	}
+	reply, err := h.dispatch(ctx, in.ConversationID, text)
+	if err != nil {
+		if h.Log != nil {
+			h.Log.Warn("dingtalk command", "err", err, "conversation", in.conversationKind())
+		}
+		return "命令失败：" + err.Error(), false
+	}
+	return reply, false
 }
 
 type inbound struct {
@@ -221,28 +246,66 @@ func textReply(content string) map[string]any {
 	return map[string]any{"msgtype": "text", "text": map[string]string{"content": content}}
 }
 
-func (h *Handler) dispatch(ctx context.Context, text string) (string, error) {
+func isHelpCommand(text string) bool {
 	lower := strings.ToLower(strings.TrimSpace(text))
-	switch {
-	case strings.Contains(lower, "帮助") || lower == "help":
-		return "命令：\n· 状态 — skill 就绪与自动化 CR 概览\n· 触发测试 <项目/分支提示> — 重放最近一次 GitLab MR hook（本机）", nil
-	case strings.Contains(lower, "状态") || lower == "status":
-		if h.Status != nil {
-			return h.Status(), nil
-		}
-		return "状态回调未配置。", nil
-	case strings.HasPrefix(lower, "触发测试") || strings.HasPrefix(lower, "trigger"):
-		arg := ""
-		if i := strings.IndexByte(text, ' '); i >= 0 {
-			arg = strings.TrimSpace(text[i+1:])
-		}
-		if h.Trigger == nil {
-			return "", errors.New("触发未配置")
-		}
-		return h.Trigger(ctx, arg)
+	switch lower {
+	case "help", "/help", "帮助", "?":
+		return true
 	default:
-		return "未知命令。发送「帮助」查看可用命令。", nil
+		return false
 	}
+}
+
+func (h *Handler) dispatch(ctx context.Context, convID, text string) (string, error) {
+	if isHelpCommand(text) {
+		return `OhoPinky 钉钉助手（Ask Pinky）
+· 直接发消息：由本机大模型回答，可用 skill、自动化 CR 等工具查数据
+· 帮助：发送 帮助 或 /help
+需在 Pinky 设置中开启 Ask Pinky 并配置模型密钥。`, nil
+	}
+	if h.Chat == nil {
+		return "Ask Pinky 未就绪：请打开 Pinky，在设置中开启 Ask Pinky 并配置模型。", nil
+	}
+	convID = strings.TrimSpace(convID)
+	if convID == "" {
+		convID = "default"
+	}
+	hist := h.history(convID)
+	reply, err := h.Chat(ctx, convID, text, hist)
+	if err != nil {
+		return "", err
+	}
+	h.appendHistory(convID, text, reply)
+	return reply, nil
+}
+
+func (h *Handler) history(convID string) []chatTurn {
+	if h == nil {
+		return nil
+	}
+	h.chatMu.Lock()
+	defer h.chatMu.Unlock()
+	if h.chatHist == nil {
+		return nil
+	}
+	return append([]chatTurn(nil), h.chatHist[convID]...)
+}
+
+func (h *Handler) appendHistory(convID, user, assistant string) {
+	if h == nil {
+		return
+	}
+	h.chatMu.Lock()
+	defer h.chatMu.Unlock()
+	if h.chatHist == nil {
+		h.chatHist = map[string][]chatTurn{}
+	}
+	t := h.chatHist[convID]
+	t = append(t, chatTurn{User: user, Assistant: assistant})
+	if len(t) > chatHistoryMax {
+		t = t[len(t)-chatHistoryMax:]
+	}
+	h.chatHist[convID] = t
 }
 
 func verifySign(r *http.Request, secret string) bool {
@@ -283,7 +346,7 @@ func postText(url, text string) error {
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), chatPostWait)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, strings.NewReader(string(b)))
 	if err != nil {

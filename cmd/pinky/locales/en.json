@@ -13344,7 +13344,7 @@
   "@settingsDingTalkHeading": {
     "description": "Settings › Automation: DingTalk inbound commands and optional outbound webhook."
   },
-  "settingsDingTalkDesc": "Configure credentials so teammates can DM or @mention the robot to read skill status or trigger a local GitLab replay. Secrets stay on this Mac only.",
+  "settingsDingTalkDesc": "With App Client ID and secret from your corp app, Pinky connects in Stream mode (no public callback URL). Optional signing secret and callback URL are only for legacy HTTP outgoing robots.",
   "@settingsDingTalkDesc": {
     "description": "Settings › Automation: DingTalk group help text."
   },

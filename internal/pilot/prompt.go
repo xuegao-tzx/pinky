@@ -85,6 +85,20 @@ func deskTools(all []tool) []tool {
 	return out
 }
 
+// chatTools are MCP tools available for DingTalk chat (no phone).
+func chatTools(all []tool) []tool {
+	var out []tool
+	for _, t := range all {
+		switch {
+		case strings.HasPrefix(t.name, "skill_"), strings.HasPrefix(t.name, "webview_"), strings.HasPrefix(t.name, "automation_cr_"):
+			out = append(out, t)
+		case t.name == finishName:
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
 // deskMessage is the first model message for a desk-only review task.
 func deskMessage(task string, now time.Time, notes string) string {
 	var b strings.Builder

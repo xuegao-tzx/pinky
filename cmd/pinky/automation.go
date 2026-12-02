@@ -34,6 +34,7 @@ type automation struct {
 	Hook       *gitlabhook.Handler
 	Dingtalk   *dingtalk.Store
 	DingBot    *dingtalk.Handler
+	DingStream *dingtalk.Stream
 	Runner     *gitlabhook.Runner
 	skillCheck *skillCheckService
 	dataDir     string
@@ -49,7 +50,13 @@ func (a *automation) mcp() mcp.Automation {
 }
 
 func (a *automation) Close() {
-	if a != nil && a.Web != nil {
+	if a == nil {
+		return
+	}
+	if a.DingStream != nil {
+		a.DingStream.Close()
+	}
+	if a.Web != nil {
 		a.Web.Close()
 	}
 }
@@ -94,6 +101,7 @@ func (a *automation) ReloadFromDisk(rg *runningGateway, log *slog.Logger) {
 	if rg != nil && rg.MCP != nil {
 		rg.MCP.SetAutomation(a.mcp())
 	}
+	a.reloadDingTalk(log)
 	a.refreshUISnap()
 }
 
@@ -113,6 +121,26 @@ func (a *automation) refreshUISnap() {
 	}
 	if a.Dingtalk != nil {
 		a.uiSnap.DingTalk = dingTalkUI(a)
+	}
+}
+
+func (a *automation) reloadDingTalk(log *slog.Logger) {
+	if a == nil || a.Dingtalk == nil {
+		return
+	}
+	st, err := dingtalk.Open(filepath.Join(a.dataDir, "dingtalk-bot.json"))
+	if err != nil {
+		if log != nil {
+			log.Warn("dingtalk reload", "err", err)
+		}
+		return
+	}
+	a.Dingtalk = st
+	if a.DingBot != nil {
+		a.DingBot.Store = st
+	}
+	if a.DingStream != nil {
+		a.DingStream.Apply(st.Get())
 	}
 }
 
@@ -157,9 +185,10 @@ func openAutomation(rg *runningGateway, log *slog.Logger) *automation {
 	}
 	hook := &gitlabhook.Handler{Projects: projects, Log: log}
 	dtStore, dtHandler := openDingTalk(data, log)
-	a := &automation{Skills: lib, Routes: routes, Web: web, Reports: rep, Projects: projects, Hook: hook, Dingtalk: dtStore, DingBot: dtHandler, dataDir: data}
+	dtStream := dingtalk.NewStream(dtHandler, log)
+	a := &automation{Skills: lib, Routes: routes, Web: web, Reports: rep, Projects: projects, Hook: hook, Dingtalk: dtStore, DingBot: dtHandler, DingStream: dtStream, dataDir: data}
 	a.remoteBase = func() string { return rg.Remote.LocalBase() }
-	a.wireDingTalk(dtHandler, a.remoteBase)
+	dtStream.Apply(dtStore.Get())
 	rg.MCP.SetAutomation(a.mcp())
 	rg.MCP.SetReports(rep, func() string { return rg.Remote.LocalBase() })
 	rg.G.SetReports(rep, func() string { return rg.Remote.LocalBase() })

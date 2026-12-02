@@ -106,7 +106,6 @@ func dataFiles(dirs api.Dirs) []fileItem {
 	return []fileItem{
 		{filepath.Join(dirs.Config, "settings.json"), "config/settings.json"},
 		{filepath.Join(dirs.Config, "app-routes.yaml"), "config/app-routes.yaml"},
-		{filepath.Join(dirs.Data, "skills.json"), "data/skills.json"},
 		{filepath.Join(dirs.Data, "automation-cr.json"), "data/automation-cr.json"},
 		{filepath.Join(dirs.Data, "memory.json"), "data/memory.json"},
 		{filepath.Join(dirs.Data, "model-apis.json"), "data/model-apis.json"},
@@ -285,7 +284,7 @@ func applyStaging(stage, configAbs, dataAbs string) error {
 	if err := replaceSkillsTree(stageSkills, filepath.Join(dataAbs, "skills")); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	return nil
+	return rebuildSkillsJSON(dataAbs)
 }
 
 func atomicReplaceFile(src, dest string) error {
@@ -432,7 +431,8 @@ type skillImportRec struct {
 }
 
 type skillImportState struct {
-	Imports []skillImportRec `json:"imports,omitempty"`
+	Imports  []skillImportRec `json:"imports,omitempty"`
+	Disabled map[string]bool  `json:"disabled,omitempty"`
 }
 
 func exportSkills(zw *zip.Writer, dataDir string) error {
@@ -481,7 +481,115 @@ func exportSkills(zw *zip.Writer, dataDir string) error {
 			return err
 		}
 	}
+	manifest, err := buildPortableSkillsJSON(dataDir)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if manifest != nil {
+		if err := writeJSON(zw, "data/skills.json", manifest); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+func skillWorkspace(dataDir string) string {
+	return filepath.Join(dataDir, "skills")
+}
+
+func hasSkillMD(dir string) bool {
+	st, err := os.Stat(filepath.Join(dir, "SKILL.md"))
+	return err == nil && !st.IsDir()
+}
+
+// buildPortableSkillsJSON writes skills.json for a backup: one import per
+// skill folder under data/skills, with Dir and Source pointing at the copy
+// in the archive (not the machine that exported it).
+func buildPortableSkillsJSON(dataDir string) (*skillImportState, error) {
+	ws := skillWorkspace(dataDir)
+	var prior skillImportState
+	_ = readJSONFile(filepath.Join(dataDir, "skills.json"), &prior)
+	var imports []skillImportRec
+	if entries, err := os.ReadDir(ws); err == nil {
+		for _, e := range entries {
+			if !e.IsDir() {
+				continue
+			}
+			dir := filepath.Join(ws, e.Name())
+			if !hasSkillMD(dir) {
+				continue
+			}
+			imports = append(imports, skillImportRec{Source: dir, Dir: dir})
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	// Keep imports listed in skills.json even when the tree lives elsewhere
+	// (exportSkills copies those trees into data/skills/<name>).
+	if len(imports) == 0 {
+		seen := map[string]bool{}
+		for _, im := range prior.Imports {
+			name := skillFolderName(dataDir, im)
+			if name == "" || seen[name] {
+				continue
+			}
+			dir := filepath.Join(ws, name)
+			if !hasSkillMD(dir) {
+				continue
+			}
+			seen[name] = true
+			imports = append(imports, skillImportRec{Source: dir, Dir: dir})
+		}
+	}
+	if len(imports) == 0 && len(prior.Imports) == 0 && len(prior.Disabled) == 0 {
+		return nil, os.ErrNotExist
+	}
+	out := &skillImportState{Imports: imports, Disabled: prior.Disabled}
+	if len(out.Disabled) == 0 {
+		out.Disabled = nil
+	}
+	return out, nil
+}
+
+func skillFolderName(dataDir string, im skillImportRec) string {
+	ws := skillWorkspace(dataDir)
+	for _, p := range []string{strings.TrimSpace(im.Dir), strings.TrimSpace(im.Source)} {
+		if p == "" {
+			continue
+		}
+		clean := filepath.Clean(p)
+		if st, err := os.Stat(clean); err != nil || !st.IsDir() {
+			continue
+		}
+		if rel, err := filepath.Rel(ws, clean); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return filepath.ToSlash(rel)
+		}
+		return filepath.Base(clean)
+	}
+	if d := strings.TrimSpace(im.Dir); d != "" {
+		return filepath.Base(filepath.Clean(d))
+	}
+	return filepath.Base(filepath.Clean(strings.TrimSpace(im.Source)))
+}
+
+func rebuildSkillsJSON(dataDir string) error {
+	manifest, err := buildPortableSkillsJSON(dataDir)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+	path := filepath.Join(dataDir, "skills.json")
+	data, err := json.MarshalIndent(manifest, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp := path + ".importing"
+	if err := os.WriteFile(tmp, append(data, '\n'), 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
 }
 
 func readJSONFile(path string, v any) error {

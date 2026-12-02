@@ -13,6 +13,7 @@ import (
 type DingTalk struct {
 	Get         func() dingtalk.Config
 	Set         func(dingtalk.Config) error
+	Applied     func(dingtalk.Config)
 	CallbackURL func() string
 }
 
@@ -45,7 +46,13 @@ func (a *app) dingTalkSection(c *mg.Context, dt *DingTalk, st *automationState) 
 				onOffButtons(c, "dingtalk-on", enabled, func(v bool) {
 					cfg := dt.Get()
 					cfg.Enabled = v
-					_ = dt.Set(cfg)
+					if err := dt.Set(cfg); err != nil {
+						st.note = err.Error()
+						return
+					}
+					if dt.Applied != nil {
+						dt.Applied(cfg)
+					}
 				})
 			})
 			if url := strings.TrimSpace(func() string {

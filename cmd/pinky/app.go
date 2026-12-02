@@ -181,6 +181,13 @@ func runApp(args []string) error {
 	// A copy: the client changes settings on its own thread.
 	first := settings
 	askCfg.Store(&first)
+	auto.wireDingTalkChat(ask, func() (ui.Settings, bool) {
+		s := askCfg.Load()
+		if s == nil {
+			return ui.Settings{}, false
+		}
+		return *s, s.AskPinky
+	}, c.Log)
 	auto.WireSkillCheck(modelUsage, func() (ui.Settings, bool) {
 		s := askCfg.Load()
 		if s == nil {

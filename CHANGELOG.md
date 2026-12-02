@@ -5,7 +5,7 @@ What changed for people in each release of Pinky, newest first. A version is the
 ## Unreleased
 
 - Skill readiness checks ignore model-invented environment variable names and shell locals such as `$RK` or `$ROOT`; glob example paths are not missing files. SKILL_DIR and hbcli on PATH apply during checks and skill_run, which logs whether the child can see `~/.local/bin` without writing secret values. Missing requirements.txt and heuristic pip packages install into Pinky's Python venv during autofix.
-- DingTalk corp-app robots connect in Stream mode with App Client ID and secret; direct messages use Ask Pinky with MCP tools (`帮助` / `/help` only). HTTP `/dingtalk/hooks` stays for legacy outgoing robots.
+- DingTalk corp-app robots connect in Stream mode with App Client ID and secret; direct messages and group @mentions use Ask Pinky with MCP tools; only `帮助` / `/help` is a fixed command. HTTP `/dingtalk/hooks` stays for legacy outgoing robots.
 - Settings › Automation adds DingTalk robot settings and optional HTTP callback beside GitLab on the remote agent port.
 - Skill readiness checks and skill_run log host environment, env layers, and check summaries to pinky.log without secret values.
 - Settings › Automation lists global skill environment variables always, and shows per-skill saved variables when you expand fixes.

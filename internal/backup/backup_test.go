@@ -245,6 +245,53 @@ func TestBackupIncludesEverySkillImportDir(t *testing.T) {
 	}
 }
 
+func TestImportRebuildsSkillsJSONPaths(t *testing.T) {
+	ctx := context.Background()
+	src := t.TempDir()
+	dirs := api.Dirs{Config: filepath.Join(src, "config"), Data: filepath.Join(src, "data")}
+	for _, d := range []string{dirs.Config, dirs.Data, filepath.Join(dirs.Data, "skills", "demo-skill")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = os.WriteFile(filepath.Join(dirs.Config, "settings.json"), []byte(`{}`), 0o644)
+	if err := os.WriteFile(filepath.Join(dirs.Data, "skills", "demo-skill", "SKILL.md"), []byte("---\nname: demo\ndescription: x\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	other := "/var/other/demo-skill"
+	skillsJSON := fmt.Sprintf(`{"imports":[{"source":%q,"dir":%q}],"disabled":{"demo":true}}`, other, other)
+	if err := os.WriteFile(filepath.Join(dirs.Data, "skills.json"), []byte(skillsJSON), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	archive := filepath.Join(t.TempDir(), "portable.ohopinky.zip")
+	if err := Export(ctx, archive, dirs, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	dst := t.TempDir()
+	importDirs := api.Dirs{Config: filepath.Join(dst, "config"), Data: filepath.Join(dst, "data")}
+	if err := Import(ctx, archive, importDirs, nil); err != nil {
+		t.Fatal(err)
+	}
+	wantDir := filepath.Join(importDirs.Data, "skills", "demo-skill")
+	raw, err := os.ReadFile(filepath.Join(importDirs.Data, "skills.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var st skillImportState
+	if err := json.Unmarshal(raw, &st); err != nil {
+		t.Fatal(err)
+	}
+	if len(st.Imports) != 1 || st.Imports[0].Dir != wantDir || st.Imports[0].Source != wantDir {
+		t.Fatalf("imports: %+v want dir %s", st.Imports, wantDir)
+	}
+	if !st.Disabled["demo"] {
+		t.Fatal("disabled flag lost")
+	}
+	if _, err := os.Stat(filepath.Join(wantDir, "SKILL.md")); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestManifestJSON(t *testing.T) {
 	b, _ := json.Marshal(manifest{Format: FormatName, Version: 1})
 	if !strings.Contains(string(b), "ohopinky-backup") {

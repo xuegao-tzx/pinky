@@ -85,6 +85,7 @@ func runDaemon(args []string) error {
 		auto.Web.MarkHeadless()
 	}
 	ask := startDaemonPilot(rg, auto, s)
+	auto.wireDingTalkChat(ask, func() (ui.Settings, bool) { return s, s.AskPinky }, c.Log)
 	defer ask.Close()
 	defer rg.MCP.SetTasks(nil)
 	if *httpAddr != "" {
